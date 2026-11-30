@@ -21,7 +21,7 @@
 //   Secrets: STRIPE_WEBHOOK_SECRET (1) und STRIPE_CONNECT_WEBHOOK_SECRET (2)
 import { reservierungFreigeben } from "./_lib/gutschein-shop.mjs";
 import { CFG, istApple, aboPflichtig, aboGesperrt } from "./_lib/config.mjs";
-import { aboIdAus, istEigenesAbo, aboSperren, aboEntsperren, sperrPruefung, entsperrPruefung } from "./_lib/abo-sperre.mjs";
+import { aboIdAus, istEigenesAbo, aboSperren, aboEntsperren, sperrPruefung, entsperrPruefung, ankuendigungMerken } from "./_lib/abo-sperre.mjs";
 import { json, fail, now, brutto, handler } from "./_lib/util.mjs";
 import { stripe, verifyWebhook } from "./_lib/stripe.mjs";
 import { getStudio, saveStudio, studioBy, store, log, zahlungBy, saveZahlung } from "./_lib/store.mjs";
@@ -446,6 +446,8 @@ export default handler(async (req) => {
         }
         const sperrAb = abo && s.aboSperre?.ab && !aboGesperrt(s) && !s.aboAusnahme ? s.aboSperre.ab : null;
         await notify(s, mails.zahlungFehlgeschlagen(s, { betragCent: o.amount_due, rechnungUrl: o.hosted_invoice_url, gesperrt: abo && aboGesperrt(s), sperrAb }));
+        // Diese Mail ist die Ankündigung in Textform (Vertrag § 5 Abs. 3): vermerken, sonst holt der tägliche Lauf sie nach
+        if (sperrAb && !s.aboSperre.angekuendigtPerMail) await ankuendigungMerken(s);
         await notifyAdmin("Zahlung fehlgeschlagen", s, { Rechnung: o.number, Betrag: (o.amount_due / 100).toFixed(2) + " €" });
         break;
       }

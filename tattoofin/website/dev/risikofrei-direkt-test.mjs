@@ -3,6 +3,8 @@
 // Plattformgebühr 0 € bis provisionFreiBis (31.12.2026), danach 10 %. Ein anderes Risikofrei-Studio ohne Schalter bleibt unverändert
 // (Destination Charge über das Plattformkonto, ohne Klarna). Läuft gegen den lokalen Stripe-Nachbau, nichts bei Stripe.
 //   E2E_PORT=8996 STRIPE_MOCK_PORT=12996 node dev/risikofrei-direkt-test.mjs
+// Abo-Sperre: Tests prüfen die Sofort-Sperre; live gilt die 7-Tage-Ankündigung (config.ABO_SPERRFRIST_STANDARD, eigener Test in betrieb.mjs)
+process.env.TF_ABO_SPERRFRIST_TAGE ??= "0";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

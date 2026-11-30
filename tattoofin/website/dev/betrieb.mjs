@@ -4,6 +4,8 @@
 //   NODE_PATH=… node dev/betrieb.mjs [runde]        → Protokoll als Tabelle, Exit-Code 1 bei Fehlern
 //   PROTOKOLL=datei.md  schreibt die Tabelle zusätzlich in eine Datei.
 // Was dieser Test NICHT belegt: das Verhalten der echten Stripe-/Klarna-Server (Klarna-Entscheidung, echte Auszahlung).
+// Abo-Sperre: Tests prüfen die Sofort-Sperre; live gilt die 7-Tage-Ankündigung (config.ABO_SPERRFRIST_STANDARD, eigener Test in betrieb.mjs)
+process.env.TF_ABO_SPERRFRIST_TAGE ??= "0";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1903,20 +1905,41 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     const t2 = await s0(T.id);
     check(Boolean(t0.testBis) && !t0.bezahltAm && t1.aboSperre?.grund === "zahlung_fehlgeschlagen" && !t2.aboSperre && Boolean(t2.bezahltAm), "Testwoche: erste Abbuchung fehlgeschlagen → gesperrt; danach bezahlt → entsperrt und zählt als zahlend", `${t1.aboSperre?.grund} ${t2.bezahltAm}`);
 
-    // Ankündigungsfrist (Vertrag § 5 Abs. 3, Schalter TF_ABO_SPERRFRIST_TAGE): erst angekündigt, nach der Frist gesperrt
-    process.env.TF_ABO_SPERRFRIST_TAGE = "7";
+    // Ankündigungsfrist (Vertrag § 5 Abs. 3, Schalter TF_ABO_SPERRFRIST_TAGE): erst angekündigt, nach der Frist gesperrt.
+    // Live ist der Schalter NICHT gesetzt → Standard 7 Tage (Domenic 30.11.2026: Weg B). Darum hier ohne Schalter prüfen.
+    {
+      const { aboSperrFristTage } = await import("../netlify/functions/_lib/config.mjs");
+      delete process.env.TF_ABO_SPERRFRIST_TAGE; const ohne = aboSperrFristTage();
+      process.env.TF_ABO_SPERRFRIST_TAGE = "0"; const null0 = aboSperrFristTage();
+      process.env.TF_ABO_SPERRFRIST_TAGE = "abc"; const kaputt = aboSperrFristTage();
+      check(ohne === 7 && null0 === 0 && kaputt === 7, "Standard ohne Schalter (live): 7 Tage Ankündigung; 0 = sofort; Unsinn → 7", `${ohne} ${null0} ${kaputt}`);
+    }
+    delete process.env.TF_ABO_SPERRFRIST_TAGE;
     await abo(t0.stripe.subscriptionId, "ergebnis=fehlgeschlagen"); await wait(400);
     const f1 = await s0(T.id), pF1 = await portal(T.cookie);
     const mFr = mailsAn("sperre-testwoche@betrieb.test").filter((m) => /Zahlung fehlgeschlagen/.test(m.subject)).at(-1);
-    check(Boolean(f1.aboSperre?.ab) && pF1.status === 200 && /sperren wir ab dann/.test(mFr?.html || "") && mails().some((m) => m.to === "admin@betrieb.test" && /Sperre angekündigt/.test(m.subject) && /Sperre Testwoche/.test(m.subject)),
+    check(Boolean(f1.aboSperre?.ab) && pF1.status === 200 && /bis einschließlich <b>\d{2}\.\d{2}\.\d{4}<\/b> nicht da, sperren wir ab dem <b>\d{2}\.\d{2}\.\d{4}<\/b>/.test(mFr?.html || "") && new Date(f1.aboSperre.ab).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin" }) === "00:00:00" && Boolean(f1.aboSperre.angekuendigtPerMail) && mails().some((m) => m.to === "admin@betrieb.test" && /Sperre angekündigt/.test(m.subject) && /Sperre Testwoche/.test(m.subject)),
       "Frist 7 Tage: Fehlschlag → Sperre nur angekündigt (Datum in der Mail), Dashboard bleibt offen", `${f1.aboSperre?.ab} ${pF1.status}`);
+    // Ankündigung per Mail nicht vermerkt (z. B. gleichzeitige Stripe-Ereignisse): täglicher Lauf holt sie nach und setzt die Frist neu
+    {
+      const storeMod = await import("../netlify/functions/_lib/store.mjs");
+      const roh = await storeMod.getStudio(T.id); const abAlt = roh.aboSperre.ab;
+      delete roh.aboSperre.angekuendigtPerMail; roh.aboSperre.seit = new Date(Date.now() - 3600e3).toISOString(); await storeMod.store.set("studio/" + T.id, roh); // roh: saveStudio würde die Felder bewusst zurückholen
+      const vorN = mailsAn("sperre-testwoche@betrieb.test").length;
+      const jN = await domain.taeglicheJobs();
+      const nach = await storeMod.getStudio(T.id);
+      const neueMails = mailsAn("sperre-testwoche@betrieb.test").slice(vorN);
+      const jN2 = await domain.taeglicheJobs();
+      check(jN.some((x) => x[0] === "abo-ankuendigung-nachgeholt") && Boolean(nach.aboSperre.angekuendigtPerMail) && neueMails.some((m) => /wird am \d{2}\.\d{2}\.\d{4} gesperrt/.test(m.subject)) && Date.parse(nach.aboSperre.ab) >= Date.parse(abAlt) && !jN2.some((x) => x[0] === "abo-ankuendigung-nachgeholt"),
+        "Ankündigung fehlt → täglicher Lauf schickt sie nach (genau einmal) und setzt die Frist ab heute neu", `${JSON.stringify(jN.filter((x) => /^abo-/.test(x[0])))} ${neueMails.length}`);
+    }
     process.env.TF_JETZT = new Date(Date.now() + 8 * 864e5).toISOString();
     const pF2 = await portal(T.cookie);
     const jF = await domain.taeglicheJobs();
     delete process.env.TF_JETZT;
     check(pF2.status === 403 && pF2.data.code === "abo_gesperrt" && jF.some((x) => x[0] === "abo-sperre-wirksam" && x[1] === "Sperre Testwoche") && Boolean((await s0(T.id)).aboSperre?.kassenBeendet),
       "Nach Ablauf der Frist: gesperrt, täglicher Lauf beendet offene Kassen und meldet „jetzt gesperrt“", `${pF2.status} ${JSON.stringify(jF.filter((x) => /^abo-/.test(x[0])))}`);
-    delete process.env.TF_ABO_SPERRFRIST_TAGE;
+    process.env.TF_ABO_SPERRFRIST_TAGE = "0";
     await abo(t0.stripe.subscriptionId, "ergebnis=bezahlt"); await wait(400);
     check(!(await s0(T.id)).aboSperre, "Frist-Sperre: bezahlt → entsperrt", "");
 
@@ -1926,7 +1949,7 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     check(!(await s0(ST.rf.id)).aboSperre, "Paket Risikofrei: fehlgeschlagene Rechnung → keine Sperre (kein Tattoofin-Abo)", "");
   } finally {
     CFG.testTage = vorherTest;
-    delete process.env.TF_ABO_ABGLEICH; delete process.env.TF_ABO_SPERRFRIST_TAGE; delete process.env.TF_JETZT;
+    delete process.env.TF_ABO_ABGLEICH; process.env.TF_ABO_SPERRFRIST_TAGE = "0"; delete process.env.TF_JETZT;
   }
 });
 

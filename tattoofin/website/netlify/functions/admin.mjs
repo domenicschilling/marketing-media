@@ -159,7 +159,7 @@ export default handler(async (req) => {
       const u = await aboUrteil(s);
       let ausgefuehrt = "";
       if (b.ausfuehren === true) {
-        if (u.urteil === "sperren") ausgefuehrt = (await aboSperren(s, { grund: u.sperrGrund, invoiceId: u.invoiceId, rechnungUrl: u.rechnungUrl, betragCent: u.offenCent || null, quelle: "admin" })) ? "gesperrt" : "";
+        if (u.urteil === "sperren") ausgefuehrt = (await aboSperren(s, { grund: u.sperrGrund, invoiceId: u.invoiceId, rechnungUrl: u.rechnungUrl, betragCent: u.offenCent || null, quelle: "admin" })) ? (s.aboSperre?.ab ? "Sperre angekündigt (Mail ans Studio), gilt ab " + new Date(s.aboSperre.ab).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" }) : "gesperrt") : "";
         else if (u.urteil === "frei" && s.aboSperre) ausgefuehrt = (await aboEntsperren(s, "stripe_aktiv", "admin")) ? "entsperrt" : "";
         await log("admin-abo-pruefen", { admin: adminName(req), studioId: s.id, urteil: u.urteil, ausgefuehrt });
       }

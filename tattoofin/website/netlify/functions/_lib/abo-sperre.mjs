@@ -10,7 +10,7 @@
 // Sicherungen (Prüfung 30.11.2026): Webhook entscheidet nach dem aktuellen Stand bei Stripe (sperrPruefung/entsperrPruefung), Sperren und
 // Entsperren atomar (store.setNeu), veraltete Schreibvorgänge können die Sperre nicht verlieren (store.saveStudio + aboSperreNr), Kassen
 // beenden mit Zeitlimit und Fortsetzung (aboSperre.kassenBeendet), optionale Ankündigungsfrist (config.aboSperrFristTage, aboSperre.ab).
-import { aboPflichtig, aboGesperrt, aboNichtBetroffenGrund, LAUFENDE_STATUS, aboSperrFristTage, aboSperreAngekuendigt } from "./config.mjs";
+import { aboPflichtig, aboGesperrt, aboNichtBetroffenGrund, LAUFENDE_STATUS, aboSperrFristTage, aboSperreAngekuendigt, aboSperrStichtag } from "./config.mjs";
 import { saveStudio, getStudio, log, zahlungenVon, saveZahlung, allStudios, store } from "./store.mjs";
 import { stripe } from "./stripe.mjs";
 import { notify, notifyAdmin } from "./domain.mjs";
@@ -69,7 +69,7 @@ export async function entsperrPruefung(s, bezahltId = "") {
 // Gleichzeitige Ereignisse (invoice.payment_failed + customer.subscription.updated) sperren so nur einmal.
 // Ankündigungsfrist (config.aboSperrFristTage, Vertrag § 5 Abs. 3): Sperre gilt erst ab aboSperre.ab; Kassen beendet dann der tägliche Lauf.
 // mitStudioMail: Mail an das Studio (Ankündigung). Der Webhook invoice.payment_failed schickt seine eigene Mail und setzt false.
-export async function aboSperren(s, { grund = "zahlung_fehlgeschlagen", invoiceId = "", rechnungUrl = "", betragCent = null, quelle = "webhook", mitStudioMail = true } = {}) {
+export async function aboSperren(s, { grund = "zahlung_fehlgeschlagen", invoiceId = "", rechnungUrl = "", betragCent = null, quelle = "webhook", mitStudioMail = true, sofort = false } = {}) {
   if (!aboPflichtig(s) || !LAUFENDE_STATUS.includes(s.status)) return false;
   if (s.aboSperre?.seit) {
     let geaendert = false;
@@ -89,10 +89,20 @@ export async function aboSperren(s, { grund = "zahlung_fehlgeschlagen", invoiceI
     const frisch = await getStudio(s.id);
     if (frisch?.aboSperre?.seit || (Number(frisch?.aboSperreNr) || 0) !== nr) { if (frisch) Object.assign(s, { aboSperre: frisch.aboSperre, aboSperreNr: frisch.aboSperreNr }); return false; }
     const vorhanden = await store.get(`abosperre/${s.id}/${nr}`);
-    if (vorhanden?.seit && Date.now() - Date.parse(vorhanden.seit) < 120e3) return false;
+    if (vorhanden?.seit && Date.now() - Date.parse(vorhanden.seit) < 120e3) {
+      // Der andere Aufruf speichert gerade. Kurz abwarten und seine Sperre übernehmen, damit der Aufrufer (z. B. die Mail „Zahlung
+      // fehlgeschlagen“) das Sperrdatum kennt (Prüfung Weg B 30.11.2026: sonst Ankündigung ohne Datum).
+      for (let i = 0; i < 8 && !s.aboSperre?.seit; i++) {
+        await new Promise((r) => setTimeout(r, 250));
+        const f2 = await getStudio(s.id);
+        if (f2?.aboSperre?.seit) Object.assign(s, { aboSperre: f2.aboSperre, aboSperreNr: f2.aboSperreNr });
+      }
+      return false;
+    }
   }
-  const frist = grund === "admin" ? 0 : aboSperrFristTage();
-  const ab = frist ? new Date(Date.parse(seit) + frist * 864e5).toISOString() : null;
+  // sofort: Einzelfall auf Anweisung von Domenic (z. B. 30.11.2026 Jasmina), ohne Ankündigungsfrist
+  const frist = grund === "admin" || sofort ? 0 : aboSperrFristTage();
+  const ab = frist ? aboSperrStichtag(seit, frist) : null;
   s.aboSperre = { seit, grund, subscriptionId: s.stripe.subscriptionId, invoiceId: invoiceId || "", rechnungUrl: rechnungUrl || "", quelle,
     ...(ab ? { ab, angekuendigtAm: seit } : {}), ...(Number.isFinite(betragCent) ? { betragCent } : {}) };
   await saveStudio(s);
@@ -102,12 +112,26 @@ export async function aboSperren(s, { grund = "zahlung_fehlgeschlagen", invoiceI
     Entsperren: "automatisch, sobald Stripe die Rechnung als bezahlt und das Abo als aktiv meldet; notfalls im Admin „Von Hand freischalten“" };
   if (ab) {
     await notifyAdmin(`Sperre angekündigt (ab ${datumDe(ab)}): ${SPERR_GRUND_TEXT[grund] || grund}`, s, { ...details, Gesperrt_ab: datumDe(ab) });
-    if (mitStudioMail) await notify(s, mails.sperreAngekuendigt(s, { ab, rechnungUrl, betragCent, beendet: grund === "abo_beendet" }));
+    if (mitStudioMail) await ankuendigungSenden(s, { rechnungUrl, betragCent });
     return true;
   }
   // Admin-Mail vor dem Beenden der Kassen: kommt auch an, wenn das Beenden abbricht (es wird beim nächsten Aufruf bzw. täglich fortgesetzt)
   await notifyAdmin(`Studio gesperrt: ${SPERR_GRUND_TEXT[grund] || grund}`, s, details);
   await kassenBeendenUndMerken(s);
+  return true;
+}
+
+// Ankündigung in Textform (Vertrag § 5 Abs. 3) an das Studio schicken und an der Sperre vermerken (aboSperre.angekuendigtPerMail).
+// Fehlt der Vermerk, holt der tägliche Lauf die Ankündigung nach und setzt die Frist neu (abosTaeglich).
+export async function ankuendigungSenden(s, { rechnungUrl = "", betragCent = null } = {}) {
+  if (!s?.aboSperre?.ab) return false;
+  await notify(s, mails.sperreAngekuendigt(s, { ab: s.aboSperre.ab, rechnungUrl: rechnungUrl || s.aboSperre.rechnungUrl || "", betragCent: Number.isFinite(betragCent) ? betragCent : s.aboSperre.betragCent ?? null, beendet: s.aboSperre.grund === "abo_beendet" }));
+  return ankuendigungMerken(s);
+}
+export async function ankuendigungMerken(s) {
+  if (!s?.aboSperre?.ab) return false;
+  s.aboSperre.angekuendigtPerMail = now();
+  await saveStudio(s);
   return true;
 }
 
@@ -229,7 +253,7 @@ export async function abosAbgleichen({ sperren = false, entsperren = false, quel
       const s = (await getStudio(s0.id)) || s0;
       // Entsperren nur bei laufendem Abo (nicht bei „frei“ wegen regulärer Kündigung eines beendeten Abos)
       if (u.urteil === "frei" && s.aboSperre && entsperren && ["active", "trialing"].includes(u.aboStatus)) aktion = (await aboEntsperren(s, "stripe_aktiv", quelle)) ? "entsperrt" : "";
-      else if (u.urteil === "sperren" && sperren) aktion = (await aboSperren(s, { grund: u.sperrGrund, invoiceId: u.invoiceId, rechnungUrl: u.rechnungUrl, betragCent: u.offenCent || null, quelle })) ? "gesperrt" : (s.aboSperre ? "war schon gesperrt" : "");
+      else if (u.urteil === "sperren" && sperren) aktion = (await aboSperren(s, { grund: u.sperrGrund, invoiceId: u.invoiceId, rechnungUrl: u.rechnungUrl, betragCent: u.offenCent || null, quelle })) ? (s.aboSperre?.ab ? "angekündigt" : "gesperrt") : (s.aboSperre ? (aboGesperrt(s) ? "war schon gesperrt" : "war schon angekündigt") : "");
     }
     zeilen.push({ ...u, aktion });
   }
@@ -245,6 +269,21 @@ export async function abosTaeglich() {
   for (const z of zeilen) {
     if (z.aktion === "entsperrt") out.push(["abo-entsperrt", z.firma]);
     if (z.aktion === "gesperrt") out.push(["abo-gesperrt", z.firma]);
+    if (z.aktion === "angekündigt") out.push(["abo-sperre-angekuendigt", z.firma]);
+  }
+  // Nachholen: Sperre mit Frist gesetzt, aber die Ankündigung per Mail ist nachweislich nicht raus (z. B. gleichzeitige Stripe-Ereignisse).
+  // Dann Frist ab heute neu setzen und ankündigen, damit nie ohne Ankündigung in Textform gesperrt wird.
+  for (const z of zeilen) {
+    if (z.aktion === "entsperrt") continue;
+    const s = await getStudio(z.id);
+    const sp = s?.aboSperre;
+    if (!sp?.ab || sp.angekuendigtPerMail || s.aboAusnahme || Date.now() - Date.parse(sp.seit) < 30 * 60e3) continue;
+    sp.ab = aboSperrStichtag(now(), aboSperrFristTage() || 7);
+    sp.angekuendigtNachgeholt = now();
+    await saveStudio(s);
+    await ankuendigungSenden(s, {});
+    await notifyAdmin("Sperre-Ankündigung nachgeholt (Frist neu)", s, { Gesperrt_ab: datumDe(sp.ab) });
+    out.push(["abo-ankuendigung-nachgeholt", s.firma || ""]);
   }
   // Nachholen: Sperre wirkt (auch: Ankündigungsfrist abgelaufen), aber die offenen Kassen sind noch nicht (vollständig) beendet
   for (const z of zeilen) {

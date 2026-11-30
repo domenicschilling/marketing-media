@@ -1,5 +1,5 @@
 // Alle automatischen E-Mails (an Studios, Endkunden und intern). Jede Funktion liefert { subject, html, text }.
-import { CFG, provisionSatz, paketVon } from "./config.mjs";
+import { CFG, provisionSatz, paketVon, aboSperrLetzterTag } from "./config.mjs";
 import { PFLICHTSATZ_HTML } from "./klarna-texte.mjs";
 // Zyklischer Import (domain.mjs importiert emails.mjs): klarnaDauerhaft wird nur beim Aufruf benutzt, nicht beim Laden
 import { klarnaDauerhaft } from "./domain.mjs";
@@ -430,7 +430,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     title: "Die Zahlung hat nicht geklappt",
     body: hallo(s) + p(`leider konnten wir <b>${euro(betragCent)}</b> nicht einziehen. Bitte bezahl die Rechnung über den Button. Bei Fragen melde dich gern.`) +
       (gesperrt ? p(`Bis die Zahlung da ist, sind ${SPERR_UMFANG} gesperrt. Sobald bezahlt ist, geht alles von selbst wieder an. In der Tattoofin-App meldest du dich danach einmal neu an. ${SPERR_AUSZAHLUNG}`)
-        : sperrAb ? p(`Wichtig: Ist die Zahlung bis zum <b>${datum(sperrAb)}</b> nicht da, sperren wir ab dann ${SPERR_UMFANG}. Sobald bezahlt ist, geht alles von selbst wieder an. ${SPERR_AUSZAHLUNG}`) : ""),
+        : sperrAb ? p(`Wichtig: Ist die Zahlung bis einschließlich <b>${datum(aboSperrLetzterTag(sperrAb))}</b> nicht da, sperren wir ab dem <b>${datum(sperrAb)}</b> ${SPERR_UMFANG}. Sobald bezahlt ist, geht alles von selbst wieder an. ${SPERR_AUSZAHLUNG}`) : ""),
     cta: "Jetzt bezahlen", ctaUrl: rechnungUrl || `${CFG.siteUrl}/portal.html`,
   }),
 
@@ -441,7 +441,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     body: hallo(s) + p(beendet
       ? "dein Tattoofin-Abo wurde beendet, weil die Zahlung nicht geklappt hat."
       : `für dein Tattoofin-Abo ist eine Zahlung offen${Number.isFinite(betragCent) && betragCent > 0 ? ` (<b>${euro(betragCent)}</b>)` : ""}.`) +
-      p(`Ist das bis zum <b>${datum(ab)}</b> nicht geklärt, sperren wir ab dann ${SPERR_UMFANG}. ${SPERR_AUSZAHLUNG}`) +
+      p(`Ist das bis einschließlich <b>${datum(aboSperrLetzterTag(ab))}</b> nicht geklärt, sperren wir ab dem <b>${datum(ab)}</b> ${SPERR_UMFANG}. ${SPERR_AUSZAHLUNG}`) +
       p(beendet ? `Schreib uns einfach an ${esc(CFG.email)}, dann klären wir das zusammen.` : "Sobald bezahlt ist, ist alles erledigt."),
     cta: beendet ? "Uns schreiben" : "Jetzt bezahlen", ctaUrl: beendet ? `mailto:${CFG.email}` : rechnungUrl || `${CFG.siteUrl}/portal.html`,
   }),

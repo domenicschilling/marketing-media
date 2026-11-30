@@ -3,6 +3,8 @@
 // Mail + PDF im Look der Stadt, Abbruch/Ablauf, Verkaufszeitraum, Freischaltung, Studio-Ansicht, einfache Kasse (2 Schritte, keine
 // Pflicht-Adresse/Telefon), statische Seiten je Stadt mit og-Tags und der Kauf im Browser am Handy (Stripe-Nachbau).
 //   NODE_PATH=… node dev/gutschein-shop-test.mjs [screenshot-ordner]
+// Abo-Sperre: Tests prüfen die Sofort-Sperre; live gilt die 7-Tage-Ankündigung (config.ABO_SPERRFRIST_STANDARD, eigener Test in betrieb.mjs)
+process.env.TF_ABO_SPERRFRIST_TAGE ??= "0";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

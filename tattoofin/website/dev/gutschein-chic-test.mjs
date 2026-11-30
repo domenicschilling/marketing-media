@@ -2,6 +2,8 @@
 // Frist 24.12.2026 16 Uhr, mehrere Aktions-Gutscheine je Person (Domenic 27.11.), Hero je ?g=, eigene Vorlage (Seite, Rechtsseiten), Mail/PDF im Chic-Look, Kasse im Stripe-Nachbau,
 // Provision frei bis (provisionFreiBis). Ergänzt dev/gutschein-shop-test.mjs (TF München/Landshut).
 //   NODE_PATH=… E2E_PORT=8997 STRIPE_MOCK_PORT=12997 node dev/gutschein-chic-test.mjs
+// Abo-Sperre: Tests prüfen die Sofort-Sperre; live gilt die 7-Tage-Ankündigung (config.ABO_SPERRFRIST_STANDARD, eigener Test in betrieb.mjs)
+process.env.TF_ABO_SPERRFRIST_TAGE ??= "0";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

@@ -170,7 +170,7 @@
       '<div class="fuss"><span class="pille ' + (s.stripeFrei ? "gruen" : "gelb") + '">Stripe ' + (s.stripeFrei ? "frei ✓" : e(s.stripe)) + "</span>" +
       (s.paket && s.paket.abrechnung === "apple" ? '<span class="pille blau">Apple</span>' : "") +
       preisPille(s.paket) + (s.probe ? '<span class="pille blau">Probezeit</span>' : "") +
-      (s.aboGesperrt ? '<span class="pille rot">Gesperrt: Abo nicht bezahlt</span>' : s.aboAusnahme ? '<span class="pille gelb">Von Hand freigeschaltet</span>' : "") +
+      (s.aboGesperrt ? '<span class="pille rot">Gesperrt: Abo nicht bezahlt</span>' : s.aboSperre && s.aboSperre.ab && !s.aboAusnahme ? '<span class="pille gelb">Sperre angekündigt ab ' + e(TF.datum(s.aboSperre.ab)) + "</span>" : s.aboAusnahme ? '<span class="pille gelb">Von Hand freigeschaltet</span>' : "") +
       (s.test ? '<span class="pille grau">Test (Sandbox)</span>' : "") + "</div></a>";
   }
   $("filter").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-f]"); if (!b) return; filter = b.dataset.f; liste(); });
@@ -222,10 +222,10 @@
   function abosText(r) {
     var z = r.zeilen || [], n = function (u) { return z.filter(function (x) { return x.urteil === u; }).length; };
     return mz(z.length, "Abo", "Abos") + " geprüft: " + n("sperren") + " unbezahlt, " + n("zweifel") + " unklar (werden nie gesperrt), " + n("frei") + " in Ordnung." +
-      (r.ausgefuehrt ? " Gesperrt: " + z.filter(function (x) { return x.aktion === "gesperrt"; }).length + ", entsperrt: " + z.filter(function (x) { return x.aktion === "entsperrt"; }).length + "." : " Es wurde nichts geändert.");
+      (r.ausgefuehrt ? " Sperre angekündigt (Mail ans Studio, gilt nach 7 Tagen): " + z.filter(function (x) { return x.aktion === "angekündigt"; }).length + ", sofort gesperrt: " + z.filter(function (x) { return x.aktion === "gesperrt"; }).length + ", entsperrt: " + z.filter(function (x) { return x.aktion === "entsperrt"; }).length + "." : " Es wurde nichts geändert.");
   }
   $("abos-test").onclick = async function () { try { var r = await api("abos-abgleichen", { body: { ausfuehren: false } }); zeig(r, abosText(r)); msg("Abos geprüft, Ergebnis unten."); } catch (err) { msg(err.message, "err"); } };
-  $("abos-los").onclick = async function () { if (!confirm("Alle Studios mit unbezahltem Abo jetzt sperren? Unklare Fälle werden nicht gesperrt.")) return; try { var r = await api("abos-abgleichen", { body: { ausfuehren: true } }); zeig(r, abosText(r)); msg("Abos abgeglichen."); start(); } catch (err) { msg(err.message, "err"); } };
+  $("abos-los").onclick = async function () { if (!confirm("Allen Studios mit unbezahltem Abo die Sperre ankündigen? Sie bekommen eine Mail mit Datum, gesperrt wird nach 7 Tagen, falls nicht bezahlt. Unklare Fälle werden nie gesperrt.")) return; try { var r = await api("abos-abgleichen", { body: { ausfuehren: true } }); zeig(r, abosText(r)); msg("Abos abgeglichen."); start(); } catch (err) { msg(err.message, "err"); } };
   $("konten").onclick = async function () { try { var r = await api("konten-abgleichen", { body: {} }); zeig(r, mz(r.length, "Studio", "Studios") + " bei Stripe geprüft."); msg(mz(r.length, "Studio", "Studios") + " bei Stripe geprüft."); start(); } catch (err) { msg(err.message, "err"); } };
 
   // ---------------------------------------------------------------- Studio-Detail (alle bisherigen Admin-Funktionen)
@@ -315,7 +315,7 @@
     if ($("d-abo")) $("d-abo").onclick = async function () {
       try {
         var r = await api("studio/" + id + "/abo-pruefen", { body: {} });
-        var frage = r.urteil === "sperren" && !r.gesperrt ? "Stripe: Abo " + r.aboStatus + ". Studio jetzt sperren?" : r.urteil === "frei" && s.aboSperre ? "Stripe: Abo läuft. Sperre jetzt aufheben?" : "";
+        var frage = r.urteil === "sperren" && !r.gesperrt && !r.angekuendigt ? "Stripe: Abo " + r.aboStatus + ". Sperre ankündigen (Mail ans Studio, gilt nach 7 Tagen)?" : r.urteil === "frei" && s.aboSperre ? "Stripe: Abo läuft. Sperre jetzt aufheben?" : "";
         if (frage && confirm(frage)) r = await api("studio/" + id + "/abo-pruefen", { body: { ausfuehren: true } });
         zeig(r, "Abo bei Stripe: " + (r.aboStatus || "–") + " · Urteil: " + r.urteil + " (" + (r.grund || "") + ")" + (r.ausgefuehrt ? " · " + r.ausgefuehrt : ""));
         msg("Abo geprüft: " + r.urteil + ".", r.urteil === "sperren" ? "info" : "ok"); neuLaden();

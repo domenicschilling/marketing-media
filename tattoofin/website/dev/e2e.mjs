@@ -1,5 +1,7 @@
 // End-to-End-Test aller Abläufe mit Stripe-Nachbau (inkl. Connect, eingebettete Bausteine, Bezahlfeld) und echtem Browser (Playwright).
 //   node dev/e2e.mjs [screenshot-ordner] [handy-screenshot-ordner]
+// Abo-Sperre: Tests prüfen die Sofort-Sperre; live gilt die 7-Tage-Ankündigung (config.ABO_SPERRFRIST_STANDARD, eigener Test in betrieb.mjs)
+process.env.TF_ABO_SPERRFRIST_TAGE ??= "0";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

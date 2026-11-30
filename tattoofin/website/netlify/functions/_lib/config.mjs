@@ -215,12 +215,27 @@ export function aboPflichtig(s) {
     && (s.paket === "monatlich" || s.zahlart === "abo"));
 }
 // Ankündigungsfrist (Vertrag § 5 Abs. 3: Sperre nach Ankündigung in Textform mit 7 Tagen Frist). TF_ABO_SPERRFRIST_TAGE=7 → die Sperre wird
-// beim Fehlschlag nur angekündigt (s.aboSperre.ab = Zeitpunkt, ab dem sie gilt) und wirkt erst danach. Standard 0 = sofort (Entscheidung
-// Domenic 30.11.2026). Wird bei jedem Aufruf gelesen. Admin-Sperren gelten immer sofort.
+// beim Fehlschlag nur angekündigt (s.aboSperre.ab = Zeitpunkt, ab dem sie gilt) und wirkt erst danach. Standard 7 Tage (Domenic 30.11.2026:
+// „B“ = vertragsgemäß ankündigen, dann sperren). TF_ABO_SPERRFRIST_TAGE=0 → sofort (erst mit neuer Vertragsfassung). Wird bei jedem Aufruf
+// gelesen. Admin-Sperren gelten immer sofort.
+export const ABO_SPERRFRIST_STANDARD = 7;
 export function aboSperrFristTage() {
-  const n = Number(String(process.env.TF_ABO_SPERRFRIST_TAGE ?? "").trim());
-  return Number.isFinite(n) && n > 0 ? Math.min(n, 60) : 0;
+  const roh = String(process.env.TF_ABO_SPERRFRIST_TAGE ?? "").trim();
+  if (roh === "") return ABO_SPERRFRIST_STANDARD;
+  const n = Number(roh);
+  if (!Number.isFinite(n)) return ABO_SPERRFRIST_STANDARD;
+  return n > 0 ? Math.min(n, 60) : 0;
 }
+// Zeitpunkt, ab dem eine angekündigte Sperre gilt: 00:00 Uhr deutscher Zeit nach dem letzten vollen Fristtag.
+// Ankündigung am 30.11. (egal welche Uhrzeit), 7 Tage → zahlen bis einschließlich 07.12., gesperrt ab 08.12. 00:00 Uhr.
+export function aboSperrStichtag(seitIso, tage) {
+  const tag = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(seitIso));
+  const [j, m, d] = tag.split("-").map(Number);
+  const ziel = new Date(Date.UTC(j, m - 1, d + (Number(tage) || 0) + 1)).toISOString().slice(0, 10);
+  return new Date(berlinMitternacht(ziel)).toISOString();
+}
+// Letzter Tag, an dem noch bezahlt werden kann (für Texte): der Kalendertag vor dem Stichtag
+export const aboSperrLetzterTag = (abIso) => new Date(Date.parse(abIso) - 1000).toISOString();
 // Sperre gesetzt, aber noch in der Ankündigungsfrist?
 export const aboSperreAngekuendigt = (s) => Boolean(s?.aboSperre?.seit && s.aboSperre.ab && Date.parse(s.aboSperre.ab) > jetzt().getTime());
 export const aboGesperrt = (s) => aboPflichtig(s) && Boolean(s.aboSperre?.seit) && !aboSperreAngekuendigt(s) && !s.aboAusnahme && LAUFENDE_STATUS.includes(s.status);

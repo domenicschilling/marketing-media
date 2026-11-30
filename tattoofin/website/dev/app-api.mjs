@@ -4,6 +4,8 @@
 // Auszahlungen, Team, Review-/Demo-Zugang, Konto löschen und die Erweiterungen von /api/portal.
 // Teil „Apple-Abo“ (seit 14.11.2026): neues Studio in der App, Kauf per StoreKit 2 (JWS mit Test-Zertifikatskette aus dev/apple-nachbau.mjs),
 // Fälschungen, Server-Benachrichtigungen V2, Sperre/Öffnen, Kündigung, Wiederherstellen, Abrechnung, Rechtstexte.
+// Abo-Sperre: Tests prüfen die Sofort-Sperre; live gilt die 7-Tage-Ankündigung (config.ABO_SPERRFRIST_STANDARD, eigener Test in betrieb.mjs)
+process.env.TF_ABO_SPERRFRIST_TAGE ??= "0";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
