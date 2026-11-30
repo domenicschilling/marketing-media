@@ -8,7 +8,8 @@
     "test:betrieb": "node dev/betrieb.mjs",
     "test:gutschein-shop": "node dev/gutschein-shop-test.mjs",
     "test:gutschein-chic": "node dev/gutschein-chic-test.mjs",
-    "test:risikofrei-direkt": "node dev/risikofrei-direkt-test.mjs"
+    "test:risikofrei-direkt": "node dev/risikofrei-direkt-test.mjs",
+    "test:demo-reset": "node dev/demo-reset-test.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.4",

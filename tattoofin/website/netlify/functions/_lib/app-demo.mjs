@@ -59,6 +59,22 @@ export async function demoStudioAnlegen({ email = "app-review@tattoofin.de" } = 
   return { studio: s, zahlungen: liste.length, neu };
 }
 
+// Demo-Studio zurücksetzen (Domenic 30.11.2026): Bei jeder Review-Anmeldung prüft der Server das Demo-Studio. Hat ein Prüfer es
+// gekündigt oder zum Löschen angemeldet, oder liegt das letzte Anlegen länger als 2 Stunden zurück, werden Studio und Beispieldaten
+// neu angelegt (wie POST /api/admin/app-demo). Innerhalb von 2 Stunden bleibt, was der Prüfer selbst angelegt hat (Links, Testzahlungen).
+export const DEMO_FRISCH_MS = 2 * 3600e3;
+export async function demoZuruecksetzen(s, { jetzt = Date.now() } = {}) {
+  if (!s?.demo || s.reviewAbgelaufen) return s;
+  const meta = await store.get("meta/app-demo");
+  if (meta?.studioId !== s.id) return s;
+  const beschaedigt = s.status !== "live" || !!s.kuendigung || !!s.loeschAnfrage;
+  const alt = !meta.am || jetzt - Date.parse(meta.am) > DEMO_FRISCH_MS;
+  if (!beschaedigt && !alt) return s;
+  const r = await demoStudioAnlegen({ email: s.email });
+  await log("app-demo-zurueckgesetzt", { studioId: s.id, grund: beschaedigt ? "beschaedigt" : "alt" });
+  return r.studio;
+}
+
 // ---------------------------------------------------------------- Zweites Demo-Studio: Apple-Abo ABGELAUFEN
 // Apple App Review (16.11.2026, Guideline 2.1): „demo account with an expired subscription to review the entire purchase flow“.
 // Apple-Studio (abrechnung apple, Sandbox) mit beendetem Abo: Login geht, Kasse ist gesperrt, im Konto „Abo wieder abschließen“
