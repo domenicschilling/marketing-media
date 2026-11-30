@@ -254,7 +254,7 @@
     if (k.probe) zeilen.push(["Probezeit", k.testBis ? "Testwoche bis " + TF.datum(k.testBis) + ", erste Abbuchung danach" : "Apple-Abo in der kostenlosen Probezeit, noch nicht bezahlt"]);
     if (k.herkunft) zeilen.push(["Herkunft", k.herkunft]);
     var GRUND = { zahlung_fehlgeschlagen: "Abo-Zahlung fehlgeschlagen", abo_unbezahlt: "Abo unbezahlt", abo_beendet: "Abo unbezahlt beendet" };
-    if (s.aboSperre) zeilen.push(["Abo-Sperre", (s.aboAusnahme ? "wirkt nicht (von Hand freigeschaltet) · " : "GESPERRT · ") + "seit " + zeit(s.aboSperre.seit) + " · " + (GRUND[s.aboSperre.grund] || s.aboSperre.grund)]);
+    if (s.aboSperre) zeilen.push(["Abo-Sperre", (s.aboAusnahme ? "wirkt nicht (von Hand freigeschaltet) · " : s.aboSperre.ab && Date.parse(s.aboSperre.ab) > Date.now() ? "ANGEKÜNDIGT, gilt ab " + zeit(s.aboSperre.ab) + " · " : "GESPERRT · ") + "seit " + zeit(s.aboSperre.seit) + " · " + (GRUND[s.aboSperre.grund] || s.aboSperre.grund)]);
     if (s.aboAusnahme) zeilen.push(["Freischaltung", "von Hand am " + TF.datum(s.aboAusnahme.am) + (s.aboAusnahme.grund ? " · " + s.aboAusnahme.grund : "")]);
     if (s.apple) zeilen.push(["Apple-Abo", (s.apple.status || "–") + " · bis " + TF.datum(s.apple.laeuftBis) + (s.sandbox ? " · Sandbox/Test" : "")]);
     if (s.anmeldungFehler && ["entwurf", "abgebrochen", "zahlung_offen"].indexOf(s.status) >= 0) zeilen.push(["Letzter Fehler", (s.anmeldungFehler.dreiDS ? "3-D-Secure nicht bestätigt · " : "") + (s.anmeldungFehler.text || s.anmeldungFehler.code || "") + " · " + zeit(s.anmeldungFehler.am)]);

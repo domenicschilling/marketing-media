@@ -386,6 +386,7 @@ export async function checkoutFuer(studio, z, { nurKarte = false, extra = null, 
     session = await anlegen({ ...params, payment_method_types: ["card"], custom_text: anzahlung ? params.custom_text : undefined });
   }
   z.checkoutSessionId = session.id;
+  z.kasseAm = now(); // Abo-Sperre: nur Kassen der letzten 24 h können noch offen sein (abo-sperre.offeneKassenBeenden)
   z.abwicklung = plattform ? "plattform" : direkt ? "direkt" : "studio";
   z.gebuehrNettoCent = fee.nettoCent;
   z.gebuehrBruttoCent = fee.bruttoCent;

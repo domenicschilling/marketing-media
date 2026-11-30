@@ -1694,8 +1694,10 @@ try {
     rlReset();
     const { code } = await codeAnfordern("gesperrt@ink-g.test");
     const neu = await call("POST", "/api/app/anmelden", { body: { email: "gesperrt@ink-g.test", code, geraet: GERAET("iPhone 3") } });
-    check(neu.status === 403 && neu.data.code === "zugang_gesperrt" && neu.data.error === "Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin." && Object.keys(neu.data).sort().join() === "code,error",
-      "Neue Anmeldung in der App → 403 mit genau „Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin.“, ohne Link, ohne Bezahlknopf", neu.text);
+    check(neu.status === 403 && neu.data.code === "zugang_gesperrt" && neu.data.error === "Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin: info@tattoofin.de" && Object.keys(neu.data).sort().join() === "code,error",
+      "Neue Anmeldung in der App → 403 mit genau „Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin: info@tattoofin.de“, ohne Link, ohne Bezahlknopf", neu.text);
+    const neu2 = await call("POST", "/api/app/anmelden", { body: { email: "gesperrt@ink-g.test", code, geraet: GERAET("iPhone 3") } });
+    check(neu2.status === 403 && neu2.data.code === "zugang_gesperrt", "Zweiter Versuch mit demselben Code → wieder der Sperrtext (Code wird bei Sperre nicht verbraucht), nicht „Code abgelaufen“", `${neu2.status} ${neu2.data.code}`);
     const pushAus = await call("DELETE", "/api/app/push", { token: tG1 });
     const loeschen = await call("POST", "/api/app/konto-loeschen", { token: tG2, body: { bestaetigung: "LÖSCHEN", grund: "Test Sperre" } });
     const abm = await call("POST", "/api/app/abmelden", { token: tG1 });

@@ -129,6 +129,15 @@ export async function codePruefen(key, email, code, { einmalPraefix = "appcode" 
     if (n >= MAX_VERSUCHE) { await store.del(key); await log("app-code-gesperrt", { studios: rec.studioIds?.length || 0, art: einmalPraefix }); return { antwort: fehler(T.gesperrt, 410, "code_gesperrt") }; }
     return { antwort: fehler(T.falsch, 400, "code_falsch", { restVersuche: MAX_VERSUCHE - n }) };
   }
+  // Abo-Sperre (30.11.2026): Sind ALLE Studios dieser Adresse gesperrt, den Code NICHT verbrauchen und den neutralen Sperrtext zurückgeben.
+  // Sonst käme beim zweiten Versuch (App 1.0/1.1 lässt die Eingabe offen) „Code abgelaufen“ statt des Sperrtexts. Erst nach dem richtigen Code.
+  if (rec.studioIds?.length) {
+    const studios = (await Promise.all(rec.studioIds.map((sid) => getStudio(sid)))).filter((s) => AKTIV(s) && !s.demo && rolleFuer(s, email));
+    if (studios.length && studios.every(aboGesperrt)) {
+      await log("app-anmeldung-gesperrt", { studios: studios.length, art: einmalPraefix, codeBehalten: true });
+      return { antwort: fehler(ZUGANG_GESPERRT_TEXT, 403, "zugang_gesperrt") };
+    }
+  }
   // Richtiger Code: genau einmal verwendbar (atomar), dann löschen
   if (!(await store.setNeu(`einmal/${einmalPraefix}-${rec.codeHash.slice(0, 32)}-${Date.parse(rec.am) || 0}`, { am: now(), t: einmalPraefix, exp: rec.exp }))) return { antwort: fehler(T.abgelaufen, 410, "code_abgelaufen") };
   // Zwischendurch neuer Code angefordert oder gesperrt? Dann gilt dieser nicht mehr.

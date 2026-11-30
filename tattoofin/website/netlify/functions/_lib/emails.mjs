@@ -67,6 +67,9 @@ const RATEN_HINWEIS_HTML = PFLICHTSATZ_HTML;
 const istProv = (z) => z.abwicklung === "plattform" || z.abwicklung === "direkt";
 const wert = (v) => (typeof v === "string" && /^https?:\/\/\S+$/.test(v) ? `<a href="${esc(v)}">${esc(v)}</a>` : esc(typeof v === "object" ? JSON.stringify(v) : v));
 const mk = (subject, l) => ({ subject, ...layout(l) });
+// Abo-Sperre: was gesperrt wird und dass Auszahlungen weiterlaufen (gleicher Wortlaut in Mail und Dashboard, public/js/common.js)
+const SPERR_UMFANG = "dein Studio-Bereich, deine Zahlungslinks, deine Zahlseite und dein Gutschein-Verkauf";
+const SPERR_AUSZAHLUNG = "Geld, das deine Kunden schon bezahlt haben, wird dir wie gewohnt ausgezahlt.";
 
 export const mails = {
   // Einrichtungs-Anleitung (PDF auf tattoofin.de) für neue Studios
@@ -421,12 +424,26 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
   }),
 
   // gesperrt: Abo-Sperre ist aktiv (30.11.2026) → ein Satz dazu, was gesperrt ist und dass es nach dem Bezahlen von selbst wieder angeht
-  zahlungFehlgeschlagen: (s, { betragCent, rechnungUrl, gesperrt = false }) => mk("Zahlung fehlgeschlagen: bitte kurz prüfen", {
+  // sperrAb: Sperre nur angekündigt (Ankündigungsfrist, config.aboSperrFristTage) → Datum, ab dem gesperrt wird, falls bis dahin nicht bezahlt
+  zahlungFehlgeschlagen: (s, { betragCent, rechnungUrl, gesperrt = false, sperrAb = null }) => mk("Zahlung fehlgeschlagen: bitte kurz prüfen", {
     preheader: "Wir konnten den Betrag nicht einziehen.",
     title: "Die Zahlung hat nicht geklappt",
     body: hallo(s) + p(`leider konnten wir <b>${euro(betragCent)}</b> nicht einziehen. Bitte bezahl die Rechnung über den Button. Bei Fragen melde dich gern.`) +
-      (gesperrt ? p("Bis die Zahlung da ist, sind dein Studio-Bereich, deine Zahlungslinks, deine Zahlseite und dein Gutschein-Verkauf gesperrt. Sobald bezahlt ist, geht alles von selbst wieder an. Geld, das deine Kunden schon bezahlt haben, wird dir wie gewohnt ausgezahlt.") : ""),
+      (gesperrt ? p(`Bis die Zahlung da ist, sind ${SPERR_UMFANG} gesperrt. Sobald bezahlt ist, geht alles von selbst wieder an. In der Tattoofin-App meldest du dich danach einmal neu an. ${SPERR_AUSZAHLUNG}`)
+        : sperrAb ? p(`Wichtig: Ist die Zahlung bis zum <b>${datum(sperrAb)}</b> nicht da, sperren wir ab dann ${SPERR_UMFANG}. Sobald bezahlt ist, geht alles von selbst wieder an. ${SPERR_AUSZAHLUNG}`) : ""),
     cta: "Jetzt bezahlen", ctaUrl: rechnungUrl || `${CFG.siteUrl}/portal.html`,
+  }),
+
+  // Abo-Sperre angekündigt (Ankündigungsfrist, z. B. Bestand oder Abo überfällig ohne eigene Fehlschlag-Mail). beendet: Abo ist schon beendet.
+  sperreAngekuendigt: (s, { ab, rechnungUrl = "", betragCent = null, beendet = false }) => mk(`Wichtig: Dein Tattoofin-Zugang wird am ${datum(ab)} gesperrt`, {
+    preheader: "Dein Tattoofin-Abo ist nicht bezahlt.",
+    title: "Dein Abo ist nicht bezahlt",
+    body: hallo(s) + p(beendet
+      ? "dein Tattoofin-Abo wurde beendet, weil die Zahlung nicht geklappt hat."
+      : `für dein Tattoofin-Abo ist eine Zahlung offen${Number.isFinite(betragCent) && betragCent > 0 ? ` (<b>${euro(betragCent)}</b>)` : ""}.`) +
+      p(`Ist das bis zum <b>${datum(ab)}</b> nicht geklärt, sperren wir ab dann ${SPERR_UMFANG}. ${SPERR_AUSZAHLUNG}`) +
+      p(beendet ? `Schreib uns einfach an ${esc(CFG.email)}, dann klären wir das zusammen.` : "Sobald bezahlt ist, ist alles erledigt."),
+    cta: beendet ? "Uns schreiben" : "Jetzt bezahlen", ctaUrl: beendet ? `mailto:${CFG.email}` : rechnungUrl || `${CFG.siteUrl}/portal.html`,
   }),
 
   // Altstudios: Angebot fester Monatspreis. Geht nur nach Freigabe raus (Admin: senden:true).

@@ -1736,6 +1736,9 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     const gesperrtWege = [await post("/api/portal/zahlung", { betrag: "100", kunde: "X" }, A.cookie), await post("/api/portal/checkliste", { punkt: "theke", erledigt: true }, A.cookie),
       await post("/api/portal/stripe-session", {}, A.cookie), await post(`/api/portal/gutschein/${zid}/senden`, {}, A.cookie), await post("/api/portal/adresse", { strasse: "x", plz: "1", ort: "y" }, A.cookie)];
     check(gesperrtWege.every((r) => r.status === 403 && r.data.code === "abo_gesperrt"), "Gesperrt: Zahlungslink anlegen, Checkliste, Stripe-Bausteine, Gutschein senden, Adresse (403)", gesperrtWege.map((r) => r.status).join(","));
+    const sDash = await post("/api/portal/stripe-dashboard", {}, A.cookie), sErst = await post(`/api/portal/erstattung/${zid}`, { betrag: "1" }, A.cookie);
+    check(sDash.status === 200 && Boolean(sDash.data.url) && sErst.status !== 403 && sErst.data.code !== "abo_gesperrt", "Bei Sperre offen: Stripe-Konto (Auszahlungen, Erstattungen) und Erstattung an Endkunden", `${sDash.status} ${sErst.status} ${sErst.data.error || ""}`);
+    check(Boolean(a.aboSperre?.kassenBeendet), "Offene Kassen vollständig beendet und an der Sperre vermerkt (kassenBeendet)", a.aboSperre?.kassenBeendet || "");
     const rech = await post("/api/portal/rechnungen", {}, A.cookie);
     const nachweis = await json(`/api/portal/nachweis/${zid}`, {}, A.cookie);
     check(rech.status === 200 && Boolean(rech.data.url) && nachweis.status === 200, "Offen: „Rechnung bezahlen / Zahlungsmittel ändern“ (Stripe-Kundenportal) und Nachweis (lesen)", `${rech.status} ${nachweis.status}`);
@@ -1743,6 +1746,7 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     check(connect.status === 302 && connect.headers.get("location") === "/app.html", "Stripe-Einrichtung (/api/connect) → zurück zum Hinweis im Dashboard", connect.headers.get("location"));
     const appJs = fs.readFileSync(path.join(root, "public/js/app.js"), "utf8"), common = fs.readFileSync(path.join(root, "public/js/common.js"), "utf8");
     check(/abo_gesperrt/.test(appJs) && /Rechnung jetzt bezahlen/.test(common) && /Zahlungsmittel ändern/.test(common) && /Abmelden/.test(common), "Dashboard-Seite zeigt bei abo_gesperrt nur den Hinweis mit „Rechnung jetzt bezahlen“, „Zahlungsmittel ändern“, „Abmelden“", "");
+    check(/Stripe-Konto öffnen \(Auszahlungen und Erstattungen\)/.test(common) && /Uns schreiben/.test(common) && /einmal neu an/.test(common), "Hinweis: Knopf „Stripe-Konto öffnen“, bei beendetem Abo „Uns schreiben“ statt Bezahl-Knopf, Hinweis auf neue Anmeldung in der App", "");
 
     // Endkunden: keine neuen Zahlungen, neutraler Text ohne Abo-Hinweis
     const info = await json(`/api/pay?z=${zid}`);
@@ -1813,6 +1817,16 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     check(!a.aboSperre && a.aboSperreHistorie?.at(-1)?.aufgehoben === "rechnung_bezahlt" && pOk.status === 200 && infoOk.data.studio?.aktiv === true && Boolean(neuKasse.data.url), "invoice.paid → automatisch entsperrt: Dashboard offen, Kunde kann wieder zahlen (neue Kasse)", `${pOk.status} ${neuKasse.status}`);
     check(mails().some((m) => m.to === "admin@betrieb.test" && /Studio entsperrt/.test(m.subject)), "Admin-Mail „Studio entsperrt“", "");
 
+    // Verspätete bzw. erneut zugestellte Ereignisse (Stripe garantiert keine Reihenfolge): Stand bei Stripe zählt, nicht das Ereignis
+    const gesperrtMails = () => mails().filter((m) => m.to === "admin@betrieb.test" && /Studio gesperrt/.test(m.subject) && /Sperre Studio/.test(m.subject)).length;
+    const gm0 = gesperrtMails(), fm0 = mailsAn("sperre@betrieb.test").filter((m) => /Zahlung fehlgeschlagen/.test(m.subject)).length;
+    const altRechnung = (await mockState()).invoices[fehl.invoice];
+    const wAlt = await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "invoice.payment_failed", { ...altRechnung, status: "open" });
+    const wAlt2 = await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "customer.subscription.updated", { id: sub, object: "subscription", status: "past_due", customer: a.stripe.customerId, metadata: { studioId: A.id } });
+    const vs = await s0(A.id);
+    check(wAlt === 200 && wAlt2 === 200 && !vs.aboSperre && gesperrtMails() === gm0 && mailsAn("sperre@betrieb.test").filter((m) => /Zahlung fehlgeschlagen/.test(m.subject)).length === fm0 && (await portal(A.cookie)).status === 200,
+      "Verspätetes invoice.payment_failed (Rechnung schon bezahlt) und subscription.updated past_due (Abo aktiv) → keine Sperre, keine Mails", `${Boolean(vs.aboSperre)} ${gesperrtMails() - gm0}`);
+
     // Neueres Stripe-Format („basil“: Abo nur unter parent.subscription_details)
     await abo(sub, "ergebnis=fehlgeschlagen&basil=1"); await wait(400);
     const b1 = await s0(A.id);
@@ -1823,9 +1837,28 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     // customer.subscription.updated
     await status(sub, "status=past_due"); await wait(400);
     const u1 = await s0(A.id);
+    await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "customer.subscription.updated", { id: sub, object: "subscription", status: "active", customer: a.stripe.customerId, metadata: { studioId: A.id } });
+    check(Boolean((await s0(A.id)).aboSperre), "Verspätetes subscription.updated „active“ (Abo bei Stripe überfällig) → bleibt gesperrt", "");
     await status(sub, "status=active"); await wait(400);
     const u2 = await s0(A.id);
     check(Boolean(u1.aboSperre) && !u2.aboSperre && u2.aboSperreHistorie?.at(-1)?.aufgehoben === "abo_aktiv", "customer.subscription.updated: past_due → gesperrt, active → entsperrt", "");
+
+    // Atomar: zwei gleichzeitige Sperr-Aufrufe sperren nur einmal (eine Admin-Mail); ein veraltetes saveStudio bringt Sperre/Entsperrung nicht durcheinander
+    {
+      const sp = await import("../netlify/functions/_lib/abo-sperre.mjs"), st = await import("../netlify/functions/_lib/store.mjs");
+      const x0 = await st.getStudio(A.id), x1 = await st.getStudio(A.id), x2 = await st.getStudio(A.id);
+      const gm1 = gesperrtMails();
+      const r = await Promise.all([sp.aboSperren(x1, { quelle: "test" }), sp.aboSperren(x2, { quelle: "test" })]);
+      check(r.filter(Boolean).length === 1 && gesperrtMails() === gm1 + 1 && Boolean((await s0(A.id)).aboSperre), "Zwei gleichzeitige Sperr-Aufrufe → genau eine Sperre und eine Admin-Mail", `${r} ${gesperrtMails() - gm1}`);
+      x0.notizTest = "veraltet"; await st.saveStudio(x0);
+      const nachAlt = await s0(A.id);
+      check(Boolean(nachAlt.aboSperre) && nachAlt.notizTest === "veraltet", "Veraltetes Speichern (Studio vor der Sperre geladen) löscht die Sperre nicht", "");
+      const x3 = await st.getStudio(A.id), x4 = await st.getStudio(A.id);
+      await sp.aboEntsperren(x3, "test", "test");
+      x4.notizTest = "veraltet2"; await st.saveStudio(x4);
+      const nachAlt2 = await s0(A.id);
+      check(!nachAlt2.aboSperre && nachAlt2.notizTest === "veraltet2", "Veraltetes Speichern (Studio vor der Entsperrung geladen) bringt die Sperre nicht zurück", `${Boolean(nachAlt2.aboSperre)}`);
+    }
 
     // Täglicher Abgleich (Ereignis fehlt): ohne Schalter nur Meldung, mit TF_ABO_ABGLEICH=sperren gesperrt, active → entsperrt
     await status(sub, "status=past_due&ereignis=0");
@@ -1847,6 +1880,11 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     const j4 = await domain.taeglicheJobs();
     const e1 = await s0(A.id);
     check(Boolean(e1.aboSperre) && e1.stripe.aboBeendetAm && !j4.some((x) => x[0] === "abo-entsperrt" && x[1] === "Sperre Studio"), "Abo unbezahlt beendet → bleibt gesperrt (nur Admin kann freischalten)", e1.aboSperre?.grund);
+    const pBe = await portal(A.cookie);
+    check(e1.aboSperre?.grund === "abo_beendet" && pBe.status === 403 && pBe.data.sperre?.grund === "abo_beendet" && pBe.data.sperre?.rechnungUrl === "", "Abo beendet: Grund „abo_beendet“, Hinweis ohne Bezahl-Link (Uns schreiben)", JSON.stringify(pBe.data.sperre || {}));
+    await mock(`pay-invoice/${e1.aboSperre.invoiceId}`); await wait(400);
+    const e2 = await s0(A.id);
+    check(Boolean(e2.aboSperre) && mails().some((m) => m.to === "admin@betrieb.test" && /Rechnung bezahlt, aber Abo beendet/.test(m.subject)), "Alte Rechnung nach Abo-Ende bezahlt → bleibt gesperrt, Admin-Mail „Rechnung bezahlt, aber Abo beendet“", `${Boolean(e2.aboSperre)}`);
 
     // Kündigen und Kündigung zurücknehmen bleiben bei Sperre möglich; Abmelden auch
     const k1 = await post("/api/portal/kuendigung", { grund: "Test" }, A.cookie);
@@ -1865,13 +1903,30 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     const t2 = await s0(T.id);
     check(Boolean(t0.testBis) && !t0.bezahltAm && t1.aboSperre?.grund === "zahlung_fehlgeschlagen" && !t2.aboSperre && Boolean(t2.bezahltAm), "Testwoche: erste Abbuchung fehlgeschlagen → gesperrt; danach bezahlt → entsperrt und zählt als zahlend", `${t1.aboSperre?.grund} ${t2.bezahltAm}`);
 
+    // Ankündigungsfrist (Vertrag § 5 Abs. 3, Schalter TF_ABO_SPERRFRIST_TAGE): erst angekündigt, nach der Frist gesperrt
+    process.env.TF_ABO_SPERRFRIST_TAGE = "7";
+    await abo(t0.stripe.subscriptionId, "ergebnis=fehlgeschlagen"); await wait(400);
+    const f1 = await s0(T.id), pF1 = await portal(T.cookie);
+    const mFr = mailsAn("sperre-testwoche@betrieb.test").filter((m) => /Zahlung fehlgeschlagen/.test(m.subject)).at(-1);
+    check(Boolean(f1.aboSperre?.ab) && pF1.status === 200 && /sperren wir ab dann/.test(mFr?.html || "") && mails().some((m) => m.to === "admin@betrieb.test" && /Sperre angekündigt/.test(m.subject) && /Sperre Testwoche/.test(m.subject)),
+      "Frist 7 Tage: Fehlschlag → Sperre nur angekündigt (Datum in der Mail), Dashboard bleibt offen", `${f1.aboSperre?.ab} ${pF1.status}`);
+    process.env.TF_JETZT = new Date(Date.now() + 8 * 864e5).toISOString();
+    const pF2 = await portal(T.cookie);
+    const jF = await domain.taeglicheJobs();
+    delete process.env.TF_JETZT;
+    check(pF2.status === 403 && pF2.data.code === "abo_gesperrt" && jF.some((x) => x[0] === "abo-sperre-wirksam" && x[1] === "Sperre Testwoche") && Boolean((await s0(T.id)).aboSperre?.kassenBeendet),
+      "Nach Ablauf der Frist: gesperrt, täglicher Lauf beendet offene Kassen und meldet „jetzt gesperrt“", `${pF2.status} ${JSON.stringify(jF.filter((x) => /^abo-/.test(x[0])))}`);
+    delete process.env.TF_ABO_SPERRFRIST_TAGE;
+    await abo(t0.stripe.subscriptionId, "ergebnis=bezahlt"); await wait(400);
+    check(!(await s0(T.id)).aboSperre, "Frist-Sperre: bezahlt → entsperrt", "");
+
     // Andere Pakete: Risikofrei (Provision) und Einmalzahlung nie gesperrt, auch nicht bei fehlgeschlagener Rechnung
     const rf = await s0(ST.rf.id);
     await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "invoice.payment_failed", { id: "in_rf_fail", object: "invoice", customer: rf.stripe?.customerId, metadata: { studioId: ST.rf.id, typ: "provision" }, amount_due: 500, number: "TEST-RF", subscription: "sub_fremd" });
     check(!(await s0(ST.rf.id)).aboSperre, "Paket Risikofrei: fehlgeschlagene Rechnung → keine Sperre (kein Tattoofin-Abo)", "");
   } finally {
     CFG.testTage = vorherTest;
-    delete process.env.TF_ABO_ABGLEICH;
+    delete process.env.TF_ABO_ABGLEICH; delete process.env.TF_ABO_SPERRFRIST_TAGE; delete process.env.TF_JETZT;
   }
 });
 

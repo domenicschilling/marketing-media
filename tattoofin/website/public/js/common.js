@@ -55,39 +55,47 @@ window.Ted = window.TF = (function () {
     });
   }
   // Abo-Sperre (30.11.2026): Hinweis im Studio-Bereich, wenn das Tattoofin-Abo nicht bezahlt ist (Antwort 403 code "abo_gesperrt").
-  // Nur im Browser (nie in der App). Knöpfe: offene Rechnung bezahlen, Zahlungsmittel ändern (Stripe-Kundenportal), kündigen, abmelden.
+  // Nur im Browser (nie in der App). Knöpfe: offene Rechnung bezahlen, Zahlungsmittel ändern (Stripe-Kundenportal), Stripe-Konto (Auszahlungen
+  // und Erstattungen an Kunden), kündigen, abmelden. Abo beendet: kein Bezahl-Knopf (die alte Rechnung startet kein neues Abo), stattdessen „Uns schreiben“.
+  var KONTAKT = "info@tattoofin.de";
   function sperrBox(d) {
     d = d || {}; var sp = d.sperre || {}, beendet = sp.grund === "abo_beendet";
+    var umfang = "dein Studio-Bereich, deine Zahlungslinks, deine Zahlseite und dein Gutschein-Verkauf";
     var text = beendet
-      ? "Dein Tattoofin-Abo wurde beendet, weil die Zahlung nicht geklappt hat. Bis das geklärt ist, sind dein Studio-Bereich, deine Zahlungslinks, deine Zahlseite und dein Gutschein-Verkauf gesperrt. Schreib uns an info@tattoofin.de, dann schalten wir dich wieder frei."
-      : "Die letzte Zahlung für dein Tattoofin-Abo hat nicht geklappt. Bis sie da ist, sind dein Studio-Bereich, deine Zahlungslinks, deine Zahlseite und dein Gutschein-Verkauf gesperrt. Sobald bezahlt ist, geht alles von selbst wieder an.";
+      ? "Dein Tattoofin-Abo wurde beendet, weil die Zahlung nicht geklappt hat. Darum sind " + umfang + " gesperrt. Schreib uns an " + KONTAKT + ", dann klären wir das zusammen und schalten dich wieder frei."
+      : "Die letzte Zahlung für dein Tattoofin-Abo hat nicht geklappt. Bis sie da ist, sind " + umfang + " gesperrt. Sobald bezahlt ist, geht alles von selbst wieder an. In der Tattoofin-App meldest du dich danach einmal neu an.";
+    var knopf = function (art, klasse, label) { return '<button type="button" class="btn ' + klasse + '" data-sperre="' + art + '">' + label + "</button>"; };
     return '<div style="padding:0 16px"><div class="sperre" role="alert" style="max-width:520px;margin:24px auto;padding:20px;border-radius:16px;background:#fff;color:#13243d;text-align:left;box-shadow:0 2px 12px rgba(0,0,0,.08)">' +
       '<h2 style="margin:0 0 10px;font-size:22px">' + esc(d.error || "Dein Abo ist nicht bezahlt") + "</h2>" +
       '<p style="margin:0 0 10px">' + esc(text) + "</p>" +
-      '<p style="margin:0 0 16px">Geld, das deine Kunden schon bezahlt haben, wird dir wie gewohnt ausgezahlt.</p>' +
+      '<p style="margin:0 0 16px">Geld, das deine Kunden schon bezahlt haben, wird dir wie gewohnt ausgezahlt. Erstattungen an Kunden machst du weiter in deinem Stripe-Konto.</p>' +
       '<div style="display:flex;flex-direction:column;gap:10px">' +
-        (sp.rechnungUrl ? '<a class="btn dark" data-sperre="rechnung" href="' + esc(sp.rechnungUrl) + '" rel="noopener" style="text-align:center">Rechnung jetzt bezahlen</a>' : "") +
-        '<button type="button" class="btn ' + (sp.rechnungUrl ? "" : "dark") + '" data-sperre="portal">' + (sp.rechnungUrl ? "Zahlungsmittel ändern" : "Rechnung bezahlen oder Zahlungsmittel ändern") + "</button>" +
-        '<button type="button" class="btn ghost" data-sperre="abmelden">Abmelden</button>' +
+        (beendet
+          ? '<a class="btn dark" data-sperre="schreiben" href="mailto:' + KONTAKT + '" style="text-align:center">Uns schreiben</a>'
+          : (sp.rechnungUrl ? '<a class="btn dark" data-sperre="rechnung" href="' + esc(sp.rechnungUrl) + '" rel="noopener" style="text-align:center">Rechnung jetzt bezahlen</a>' : "") +
+            knopf("portal", sp.rechnungUrl ? "" : "dark", sp.rechnungUrl ? "Zahlungsmittel ändern" : "Rechnung bezahlen oder Zahlungsmittel ändern")) +
+        knopf("stripe", "", "Stripe-Konto öffnen (Auszahlungen und Erstattungen)") +
+        knopf("abmelden", "ghost", "Abmelden") +
       "</div>" +
       (d.kuendigung ? '<p class="klein" style="margin:14px 0 0">Gekündigt zum ' + esc(datum(d.kuendigung.zum)) + ".</p>"
-        : '<p class="klein" style="margin:14px 0 0"><button type="button" data-sperre="kuendigen" style="background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Tattoofin kündigen</button></p>') +
+        : beendet ? "" : '<p class="klein" style="margin:14px 0 0"><button type="button" data-sperre="kuendigen" style="background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Tattoofin kündigen</button></p>') +
       '<p class="klein" data-sperre="meldung" role="status" style="margin:10px 0 0"></p></div></div>';
   }
   function sperrKnoepfe(box) {
     var meld = function (t) { var m = box.querySelector('[data-sperre="meldung"]'); if (m) m.textContent = t; };
     box.addEventListener("click", async function (ev) {
       var b = ev.target.closest("[data-sperre]"); if (!b || b.tagName === "A") return;
-      var art = b.getAttribute("data-sperre");
+      var art = b.getAttribute("data-sperre"), w = null;
       try {
         if (art === "portal") { b.disabled = true; var r = await api("/api/portal/rechnungen", { body: {} }); location.href = r.url; }
+        if (art === "stripe") { w = window.open("", "_blank"); var sd = await api("/api/portal/stripe-dashboard", { body: {} }); if (w) w.location.href = sd.url; else location.href = sd.url; }
         if (art === "abmelden") { await api("/api/logout", { method: "POST" }); location.href = "/login.html"; }
         if (art === "kuendigen") {
           if (!confirm("Tattoofin wirklich kündigen? Dein Abo endet dann zum Ende des laufenden Monats.")) return;
           var k = await api("/api/portal/kuendigung", { body: { grund: "" } });
           meld("Gekündigt" + (k.kuendigung && k.kuendigung.zum ? " zum " + datum(k.kuendigung.zum) : "") + ". Die Bestätigung kommt per E-Mail.");
         }
-      } catch (err) { b.disabled = false; meld(err.message); }
+      } catch (err) { if (w) w.close(); b.disabled = false; meld(err.message); }
     });
   }
   return { config: config, euro: euro, monatPreis: monatPreis, datum: datum, api: api, esc: esc, fill: fill, sperrBox: sperrBox, sperrKnoepfe: sperrKnoepfe };

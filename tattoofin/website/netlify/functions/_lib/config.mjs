@@ -206,13 +206,24 @@ export const testKasse = (s) => Boolean(s?.demo) || sandboxKasse(s);
 //   s.aboAusnahme = { am, durch, grund }   Hand-Freischaltung durch den Admin: gilt, bis der Admin sie wieder aufhebt
 // Nie betroffen: Apple-Studios (eigene Sperre über das Apple-Abo), Demo-/Prüf-Studios (s.demo), Testkassen (Apple-Sandbox), Studios ohne eigenes
 // Stripe-Abo (Provision/Risikofrei, Einmalzahlung, Geschenk/Einladung, TFM/LA-Shops, Chic, Color Lab, Santo …).
-export const ZUGANG_GESPERRT_TEXT = "Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin.";
+// Text der App bei gesperrtem Zugang (Domenics Wortlaut + reine Kontaktadresse, kein Bezahl-Hinweis, Apple 3.1.1). Die Adresse braucht das
+// Studio, um Tattoofin zu erreichen, z. B. für Löschwünsche (in der App kommt es bei Sperre nicht mehr bis „Konto löschen“).
+export const ZUGANG_GESPERRT_TEXT = `Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin: ${CFG.email}`;
 export const LAUFENDE_STATUS = ["einrichtung", "live", "gekuendigt"];
 export function aboPflichtig(s) {
   return Boolean(s && !istApple(s) && !s.demo && !testKasse(s) && s.zahlart !== "geschenk" && s.stripe?.subscriptionId
     && (s.paket === "monatlich" || s.zahlart === "abo"));
 }
-export const aboGesperrt = (s) => aboPflichtig(s) && Boolean(s.aboSperre?.seit) && !s.aboAusnahme && LAUFENDE_STATUS.includes(s.status);
+// Ankündigungsfrist (Vertrag § 5 Abs. 3: Sperre nach Ankündigung in Textform mit 7 Tagen Frist). TF_ABO_SPERRFRIST_TAGE=7 → die Sperre wird
+// beim Fehlschlag nur angekündigt (s.aboSperre.ab = Zeitpunkt, ab dem sie gilt) und wirkt erst danach. Standard 0 = sofort (Entscheidung
+// Domenic 30.11.2026). Wird bei jedem Aufruf gelesen. Admin-Sperren gelten immer sofort.
+export function aboSperrFristTage() {
+  const n = Number(String(process.env.TF_ABO_SPERRFRIST_TAGE ?? "").trim());
+  return Number.isFinite(n) && n > 0 ? Math.min(n, 60) : 0;
+}
+// Sperre gesetzt, aber noch in der Ankündigungsfrist?
+export const aboSperreAngekuendigt = (s) => Boolean(s?.aboSperre?.seit && s.aboSperre.ab && Date.parse(s.aboSperre.ab) > jetzt().getTime());
+export const aboGesperrt = (s) => aboPflichtig(s) && Boolean(s.aboSperre?.seit) && !aboSperreAngekuendigt(s) && !s.aboAusnahme && LAUFENDE_STATUS.includes(s.status);
 // Warum ein Studio von der Abo-Sperre nicht betroffen ist (Bestandsliste, Admin)
 export function aboNichtBetroffenGrund(s) {
   if (!s) return "kein Studio";

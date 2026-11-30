@@ -91,7 +91,7 @@ function karte(s, zahlungen, g) {
     createdAt: s.createdAt || null, goLiveAt: s.goLiveAt || null, kuendigungZum: s.kuendigung?.zum || null,
     testBis: s.testBis || null, herkunft: herkunftText(s),
     // Abo-Sperre (30.11.2026): gesperrt = wirkt gerade; sperre bleibt auch bei Hand-Freischaltung sichtbar
-    aboGesperrt: aboGesperrt(s), aboSperre: s.aboSperre ? { seit: s.aboSperre.seit, grund: s.aboSperre.grund, quelle: s.aboSperre.quelle || "" } : null,
+    aboGesperrt: aboGesperrt(s), aboSperre: s.aboSperre ? { seit: s.aboSperre.seit, grund: s.aboSperre.grund, quelle: s.aboSperre.quelle || "", ...(s.aboSperre.ab ? { ab: s.aboSperre.ab } : {}) } : null,
     aboAusnahme: s.aboAusnahme ? { am: s.aboAusnahme.am, durch: s.aboAusnahme.durch || "", grund: s.aboAusnahme.grund || "" } : null,
   };
 }

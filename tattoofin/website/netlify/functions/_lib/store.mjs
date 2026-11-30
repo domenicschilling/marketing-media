@@ -94,7 +94,29 @@ export function normEmail(e) {
   return lokal + "@" + domain;
 }
 
+// Abo-Sperre gegen veraltete Schreibvorgänge schützen (30.11.2026): saveStudio schreibt das ganze Objekt. Hat eine andere Anfrage das Studio
+// geladen, BEVOR gesperrt bzw. entsperrt wurde, und speichert es danach, ginge die Sperre (bzw. die Entsperrung) still verloren.
+// s.aboSperreNr zählt jede Entsperrung hoch (abo-sperre.mjs). Regel beim Speichern:
+//   gespeicherte Nr. größer  → das zu speichernde Objekt ist veraltet: Sperr-Felder aus dem Speicher übernehmen
+//   gleiche Nr.              → eine gespeicherte Sperre bleibt erhalten (wer sie aufheben will, erhöht die Nr.)
+// Nur für Studios mit Stripe-Abo (alle anderen sind von der Sperre nie betroffen, kein zusätzlicher Lesezugriff).
+export function sperreZusammenfuehren(s, alt) {
+  if (!alt) return s;
+  const nNeu = Number(s.aboSperreNr) || 0, nAlt = Number(alt.aboSperreNr) || 0;
+  if (nAlt > nNeu) {
+    for (const k of ["aboSperre", "aboSperreNr", "aboSperreHistorie"]) { if (alt[k] === undefined) delete s[k]; else s[k] = alt[k]; }
+  } else if (nAlt === nNeu && alt.aboSperre?.seit) {
+    s.aboSperre = s.aboSperre?.seit
+      ? { ...alt.aboSperre, ...s.aboSperre, ...(alt.aboSperre.kassenBeendet && !s.aboSperre.kassenBeendet ? { kassenBeendet: alt.aboSperre.kassenBeendet } : {}) }
+      : alt.aboSperre;
+  }
+  return s;
+}
+
 export async function saveStudio(s) {
+  if (s.stripe?.subscriptionId || s.aboSperre || s.aboSperreNr) {
+    try { sperreZusammenfuehren(s, await store.get("studio/" + s.id)); } catch (e) { console.error("[saveStudio] Sperre abgleichen:", e.message); }
+  }
   s.updatedAt = new Date().toISOString();
   await store.set("studio/" + s.id, s);
   if (s.email) await store.set("idx/email/" + s.email.toLowerCase(), s.id);

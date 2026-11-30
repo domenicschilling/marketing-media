@@ -42,7 +42,8 @@ export const TATTOOFIN_BRANDING = {
   background_color: "#fbb316",
 };
 
-export async function stripe(method, path, params, { idempotencyKey, account } = {}) {
+// timeoutMs (optional): Aufruf nach so vielen ms abbrechen (z. B. viele Aufrufe in einem Webhook, abo-sperre.offeneKassenBeenden)
+export async function stripe(method, path, params, { idempotencyKey, account, timeoutMs } = {}) {
   // Parameter wie bei einem echten HTTP-Aufruf umwandeln (Texte statt Zahlen/Booleans), damit die Simulation gleich reagiert
   if (SIMULATION) return simulation().call(method, path, params ? nest(encode(params)) : {}, { idempotencyKey, account });
   if (!SECRETS.stripeKey) throw new Error("STRIPE_SECRET_KEY fehlt");
@@ -56,7 +57,7 @@ export async function stripe(method, path, params, { idempotencyKey, account } =
   }
   if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   if (account) headers["Stripe-Account"] = account;
-  const res = await fetch(url, { method, headers, body: bodyStr });
+  const res = await fetch(url, { method, headers, body: bodyStr, ...(timeoutMs > 0 ? { signal: AbortSignal.timeout(timeoutMs) } : {}) });
   const data = await res.json();
   if (!res.ok) {
     const e = new Error(data?.error?.message || "Stripe-Fehler " + res.status);

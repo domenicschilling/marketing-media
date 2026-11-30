@@ -110,11 +110,14 @@ const NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "r
 
 // Abo-Sperre (Domenic 30.11.2026): Bei unbezahltem Tattoofin-Abo (config.aboGesperrt) sieht das Studio im Dashboard nur noch den Hinweis.
 // Offen bleiben nur: Abmelden, offene Rechnung bezahlen / Zahlungsmittel ändern (Stripe-Kundenportal, nur Web), Kündigen und Kündigung
-// zurücknehmen (§ 312k BGB), Nachweis-PDF und Gutschein-PDF (nur lesen). Die Admin-Ansicht ist nie gesperrt (zeigt ein Hinweisband).
+// zurücknehmen (§ 312k BGB), Nachweis-PDF und Gutschein-PDF (nur lesen), Erstattungen an Endkunden (Portal-Erstattung bei Plattform-Zahlungen
+// und Link ins eigene Stripe-Konto; bringt kein neues Geld, Rückzahlungsrechte der Kunden z. B. §§ 355, 357 BGB). Die Admin-Ansicht ist nie
+// gesperrt (zeigt ein Hinweisband).
 // Mit App-Token kommt ein gesperrtes Studio gar nicht bis hier (auth.mjs appStudio → 401), sonst gäbe es nur den neutralen Text.
 const SPERRE_OFFEN = (bereich, sub, aktion, m) =>
   (bereich === "abmelden" && m === "POST") || (bereich === "rechnungen" && m === "POST") || (bereich === "kuendigung" && ["POST", "DELETE"].includes(m)) ||
-  (bereich === "nachweis" && sub && m === "GET") || (bereich === "gutschein" && sub && aktion === "pdf" && m === "GET");
+  (bereich === "nachweis" && sub && m === "GET") || (bereich === "gutschein" && sub && aktion === "pdf" && m === "GET") ||
+  (bereich === "erstattung" && sub && m === "POST") || (bereich === "stripe-dashboard" && m === "POST");
 export const ABO_GESPERRT_TITEL = "Dein Abo ist nicht bezahlt";
 const sperrAntwort = (s) => (s._app
   ? { error: ZUGANG_GESPERRT_TEXT, code: "zugang_gesperrt" }
