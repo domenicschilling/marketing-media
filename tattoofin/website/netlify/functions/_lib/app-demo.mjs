@@ -38,6 +38,8 @@ export async function demoStudioAnlegen({ email = "app-review@tattoofin.de" } = 
   const z = (x) => ({ studioId: s.id, id: id("zl_"), gebuehrNettoCent: 0, gebuehrBruttoCent: 0, sitzungen: "", email: "", ...x });
   const liste = [
     z({ createdAt: tageZurueck(0, 9), art: "gesamt", status: "offen", betragCent: 32000, kunde: "Jonas Beispiel", beschreibung: "Schriftzug Handgelenk" }),
+    // Klarna-Beispiel (Domenic 30.11.2026): bezahlte Ratenzahlung wie auf Store-Bild 1, damit der Prüfer Klarna in der App sieht
+    z({ createdAt: new Date(Date.now() - 2 * 3600e3).toISOString(), art: "gesamt", status: "bezahlt", bezahltAm: new Date(Date.now() - 1800e3).toISOString(), betragCent: 120000, kunde: "Nina Beispiel", beschreibung: "Rückenstück", zahlart: "klarna", zahlartText: "Klarna (Raten / später bezahlen)" }),
     z({ createdAt: tageZurueck(1, 8), art: "anzahlung", status: "bezahlt", bezahltAm: tageZurueck(1, 10), betragCent: 15000, kunde: "Lisa Beispiel", beschreibung: "Rose Unterarm", zahlart: "card", zahlartText: "Karte" }),
     z({ createdAt: tageZurueck(3, 9), art: "gesamt", status: "bezahlt", bezahltAm: tageZurueck(3, 12), betragCent: 48000, kunde: "Mara Beispiel", beschreibung: "Mandala Schulter", sitzungen: "Sitzung 2 von 3", zahlart: "apple_pay", zahlartText: "Apple Pay" }),
     z({ createdAt: tageZurueck(6, 9), art: "gesamt", status: "storniert", storniertAm: tageZurueck(5), betragCent: 9000, kunde: "Tim Beispiel", beschreibung: "Kleines Herz" }),
