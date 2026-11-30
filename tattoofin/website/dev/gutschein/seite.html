@@ -691,7 +691,7 @@ textarea{min-height:76px;resize:vertical}
       $("liste-ab").innerHTML = kaufenBekommen("Schon", ab);
     }
     // Unter dem Knopf nur der Grund, wenn der Kauf gerade nicht geht, das Aktionsende oder bei ?g=frei „Sofort als PDF“ (sonst leer)
-    var klein = zu ? (sh.grund || "Online-Kauf gerade nicht möglich.") : aus ? "Die Weihnachts-Aktion ist vorbei." : fo ? "Sofort als PDF per E-Mail" : "";
+    var klein = zu ? (sh.grund || "Online-Kauf gerade nicht möglich. Bitte wende dich direkt an das Studio.") : aus ? "Die Weihnachts-Aktion ist vorbei." : fo ? "Sofort als PDF per E-Mail" : "";
     $("hero-klein").textContent = klein; $("hero-klein").hidden = !klein;
     titel(aus ? "Tattoo-Gutschein zum Verschenken" : fo ? "Tattoo-Gutschein ab " + ZAHL(sh.frei.minCent) + " €" : best ? "Gutschein für " + ZAHL(best.preisCent) + " € kaufen, " + ZAHL(best.wertCent) + " € bekommen" : "");
     document.querySelectorAll("#hero-kaufen,[data-kaufen]").forEach(function (b) { b.disabled = zu; });

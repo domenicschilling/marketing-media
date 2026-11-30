@@ -3,8 +3,8 @@
 // Code 10 Min. (APP_CODE_MINUTEN), höchstens 5 Versuche je Code (atomare Plätze rl/appversuch/…), 15 Versuche je Adresse und Tag,
 // Code-Mails 3 pro Adresse in 15 Min., 10 pro Adresse und Tag, 20 pro IP und Stunde (rl/appcode-ip|mail|tag, gemeinsam für beide Wege).
 import crypto from "node:crypto";
-import { CFG, SECRETS } from "./config.mjs";
-import { json, clean, clientIp, now } from "./util.mjs";
+import { CFG, SECRETS, aboGesperrt, ZUGANG_GESPERRT_TEXT } from "./config.mjs";
+import { json, clean, clientIp, now, HttpError } from "./util.mjs";
 import { store, getStudio, normEmail, zaehleAtomar, belegePlatz, log, studiosPerEmail, AKTIV } from "./store.mjs";
 import { sign } from "./auth.mjs";
 import { notify, notifyAdmin } from "./domain.mjs";
@@ -154,7 +154,14 @@ export async function nachAnmeldeCode(rec, email, gd) {
 }
 
 // Gerät anlegen und Token ausgeben. Liefert die Antwortdaten { token, geraet, studio }.
+// Abo-Sperre (30.11.2026): gemeinsamer Endpunkt ALLER App-Anmeldungen (Code, Studio-Auswahl, registrieren/pruefen). Gesperrtes Stripe-Studio → 403
+// mit neutralem Text, ohne Link und ohne Bezahlknopf (Apple 3.1.1). Erst nach dem richtigen Code: Wer nur die Adresse kennt, erfährt nichts.
+// App 1.0/1.1 zeigen den Text aus „error“ auf dem Code-Bildschirm. Apple-, Demo- und Prüf-Studios sind nie betroffen (config.aboGesperrt).
 export async function geraetFertig(s, email, gd) {
+  if (aboGesperrt(s)) {
+    await log("app-anmeldung-gesperrt", { studioId: s.id });
+    throw new HttpError(403, ZUGANG_GESPERRT_TEXT, "zugang_gesperrt");
+  }
   const rolle = rolleFuer(s, email);
   const { geraet, token } = await geraetAnlegen(s, {
     email, rolle, platform: gd.platform, name: clean(gd.name, 60), modell: clean(gd.modell, 40), osVersion: clean(gd.osVersion, 20), appVersion: clean(gd.appVersion, 30),

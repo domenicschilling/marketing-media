@@ -7,7 +7,7 @@
 //      oder { url } → Weiterleitung zum Stripe-Checkout (Standard live, solange TF_BEZAHLFELD nicht „an“ ist – siehe domain.mjs)
 // Absicherung fürs Studio (Rechtsprüfung durch Anwalt empfohlen): Der Kunde bestätigt vor dem Bezahlen per Häkchen den Inhalt
 // (Studio, Motiv/Projekt, Sitzungen, Betrag) und bei Anzahlungen die Anzahlungsbedingungen. Gespeichert mit Zeitstempel.
-import { CFG, BAUSTEINE_SIMULIERT, testKasse } from "./_lib/config.mjs";
+import { CFG, BAUSTEINE_SIMULIERT, testKasse, endkundeZuText } from "./_lib/config.mjs";
 import { json, fail, body, clean, id, now, handler, isEmail, parseBetrag, euro, clientIp, datum } from "./_lib/util.mjs";
 import { getStudio, studioBy, zahlungBy, saveZahlung } from "./_lib/store.mjs";
 import { anzahlungAus, checkoutFuer, bezahlfeldFuer, darfKassieren, anzahlungsbedingungen, istAnzahlung, bezahlfeld, zahlungBezahlt, plattformKassiert, klarnaVersuch, zahlartenFuer, klarnaFuer, notify, zahlungAbgleichen, oeffentlicheAdresse } from "./_lib/domain.mjs";
@@ -121,6 +121,8 @@ export default handler(async (req, context) => {
     if (z.ausweichVon) { const orig = await zahlungBy("zahlung", z.ausweichVon); if (orig?.status === "bezahlt") return fail("Der ursprüngliche Betrag wurde schon bezahlt. Hier ist nichts mehr zu bezahlen.", 409); }
     const s = await getStudio(z.studioId);
     if (testKasse(s)) return fail(DEMO, 409);
+    // Studio nimmt gerade keine Zahlungen an (z. B. Abo-Sperre): VOR dem Anlegen einer Ausweg-Anzahlung prüfen, sonst bliebe eine verwaiste Zahlung
+    if (!darfKassieren(s)) return json({ error: endkundeZuText(s.firma), code: "studio_pausiert" }, 409);
     // Ausweg „Anzahlung jetzt per Karte, Rest direkt im Studio“: eigene Zahlung (art anzahlung), mit dem Original verknüpft
     if (b.ausweich === "anzahlung") {
       const an = ausweichAngebot(s, z);
@@ -153,7 +155,7 @@ export default handler(async (req, context) => {
   const s = await studioBy("slug", clean(b.s, 60));
   if (!s) return fail("Studio nicht gefunden", 404);
   if (testKasse(s)) return fail(DEMO, 409);
-  if (!darfKassieren(s)) return fail("Bei diesem Studio ist die Online-Zahlung gerade nicht verfügbar.", 409);
+  if (!darfKassieren(s)) return json({ error: endkundeZuText(s.firma), code: "studio_pausiert" }, 409);
   const betragCent = parseBetrag(b.betrag);
   if (!(betragCent >= CFG.minBetragCent && betragCent <= CFG.maxBetragCent)) return fail(`Bitte einen Betrag zwischen ${CFG.minBetragCent / 100} € und ${CFG.maxBetragCent / 100} € eingeben.`);
   const kunde = clean(b.kunde, 80), email = clean(b.email, 160).toLowerCase();

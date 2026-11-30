@@ -177,7 +177,8 @@ export function createSim({ load, save, pageBase, webhook }) {
         // Liste (Admin-Übersicht „unsere Einnahmen“): Filter status und created[gte/lt], ohne Seiten (alles auf einmal)
         if (method === "GET" && !id1) {
           const ab = Number(p.created?.gte) || 0, bis = Number(p.created?.lt) || Infinity;
-          const data = Object.values(db.invoices).filter((i) => (!p.status || i.status === p.status) && (i.created || 0) >= ab && (i.created || 0) < bis)
+          const data = Object.values(db.invoices).filter((i) => (!p.status || i.status === p.status) && (i.created || 0) >= ab && (i.created || 0) < bis
+              && (!p.subscription || i.subscription === p.subscription || i.parent?.subscription_details?.subscription === p.subscription))
             .map((i) => ({ ...i, status_transitions: i.status_transitions || { paid_at: i.status === "paid" ? (i.created || Math.floor(Date.now() / 1000)) : null } }));
           return { object: "list", data, has_more: false };
         }
@@ -295,7 +296,7 @@ export function createSim({ load, save, pageBase, webhook }) {
             ...(testTage ? { trial_start: jetztS, trial_end: jetztS + testTage * 86400 } : {}), current_period_end: jetztS + (testTage ? testTage : 30) * 86400 };
           db.subscriptions = db.subscriptions || {}; db.subscriptions[sub.id] = sub;
           const inv = { id: rid("in"), object: "invoice", created: Math.floor(Date.now() / 1000), customer: s.customer, subscription: sub.id, number: "TEST-" + db.invoiceNr++, status: "paid", amount_due: s.amount_total, amount_paid: s.amount_total, hosted_invoice_url: `${pageBase}/invoice`, metadata: {} };
-          db.invoices[inv.id] = inv; s.invoice = inv.id; s.subscription = sub.id; s.payment_status = "paid";
+          db.invoices[inv.id] = inv; sub.latest_invoice = inv.id; s.invoice = inv.id; s.subscription = sub.id; s.payment_status = "paid";
         } else if (s.mode === "payment") {
           s.payment_intent = rid("pi"); s.payment_status = "paid";
           if (String(s.invoice_creation?.enabled) === "true") {
@@ -417,6 +418,39 @@ export function createSim({ load, save, pageBase, webhook }) {
         pi.refunded = amount;
         emit("charge.refunded", { id: pi.latest_charge.id, object: "charge", payment_intent: pi.id, amount: pi.amount, amount_refunded: amount, application_fee: pi.latest_charge.application_fee }, pi.account || undefined);
         return { ok: true };
+      }
+      // Abo-Sperre (30.11.2026): Folgerechnung eines Abos   POST /mock/abo-rechnung/<sub>?ergebnis=fehlgeschlagen|bezahlt[&basil=1][&billing_reason=…]
+      //   fehlgeschlagen: neue offene Rechnung (latest_invoice), Abo past_due, Ereignis invoice.payment_failed
+      //   bezahlt: offene Rechnung des Abos (sonst neue) bezahlt, Abo active, Ereignis invoice.paid
+      //   basil=1: Rechnung im Format ab API-Version 2025-03-31 (ohne invoice.subscription, Abo unter parent.subscription_details)
+      if (art === "abo-rechnung") {
+        const sub = (db.subscriptions || {})[id];
+        if (!sub) return { error: "Abo unbekannt" };
+        const basil = query.get("basil") === "1";
+        const zuAbo = (i) => i.subscription === sub.id || i.parent?.subscription_details?.subscription === sub.id;
+        let inv = query.get("ergebnis") === "bezahlt" ? Object.values(db.invoices).find((i) => zuAbo(i) && i.status === "open") : null;
+        if (!inv) {
+          inv = { id: rid("in"), object: "invoice", created: Math.floor(Date.now() / 1000), customer: sub.customer, number: "TEST-" + db.invoiceNr++, status: "open", amount_due: Number(query.get("betrag")) || 4990, amount_paid: 0,
+            amount_remaining: Number(query.get("betrag")) || 4990, hosted_invoice_url: `${pageBase}/invoice/${db.invoiceNr}`, billing_reason: query.get("billing_reason") || "subscription_cycle", metadata: {},
+            ...(basil ? { parent: { type: "subscription_details", subscription_details: { subscription: sub.id, metadata: sub.metadata || {} } } } : { subscription: sub.id }) };
+          db.invoices[inv.id] = inv;
+        }
+        sub.latest_invoice = inv.id;
+        if (query.get("ergebnis") === "bezahlt") {
+          inv.status = "paid"; inv.amount_paid = inv.amount_due; inv.amount_remaining = 0; sub.status = "active";
+          emit("invoice.paid", inv);
+        } else { sub.status = "past_due"; emit("invoice.payment_failed", inv); }
+        return { ok: true, invoice: inv.id, status: sub.status };
+      }
+      // Abo-Status setzen (ohne Rechnung)   POST /mock/abo-status/<sub>?status=past_due|unpaid|active|canceled[&grund=payment_failed][&ereignis=0]
+      //   sendet customer.subscription.updated (bzw. .deleted bei canceled), außer ereignis=0 (Test: Ereignis fehlt → täglicher Abgleich)
+      if (art === "abo-status") {
+        const sub = (db.subscriptions || {})[id];
+        if (!sub) return { error: "Abo unbekannt" };
+        sub.status = query.get("status") || "active";
+        if (sub.status === "canceled") { sub.canceled_at = Math.floor(Date.now() / 1000); sub.cancellation_details = { reason: query.get("grund") || "payment_failed" }; }
+        if (query.get("ereignis") !== "0") emit(sub.status === "canceled" ? "customer.subscription.deleted" : "customer.subscription.updated", sub);
+        return { ok: true, status: sub.status };
       }
       if (art === "pay-invoice" || art === "fail-invoice") {
         const inv = db.invoices[id];

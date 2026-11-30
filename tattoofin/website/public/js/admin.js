@@ -95,6 +95,7 @@
       if (st.erstattetCent) mehr.push(["Erstattungen im " + monat, mz(st.erstattungen, "Erstattung", "Erstattungen") + " · " + euro(st.erstattetCent)]);
       if (st.unvollstaendig) mehr.push(["Hinweis", "Stripe hatte mehr Rechnungen, als wir abfragen. Die Summe kann höher sein."]);
     }
+    if (k.aboGesperrt) mehr.push(["Gesperrt (Abo nicht bezahlt)", k.aboGesperrt]);
     mehr.push(["Web-Abos laut Vertrag", mz(ein.webAbos, "Abo", "Abos") + " · " + euro(ein.aboVertragNettoCent) + " netto/Monat"]);
     if (ein.apple.abos) mehr.push(["Apple-Abos", ein.apple.preise.map(function (p) { return p.anzahl + "× " + p.preis; }).join(", ") + " (zahlt Apple aus)"]);
     $("mehrzahlen").innerHTML = "<summary>Mehr Zahlen</summary><dl class=\"liste\">" + mehr.map(function (r) { return "<dt>" + e(r[0]) + "</dt><dd>" + e(String(r[1])) + "</dd>"; }).join("") + "</dl>";
@@ -169,6 +170,7 @@
       '<div class="fuss"><span class="pille ' + (s.stripeFrei ? "gruen" : "gelb") + '">Stripe ' + (s.stripeFrei ? "frei ✓" : e(s.stripe)) + "</span>" +
       (s.paket && s.paket.abrechnung === "apple" ? '<span class="pille blau">Apple</span>' : "") +
       preisPille(s.paket) + (s.probe ? '<span class="pille blau">Probezeit</span>' : "") +
+      (s.aboGesperrt ? '<span class="pille rot">Gesperrt: Abo nicht bezahlt</span>' : s.aboAusnahme ? '<span class="pille gelb">Von Hand freigeschaltet</span>' : "") +
       (s.test ? '<span class="pille grau">Test (Sandbox)</span>' : "") + "</div></a>";
   }
   $("filter").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-f]"); if (!b) return; filter = b.dataset.f; liste(); });
@@ -216,6 +218,14 @@
   $("abr-test").onclick = async function () { try { var r = await api("abrechnung", { body: { monat: $("monat").value, dryRun: true } }); var n = anzahl(r); zeig(r, "Test für " + monatText($("monat").value) + (n !== null ? ": " + mz(n, "Studio", "Studios") + " betroffen" : "") + ". Es wurde nichts verschickt."); msg("Test fertig, Ergebnis unten."); } catch (err) { msg(err.message, "err"); } };
   $("abr-los").onclick = async function () { if (!confirm("Abrechnung für " + monatText($("monat").value) + " wirklich erstellen? Rechnungen werden erzeugt und das Geld wird eingezogen.")) return; try { zeig(await api("abrechnung", { body: { monat: $("monat").value, dryRun: false } }), "Abrechnung für " + monatText($("monat").value) + " erstellt."); msg("Abrechnung erstellt."); } catch (err) { msg(err.message, "err"); } };
   $("jobs").onclick = async function () { try { zeig(await api("jobs", { body: {} }), "Tägliche Aufgaben sind gelaufen."); msg("Tägliche Aufgaben gelaufen, Ergebnis unten."); } catch (err) { msg(err.message, "err"); } };
+  // Abo-Sperre (30.11.2026): Liste aller Monatsabos mit Stand bei Stripe; „sperren“ nur nach Rückfrage, Zweifelsfälle nie
+  function abosText(r) {
+    var z = r.zeilen || [], n = function (u) { return z.filter(function (x) { return x.urteil === u; }).length; };
+    return mz(z.length, "Abo", "Abos") + " geprüft: " + n("sperren") + " unbezahlt, " + n("zweifel") + " unklar (werden nie gesperrt), " + n("frei") + " in Ordnung." +
+      (r.ausgefuehrt ? " Gesperrt: " + z.filter(function (x) { return x.aktion === "gesperrt"; }).length + ", entsperrt: " + z.filter(function (x) { return x.aktion === "entsperrt"; }).length + "." : " Es wurde nichts geändert.");
+  }
+  $("abos-test").onclick = async function () { try { var r = await api("abos-abgleichen", { body: { ausfuehren: false } }); zeig(r, abosText(r)); msg("Abos geprüft, Ergebnis unten."); } catch (err) { msg(err.message, "err"); } };
+  $("abos-los").onclick = async function () { if (!confirm("Alle Studios mit unbezahltem Abo jetzt sperren? Unklare Fälle werden nicht gesperrt.")) return; try { var r = await api("abos-abgleichen", { body: { ausfuehren: true } }); zeig(r, abosText(r)); msg("Abos abgeglichen."); start(); } catch (err) { msg(err.message, "err"); } };
   $("konten").onclick = async function () { try { var r = await api("konten-abgleichen", { body: {} }); zeig(r, mz(r.length, "Studio", "Studios") + " bei Stripe geprüft."); msg(mz(r.length, "Studio", "Studios") + " bei Stripe geprüft."); start(); } catch (err) { msg(err.message, "err"); } };
 
   // ---------------------------------------------------------------- Studio-Detail (alle bisherigen Admin-Funktionen)
@@ -243,6 +253,9 @@
     if (k.extras && k.extras.length) zeilen.push(["Extras", k.extras.join(", ")]);
     if (k.probe) zeilen.push(["Probezeit", k.testBis ? "Testwoche bis " + TF.datum(k.testBis) + ", erste Abbuchung danach" : "Apple-Abo in der kostenlosen Probezeit, noch nicht bezahlt"]);
     if (k.herkunft) zeilen.push(["Herkunft", k.herkunft]);
+    var GRUND = { zahlung_fehlgeschlagen: "Abo-Zahlung fehlgeschlagen", abo_unbezahlt: "Abo unbezahlt", abo_beendet: "Abo unbezahlt beendet" };
+    if (s.aboSperre) zeilen.push(["Abo-Sperre", (s.aboAusnahme ? "wirkt nicht (von Hand freigeschaltet) · " : "GESPERRT · ") + "seit " + zeit(s.aboSperre.seit) + " · " + (GRUND[s.aboSperre.grund] || s.aboSperre.grund)]);
+    if (s.aboAusnahme) zeilen.push(["Freischaltung", "von Hand am " + TF.datum(s.aboAusnahme.am) + (s.aboAusnahme.grund ? " · " + s.aboAusnahme.grund : "")]);
     if (s.apple) zeilen.push(["Apple-Abo", (s.apple.status || "–") + " · bis " + TF.datum(s.apple.laeuftBis) + (s.sandbox ? " · Sandbox/Test" : "")]);
     if (s.anmeldungFehler && ["entwurf", "abgebrochen", "zahlung_offen"].indexOf(s.status) >= 0) zeilen.push(["Letzter Fehler", (s.anmeldungFehler.dreiDS ? "3-D-Secure nicht bestätigt · " : "") + (s.anmeldungFehler.text || s.anmeldungFehler.code || "") + " · " + zeit(s.anmeldungFehler.am)]);
     var zahl = d.zahlungen;
@@ -256,6 +269,8 @@
         '<button class="k" id="d-konto">Stripe abgleichen</button>' +
         (s.status !== "live" && !s.demo ? '<button class="k gelb" id="d-live">Live schalten + Mail</button>' : "") +
         (s.modell === "kauf" && sk.paymentIntentId ? '<button class="k rot" id="d-refund">Garantie erstatten</button>' : "") +
+        (sk.subscriptionId && s.abrechnung !== "apple" && !s.demo ? '<button class="k" id="d-abo">Abo bei Stripe prüfen</button>' +
+          (s.aboAusnahme ? '<button class="k" id="d-abo-weg">Freischaltung aufheben</button>' : s.aboSperre ? '<button class="k gelb" id="d-abo-frei">Von Hand freischalten</button>' : "") : "") +
       "</div>" +
       '<div id="d-linkbox"></div>' +
       '<div class="block"><h3>Angaben</h3><dl class="liste">' + zeilen.map(function (r) { return "<dt>" + e(r[0]) + "</dt><dd>" + e(r[1] || "–") + "</dd>"; }).join("") + "</dl></div>" +
@@ -296,6 +311,23 @@
       var direkt = $("d-direkt").checked, bis = $("d-freibis").value;
       if (direkt !== Boolean(s.risikofreiDirect) && !confirm(direkt ? "Risikofrei direkt einschalten? Neue Zahlungen laufen dann direkt über das Stripe-Konto des Studios (mit Klarna)." : "Risikofrei direkt ausschalten? Neue Zahlungen laufen dann wieder über das Plattformkonto (ohne Klarna).")) return;
       try { zeig(await api("studio/" + id, { method: "PATCH", body: { risikofreiDirect: direkt, provisionFreiBis: bis } }), "Sonderregeln gespeichert."); msg("Gespeichert."); neuLaden(); } catch (err) { msg(err.message, "err"); }
+    };
+    if ($("d-abo")) $("d-abo").onclick = async function () {
+      try {
+        var r = await api("studio/" + id + "/abo-pruefen", { body: {} });
+        var frage = r.urteil === "sperren" && !r.gesperrt ? "Stripe: Abo " + r.aboStatus + ". Studio jetzt sperren?" : r.urteil === "frei" && s.aboSperre ? "Stripe: Abo läuft. Sperre jetzt aufheben?" : "";
+        if (frage && confirm(frage)) r = await api("studio/" + id + "/abo-pruefen", { body: { ausfuehren: true } });
+        zeig(r, "Abo bei Stripe: " + (r.aboStatus || "–") + " · Urteil: " + r.urteil + " (" + (r.grund || "") + ")" + (r.ausgefuehrt ? " · " + r.ausgefuehrt : ""));
+        msg("Abo geprüft: " + r.urteil + ".", r.urteil === "sperren" ? "info" : "ok"); neuLaden();
+      } catch (err) { msg(err.message, "err"); }
+    };
+    if ($("d-abo-frei")) $("d-abo-frei").onclick = async function () {
+      var grund = prompt("Warum von Hand freischalten? (bleibt frei, bis du es aufhebst)", ""); if (grund === null) return;
+      try { zeig(await api("studio/" + id + "/abo-freischalten", { body: { grund: grund } }), "Von Hand freigeschaltet."); msg("Freigeschaltet."); neuLaden(); } catch (err) { msg(err.message, "err"); }
+    };
+    if ($("d-abo-weg")) $("d-abo-weg").onclick = async function () {
+      if (!confirm("Freischaltung aufheben? Ist das Abo noch unbezahlt, ist das Studio sofort wieder gesperrt.")) return;
+      try { zeig(await api("studio/" + id + "/abo-freischalten", { method: "DELETE" }), "Freischaltung aufgehoben."); msg("Aufgehoben."); neuLaden(); } catch (err) { msg(err.message, "err"); }
     };
     $("d-ansehen").onclick = async function () { try { var r = await api("studio/" + id + "/ansehen", { body: {} }); location.href = r.url; } catch (err) { msg(err.message, "err"); } };
     if ($("d-live")) $("d-live").onclick = async function () { if (!confirm("Live schalten und Go-live-E-Mail senden?")) return; try { zeig(await api("studio/" + id + "/live", { body: {} }), "Live geschaltet."); msg("Live geschaltet."); neuLaden(); } catch (err) { msg(err.message, "err"); } };

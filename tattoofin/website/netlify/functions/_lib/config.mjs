@@ -197,6 +197,35 @@ export function appleCfg() {
 // So schaltet der Kauf für den Prüfer sichtbar etwas frei (Apple 2.1, 3.1.1), und ein kostenloser Testkauf öffnet nie eine echte Kasse.
 export const sandboxKasse = (s) => istApple(s) && s?.sandbox === true && !appleCfg().sandboxStripe;
 export const testKasse = (s) => Boolean(s?.demo) || sandboxKasse(s);
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Abo-Sperre (Entscheidung Domenic 30.11.2026): Studio mit UNBEZAHLTEM Tattoofin-Abo (Paket Monatlich über Stripe) wird gesperrt.
+// Gesetzt/aufgehoben wird die Sperre nur vom Server (_lib/abo-sperre.mjs: Webhook, täglicher Abgleich, Admin). Hier nur reine Regeln
+// (keine Importe), damit domain.mjs, auth.mjs und app-code.mjs sie ohne Kreis-Importe nutzen.
+//   s.aboSperre   = { seit, grund, subscriptionId, invoiceId, rechnungUrl, quelle }   (vom Server gesetzt)
+//   s.aboAusnahme = { am, durch, grund }   Hand-Freischaltung durch den Admin: gilt, bis der Admin sie wieder aufhebt
+// Nie betroffen: Apple-Studios (eigene Sperre über das Apple-Abo), Demo-/Prüf-Studios (s.demo), Testkassen (Apple-Sandbox), Studios ohne eigenes
+// Stripe-Abo (Provision/Risikofrei, Einmalzahlung, Geschenk/Einladung, TFM/LA-Shops, Chic, Color Lab, Santo …).
+export const ZUGANG_GESPERRT_TEXT = "Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin.";
+export const LAUFENDE_STATUS = ["einrichtung", "live", "gekuendigt"];
+export function aboPflichtig(s) {
+  return Boolean(s && !istApple(s) && !s.demo && !testKasse(s) && s.zahlart !== "geschenk" && s.stripe?.subscriptionId
+    && (s.paket === "monatlich" || s.zahlart === "abo"));
+}
+export const aboGesperrt = (s) => aboPflichtig(s) && Boolean(s.aboSperre?.seit) && !s.aboAusnahme && LAUFENDE_STATUS.includes(s.status);
+// Warum ein Studio von der Abo-Sperre nicht betroffen ist (Bestandsliste, Admin)
+export function aboNichtBetroffenGrund(s) {
+  if (!s) return "kein Studio";
+  if (istApple(s)) return "Apple-Abo (eigene Sperre über Apple)";
+  if (s.demo) return "Demo-/Prüf-Studio";
+  if (testKasse(s)) return "Testkasse (Apple-Sandbox)";
+  if (s.zahlart === "geschenk") return "Einladung/Geschenk (kein Abo)";
+  if (!(s.paket === "monatlich" || s.zahlart === "abo")) return `kein Abo (Paket ${s.paket || s.modell || "?"})`;
+  if (!s.stripe?.subscriptionId) return "Paket Monatlich ohne Stripe-Abo";
+  return "";
+}
+// Text für Endkunden, wenn ein Studio gerade keine Zahlungen annimmt (verrät keinen Grund)
+export const endkundeZuText = (firma) => `Bei ${String(firma || "").trim() || "diesem Studio"} ist die Online-Zahlung derzeit nicht möglich. Bitte wende dich direkt an das Studio.`;
 // Lokal-Wächter (wie der feste App-Code): nur http://localhost, nicht in der Vorschau, nicht auf Netlify
 export const nurLokal = ({ siteUrl = CFG.siteUrl, vorschau = CFG.vorschau, netlify = process.env.NETLIFY } = {}) =>
   /^http:\/\/localhost:\d+$/.test(siteUrl) && !vorschau && !netlify;

@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import http2 from "node:http2";
 import { geraeteVon, geraetAktualisieren, rolleFuer, zuLangeUngenutzt } from "./app-geraete.mjs";
 import { log, store } from "./store.mjs";
+import { aboGesperrt } from "./config.mjs";
 
 const ZEITLIMIT_MS = 5000;
 const JWT_CACHE_MS = 50 * 60e3;
@@ -144,6 +145,8 @@ export async function pushEmpfaenger(s, art) {
 export async function pushAnStudio(s, art, nachricht) {
   try {
     if (!s?.id) return { gesendet: 0 };
+    // Abo-Sperre (30.11.2026): Die Geräte haben keine gültige Sitzung (auth.mjs appStudio), ein Antippen täte nichts → keine Mitteilungen
+    if (aboGesperrt(s)) return { gesendet: 0, gesperrt: true };
     const geraete = await pushEmpfaenger(s, art);
     return await anGeraete(geraete, nachricht, art);
   } catch (e) {

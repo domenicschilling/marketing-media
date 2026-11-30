@@ -17,10 +17,15 @@
 
   async function laden() {
     try { D = await TF.api("/api/portal"); geladenAm = Date.now(); }
-    catch (err) { if (err.status === 401) { location.href = "/login.html?app=1"; return; } $("laden").innerHTML = "<p>" + e(err.message) + "</p>"; return; }
+    catch (err) {
+      if (err.status === 401) { location.href = "/login.html?app=1"; return; }
+      // Abo-Sperre: nur der Hinweis mit Bezahl-Knopf (30.11.2026)
+      if (err.code === "abo_gesperrt") { gesperrt(err.data); return; }
+      $("laden").innerHTML = "<p>" + e(err.message) + "</p>"; return;
+    }
     $("laden").classList.add("hidden"); $("app").setAttribute("aria-busy", "false");
     if (D.adminAnsicht && !document.getElementById("admin-ansicht")) {
-      document.body.insertAdjacentHTML("afterbegin", '<div id="admin-ansicht" role="status" style="position:sticky;top:0;z-index:200;background:#a8231a;color:#fff;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span>Admin-Ansicht: ' + e(D.studio.firma) + ' · nur lesen</span><a href="/api/admin-ansicht/ende" style="color:#fff;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:99px;text-decoration:none">Zurück zum Admin</a></div>');
+      document.body.insertAdjacentHTML("afterbegin", '<div id="admin-ansicht" role="status" style="position:sticky;top:0;z-index:200;background:#a8231a;color:#fff;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span>Admin-Ansicht: ' + e(D.studio.firma) + ' · nur lesen' + (D.adminAnsicht.aboSperre ? ' · GESPERRT: Abo nicht bezahlt seit ' + e(TF.datum(D.adminAnsicht.aboSperre.seit)) : "") + '</span><a href="/api/admin-ansicht/ende" style="color:#fff;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:99px;text-decoration:none">Zurück zum Admin</a></div>');
     }
     kopf(); route(); aufRueckkehr();
   }
@@ -42,7 +47,12 @@
   // Daten auffrischen, wenn sie älter als maxAlter ms sind (z. B. neue Zahlung eingegangen)
   async function frisch(maxAlter) {
     if (Date.now() - geladenAm < maxAlter) return;
-    try { D = await TF.api("/api/portal"); geladenAm = Date.now(); kopf(); } catch (err) { if (err.status === 401) location.href = "/login.html?app=1"; }
+    try { D = await TF.api("/api/portal"); geladenAm = Date.now(); kopf(); } catch (err) { if (err.status === 401) location.href = "/login.html?app=1"; else if (err.code === "abo_gesperrt") gesperrt(err.data); }
+  }
+  // Abo nicht bezahlt: Dashboard ausblenden, nur Hinweis (TF.sperrBox) zeigen
+  function gesperrt(d) {
+    D = null; $("app").classList.add("hidden"); $("app").setAttribute("aria-busy", "false");
+    var l = $("laden"); l.classList.remove("hidden"); l.innerHTML = TF.sperrBox(d); TF.sperrKnoepfe(l);
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden && D) frisch(10000).then(route); });
 

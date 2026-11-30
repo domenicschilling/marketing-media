@@ -1,6 +1,6 @@
 // Login per Magic Link (kein Passwort) + signiertes Session-Cookie. Admin über ADMIN_TOKEN.
 import crypto from "node:crypto";
-import { SECRETS, CFG } from "./config.mjs";
+import { SECRETS, CFG, aboGesperrt } from "./config.mjs";
 import { getStudio, store, normEmail } from "./store.mjs";
 import { randomBytes } from "node:crypto";
 import { tokenZerlegen, geraetLaden, tokenPruefen, rolleFuer, zuLangeUngenutzt, nutzungVermerken, istWiderrufen } from "./app-geraete.mjs";
@@ -78,7 +78,8 @@ const appToken = (req) => {
 // Studio zum App-Token oder null. Prüft: Gerät vorhanden und nicht widerrufen, Geheimnis (sha256, zeitkonstant), Sitzungsversion,
 // Adresse noch Haupt- oder Team-Adresse, höchstens 180 Tage ohne Nutzung. Das Studio bekommt die nicht aufzählbare Eigenschaft
 // _app = { geraetId, email, rolle, platform } (wird nie gespeichert).
-export async function appStudio(req) {
+// trotzAboSperre: nur app.mjs für die wenigen Wege, die bei der Abo-Sperre offen bleiben (abmelden, Konto löschen, Team verlassen, Push aus).
+export async function appStudio(req, { trotzAboSperre = false } = {}) {
   const t = tokenZerlegen(appToken(req));
   if (!t) return null;
   const g = await geraetLaden(t.geraetId);
@@ -90,6 +91,10 @@ export async function appStudio(req) {
   if (!rolle || zuLangeUngenutzt(g)) return null;
   // Eigener Widerrufs-Schlüssel (appwiderruf/…): gilt auch, wenn ein paralleler Schreibvorgang das Gerät veraltet zurückgeschrieben hat
   if (await istWiderrufen(g)) return null;
+  // Abo-Sperre (30.11.2026, nur Stripe-Abo, nie Apple/Demo): Token gilt als ungültig → die App (1.0/1.1) meldet sich selbst ab; die neue
+  // Anmeldung antwortet mit 403 und dem neutralen Text (app-code.mjs geraetFertig). Kein Link, kein Bezahlknopf in der App (Apple 3.1.1).
+  // Das Gerät selbst bleibt gespeichert. Die Web-Sitzung (Cookie) bleibt dagegen gültig: Dort zeigt portal.mjs den Hinweis mit Bezahl-Knopf.
+  if (aboGesperrt(s) && !trotzAboSperre) return null;
   await nutzungVermerken(g);
   Object.defineProperty(s, "_app", { value: { geraetId: g.id, email: g.email, rolle, platform: g.platform }, enumerable: false });
   Object.defineProperty(s, "_geraet", { value: g, enumerable: false });
@@ -99,8 +104,8 @@ export async function appStudio(req) {
 // Studio aus dem Sitzungs-Cookie. Admin-Ansicht („Dashboard ansehen“): Cookie mit ro=true und admin=<E-Mail>;
 // das Studio-Objekt bekommt dann die (nicht gespeicherte) Eigenschaft _ansicht = { admin }.
 // Mit „Authorization: Bearer tfa_…“ gilt NUR das App-Token (kein Rückfall auf das Cookie).
-export async function currentStudio(req) {
-  if (appToken(req)) return appStudio(req);
+export async function currentStudio(req, appOpts = {}) {
+  if (appToken(req)) return appStudio(req, appOpts);
   const p = verify(readCookie(req), "session");
   if (!p) return null;
   const s = await getStudio(p.sid);

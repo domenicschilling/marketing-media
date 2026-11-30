@@ -73,7 +73,8 @@ if (/[?&]app=1(&|#|$)/.test(location.search)) document.querySelectorAll(".powere
     $("weiter").disabled = false;
     if (!studio.aktiv) {
       $("weiter").disabled = true; $("schritt1").classList.add("hidden");
-      $("alert").innerHTML = '<div class="alert info"><b>Online-Zahlung bei ' + TF.esc(studio.firma) + ' gerade nicht möglich.</b><br>Das Studio richtet die Zahlung noch ein. Bitte wende dich direkt an das Studio, dort bekommst du einen Zahlungslink oder zahlst vor Ort.</div>';
+      // Neutral, ohne Grund (Einrichtung, Abo-Sperre …): Kunden erfahren nichts über das Studio-Konto (30.11.2026)
+      $("alert").innerHTML = '<div class="alert info"><b>Online-Zahlung bei ' + TF.esc(studio.firma) + ' derzeit nicht möglich.</b><br>Bitte wende dich direkt an das Studio, dort bekommst du einen Zahlungslink oder zahlst vor Ort.</div>';
       return;
     }
   } catch (err) {

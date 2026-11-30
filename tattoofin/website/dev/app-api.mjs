@@ -1669,6 +1669,83 @@ try {
 
   } // Ende Apple-Abo
 
+  // ==================================================================================================
+  teil("Abo-Sperre (Domenic 30.11.2026): Stripe-Studio mit unbezahltem Abo in der App gesperrt, ohne Link; Apple- und Demo-Studios unverändert");
+  {
+    const cfg = await import("../netlify/functions/_lib/config.mjs");
+    const SP = { seit: new Date().toISOString(), grund: "zahlung_fehlgeschlagen" };
+    const basisS = { status: "live", paket: "monatlich", zahlart: "abo", stripe: { subscriptionId: "sub_x" }, aboSperre: SP };
+    check(cfg.aboGesperrt(basisS) === true && cfg.aboGesperrt({ ...basisS, abrechnung: "apple" }) === false && cfg.aboGesperrt({ ...basisS, demo: true }) === false
+      && cfg.aboGesperrt({ ...basisS, abrechnung: "apple", sandbox: true }) === false && cfg.aboGesperrt({ ...basisS, paket: "risikofrei", zahlart: "provision", modell: "provision" }) === false
+      && cfg.aboGesperrt({ ...basisS, zahlart: "geschenk" }) === false && cfg.aboGesperrt({ ...basisS, stripe: {} }) === false && cfg.aboGesperrt({ ...basisS, aboAusnahme: { am: "x" } }) === false
+      && cfg.aboGesperrt({ ...basisS, status: "beendet" }) === false, "Regel aboGesperrt: nur Stripe-Monatsabo mit Sperre; nie Apple, Demo, Apple-Sandbox, Risikofrei, Geschenk, ohne Abo, mit Hand-Freischaltung");
+
+    rlReset();
+    const G = await studioAnlegen("gesperrt@ink-g.test", "Ink Studio Gesperrt", "Fürth");
+    const tG1 = (await appLogin("gesperrt@ink-g.test", GERAET("iPhone 1"))).token;
+    const tG2 = (await appLogin("gesperrt@ink-g.test", GERAET("iPhone 2"))).token;
+    const vorher = await call("GET", "/api/portal", { token: tG1 });
+    check(Boolean(tG1 && tG2) && vorher.status === 200 && vorher.data.studio.kannKassieren === true, "Vorbedingung: Stripe-Studio (Monatlich) in der App angemeldet, Kasse offen", `${vorher.status}`);
+    const subG = blob("studio/" + G.id).stripe.subscriptionId;
+    await mock(`abo-rechnung/${subG}?ergebnis=fehlgeschlagen`); await wait(500);
+    check(blob("studio/" + G.id).aboSperre?.grund === "zahlung_fehlgeschlagen", "Abo-Zahlung fehlgeschlagen → Studio gesperrt", JSON.stringify(blob("studio/" + G.id).aboSperre || {}));
+    const p401 = await call("GET", "/api/portal", { token: tG1 }), s401 = await call("GET", "/api/app/start", { token: tG1 }), z401 = await call("POST", "/api/portal/zahlung", { token: tG1, body: { betrag: "100", kunde: "X" } });
+    check([p401, s401, z401].every((r) => r.status === 401) && !/rechnung|stripe|http/i.test(p401.text), "App mit altem Token: Portal, Start, Zahlungslink → 401 (App meldet sich selbst ab), kein Link in der Antwort", [p401, s401, z401].map((r) => r.status).join(","));
+    rlReset();
+    const { code } = await codeAnfordern("gesperrt@ink-g.test");
+    const neu = await call("POST", "/api/app/anmelden", { body: { email: "gesperrt@ink-g.test", code, geraet: GERAET("iPhone 3") } });
+    check(neu.status === 403 && neu.data.code === "zugang_gesperrt" && neu.data.error === "Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin." && Object.keys(neu.data).sort().join() === "code,error",
+      "Neue Anmeldung in der App → 403 mit genau „Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin.“, ohne Link, ohne Bezahlknopf", neu.text);
+    const pushAus = await call("DELETE", "/api/app/push", { token: tG1 });
+    const loeschen = await call("POST", "/api/app/konto-loeschen", { token: tG2, body: { bestaetigung: "LÖSCHEN", grund: "Test Sperre" } });
+    const abm = await call("POST", "/api/app/abmelden", { token: tG1 });
+    check(pushAus.status === 200 && loeschen.status === 200 && loeschen.data.ok === true && abm.status === 200, "Bei Sperre in der App offen: Push aus, Konto löschen (Apple 5.1.1(v)), Abmelden", `${pushAus.status} ${loeschen.status} ${abm.status}`);
+    // Web-Sitzung (Cookie) bleibt gültig: dort Hinweis mit Bezahl-Knopf, nicht in der App
+    const web = await call("GET", "/api/portal", { cookie: G.cookie });
+    const webRech = await call("POST", "/api/portal/rechnungen", { cookie: G.cookie });
+    check(web.status === 403 && web.data.code === "abo_gesperrt" && webRech.status === 200 && Boolean(webRech.data.url), "Im Browser (Cookie): 403 abo_gesperrt, „Rechnung bezahlen“ (Stripe-Kundenportal) offen", `${web.status} ${webRech.status}`);
+    // Bezahlt → entsperrt, neue Anmeldung klappt
+    await mock(`abo-rechnung/${subG}?ergebnis=bezahlt`); await wait(500);
+    rlReset();
+    const wieder = await appLogin("gesperrt@ink-g.test", GERAET("iPhone 4"));
+    const pW = wieder.token ? await call("GET", "/api/portal", { token: wieder.token }) : { status: 0 };
+    check(!blob("studio/" + G.id).aboSperre && Boolean(wieder.token) && pW.status === 200, "Rechnung bezahlt → entsperrt, Anmeldung in der App klappt wieder", `${pW.status}`);
+
+    // Apple-Studio: Stripe-Ereignis mit „passendem“ Abo ändert nichts (appleWaechter), heutiges Verhalten bleibt
+    const apfel = dateien("studio/").map((f) => blob(decodeURIComponent(f.replace(/\.json$/, "")))).find((x) => x && x.abrechnung === "apple" && !x.demo && ["live", "einrichtung", "beendet"].includes(x.status));
+    if (apfel) {
+      const apfelVor = { ...apfel, stripe: { ...(apfel.stripe || {}), subscriptionId: "sub_apfel_test" } };
+      setBlob("studio/" + apfel.id, apfelVor);
+      const wa = await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "invoice.payment_failed", { id: "in_apfel", object: "invoice", subscription: "sub_apfel_test", metadata: { studioId: apfel.id }, amount_due: 4990 });
+      const wb = await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "customer.subscription.updated", { id: "sub_apfel_test", object: "subscription", status: "past_due", metadata: { studioId: apfel.id } });
+      const nach = blob("studio/" + apfel.id);
+      check(wa === 200 && wb === 200 && !nach.aboSperre && nach.status === apfelVor.status && cfg.aboGesperrt({ ...nach, aboSperre: SP }) === false, "Apple-Studio: invoice.payment_failed / subscription.updated → keine Abo-Sperre, Status unverändert", `${nach.status}`);
+      setBlob("studio/" + apfel.id, apfel);
+    } else check(false, "Apple-Studio für den Test gefunden");
+
+    // Demo-Studios (App Review): auch mit (fälschlich) gesetzter Sperre unverändert nutzbar
+    rlReset();
+    const demo = await admin("app-demo", { email: "review@tattoofin.test" });
+    const ab = await admin("app-demo-abgelaufen", {});
+    setBlob("studio/" + demo.studioId, { ...blob("studio/" + demo.studioId), aboSperre: SP, stripe: { subscriptionId: "sub_demo_x" } });
+    setBlob("studio/" + ab.studioId, { ...blob("studio/" + ab.studioId), aboSperre: SP });
+    Object.assign(process.env, { APP_REVIEW_EMAIL: "review@tattoofin.test", APP_REVIEW_CODE: "246810", APP_REVIEW_STUDIO_ID: demo.studioId, APP_REVIEW_ABGELAUFEN_EMAIL: ab.email });
+    try {
+      const d1 = await call("POST", "/api/app/anmelden", { body: { email: "review@tattoofin.test", code: "246810", geraet: GERAET("Review-iPhone") } });
+      const dp = d1.data.token ? await call("GET", "/api/portal", { token: d1.data.token }) : { status: 0, data: {} };
+      const dz = d1.data.token ? await call("POST", "/api/portal/zahlung", { token: d1.data.token, body: { betrag: "120", kunde: "Demo Kunde" } }) : { status: 0 };
+      const d2 = await call("POST", "/api/app/anmelden", { body: { email: ab.email, code: "246810", geraet: GERAET("Review-iPhone") } });
+      const dp2 = d2.data.token ? await call("GET", "/api/portal", { token: d2.data.token }) : { status: 0, data: {} };
+      check(d1.status === 200 && dp.status === 200 && dp.data.studio?.kannKassieren === true && dz.status === 201, "Demo-Studio (App Review): Anmeldung, Kasse und Zahlungslink wie bisher", `${d1.status} ${dp.status} ${dz.status}`);
+      check(d2.status === 200 && dp2.status === 200 && dp2.data.studio?.abrechnung === "apple" && dp2.data.studio?.kannKassieren === false && dp2.data.studio?.apple?.status === "abgelaufen", "Prüfkonto „Abo abgelaufen“ (Apple): Anmeldung und Apple-Hinweis „Abo wieder abschließen“ wie bisher", `${d2.status} ${dp2.status} ${dp2.data.studio?.apple?.status}`);
+    } finally {
+      for (const k of ["APP_REVIEW_EMAIL", "APP_REVIEW_CODE", "APP_REVIEW_STUDIO_ID", "APP_REVIEW_ABGELAUFEN_EMAIL"]) delete process.env[k];
+    }
+    // App-Quelltext: kein neuer Build nötig (401 → Abmelden, Fehlertext aus „error“ auf dem Code-Bildschirm)
+    const apiSwift = fs.readFileSync(path.join(root, "../ios/Tattoofin/Core/APIClient.swift"), "utf8");
+    check(/401/.test(apiSwift) && /error/.test(apiSwift), "iOS-App 1.0/1.1: 401 meldet ab, sonst Text aus „error“ (keine App-Änderung nötig)");
+  }
+
   await apns.schliessen();
 } catch (e) {
   fehler++;

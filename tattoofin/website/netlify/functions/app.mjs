@@ -242,7 +242,10 @@ async function route(req, context) {
   if (bereich === "registrieren" || bereich === "abo") return appRegistrierungRoute(req, context, bereich, sub);
 
   // Ab hier nur mit App-Token (kein Cookie, keine Admin-Ansicht)
-  const s = await currentStudio(req);
+  // Abo-Sperre (30.11.2026): Für ein gesperrtes Stripe-Studio gilt das Token als ungültig (401 → App meldet sich ab), außer für Abmelden,
+  // Konto löschen (Apple 5.1.1(v)), Team-Zugang entfernen und Push abschalten (auth.mjs appStudio, config.aboGesperrt).
+  const trotzAboSperre = (bereich === "abmelden" && m === "POST") || (bereich === "konto-loeschen" && m === "POST") || (bereich === "team" && sub === "ich" && m === "DELETE") || (bereich === "push" && m === "DELETE");
+  const s = await currentStudio(req, { trotzAboSperre });
   if (!s || !s._app) return fehler(T.login, 401, "nicht_angemeldet");
   const ich = s._app, g = s._geraet;
 

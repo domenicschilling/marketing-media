@@ -35,7 +35,14 @@
 //                                             Studio-Karten, Mail-Status, Demo-Studios getrennt (siehe _lib/admin-uebersicht.mjs)
 //   POST  /api/admin/studio/:id/aufsteller-logo  Logo eines früheren QR-Aufstellers (eingestellt) löschen, z. B. nach Lieferung oder Erstattung eines Altfalls
 //   POST  /api/admin/checkout-test            unbezahlte Test-Sitzung (1 €) mit Tattoofin-Branding → { id, url }; { expire: "cs_…" } beendet sie
-import { CFG, netto, paketVon, provisionSatz } from "./_lib/config.mjs";
+//   Abo-Sperre (30.11.2026, _lib/abo-sperre.mjs; nur Paket Monatlich über Stripe, nie Apple/Demo):
+//   POST   /api/admin/abos-abgleichen             { ausfuehren? } Standard Trockenlauf: Liste aller Abo-Studios mit Stripe-Stand und Urteil
+//                                                 (sperren / frei / zweifel) + „nicht betroffen, weil …“. ausfuehren:true sperrt nur „sperren“
+//                                                 (nie „zweifel“) und entsperrt „frei“.
+//   POST   /api/admin/studio/:id/abo-pruefen      { ausfuehren? } ein Studio bei Stripe prüfen (ausfuehren:true: sperren bzw. entsperren)
+//   POST   /api/admin/studio/:id/abo-freischalten { grund } von Hand freischalten (gilt, bis sie aufgehoben wird); DELETE hebt sie auf
+import { CFG, netto, paketVon, provisionSatz, aboGesperrt } from "./_lib/config.mjs";
+import { aboUrteil, abosAbgleichen, aboSperren, aboEntsperren } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, now, handler } from "./_lib/util.mjs";
 import { allStudios, getStudio, saveStudio, zahlungenVon, abrechnungenVon, store, log, normEmail } from "./_lib/store.mjs";
 import { isAdmin, loginLink, sign, adminName } from "./_lib/auth.mjs";
@@ -93,6 +100,7 @@ export default handler(async (req) => {
         paket: paketVon(s).name, provisionProzent: provisionSatz(s),
         recht: s.recht ? `${s.recht.version} (${s.recht.am.slice(0, 10)})` : "", extras: Object.keys(s.extras || {}).join(", "),
         quelle: s.quelle || null, testBis: s.testBis || null, nachgefasstAm: s.nachgefasstAm || null,
+        aboGesperrt: aboGesperrt(s), aboSperre: s.aboSperre || null, aboAusnahme: s.aboAusnahme || null,
       });
     }
     return json(out.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")));
@@ -130,6 +138,32 @@ export default handler(async (req) => {
       // Protokoll für Zahlungs-Sonderregeln (wer hat wann was umgestellt)
       for (const k of ["provisionFreiBis", "risikofreiDirect"]) if (vorher[k] !== nachher[k]) await log("admin-studio-" + k, { studioId: s.id, vorher: vorher[k], nachher: nachher[k] });
       return json(s);
+    }
+    // Abo-Sperre: von Hand freischalten (Notfall) bzw. Freischaltung aufheben. Die Sperre selbst bleibt zur Ansicht stehen.
+    if (aktion === "abo-freischalten" && req.method === "POST") {
+      const b = await body(req);
+      s.aboAusnahme = { am: now(), durch: adminName(req), grund: clean(b.grund, 300) || "von Hand freigeschaltet" };
+      await saveStudio(s);
+      await log("admin-abo-freischalten", { admin: adminName(req), studioId: s.id, grund: s.aboAusnahme.grund, warGesperrt: Boolean(s.aboSperre) });
+      return json({ ok: true, aboGesperrt: aboGesperrt(s), aboSperre: s.aboSperre || null, aboAusnahme: s.aboAusnahme });
+    }
+    if (aktion === "abo-freischalten" && req.method === "DELETE") {
+      const war = s.aboAusnahme || null;
+      delete s.aboAusnahme;
+      await saveStudio(s);
+      await log("admin-abo-freischaltung-aufgehoben", { admin: adminName(req), studioId: s.id, war });
+      return json({ ok: true, aboGesperrt: aboGesperrt(s), aboSperre: s.aboSperre || null, aboAusnahme: null });
+    }
+    if (aktion === "abo-pruefen" && req.method === "POST") {
+      const b = await body(req);
+      const u = await aboUrteil(s);
+      let ausgefuehrt = "";
+      if (b.ausfuehren === true) {
+        if (u.urteil === "sperren") ausgefuehrt = (await aboSperren(s, { grund: u.sperrGrund, invoiceId: u.invoiceId, rechnungUrl: u.rechnungUrl, betragCent: u.offenCent || null, quelle: "admin" })) ? "gesperrt" : "";
+        else if (u.urteil === "frei" && s.aboSperre) ausgefuehrt = (await aboEntsperren(s, "stripe_aktiv", "admin")) ? "entsperrt" : "";
+        await log("admin-abo-pruefen", { admin: adminName(req), studioId: s.id, urteil: u.urteil, ausgefuehrt });
+      }
+      return json({ ...u, ausgefuehrt, aboGesperrt: aboGesperrt(s) });
     }
     if (aktion === "live" && req.method === "POST") {
       if (!s.stripe?.chargesEnabled) return fail("Das Stripe-Konto ist noch nicht freigegeben.");
@@ -273,6 +307,13 @@ export default handler(async (req) => {
     return json(await monatsabrechnung(monat, { dryRun: b.dryRun !== false }));
   }
   if (bereich === "jobs" && req.method === "POST") return json(await taeglicheJobs());
+  if (bereich === "abos-abgleichen" && req.method === "POST") {
+    const b = await body(req);
+    const ausfuehren = b.ausfuehren === true;
+    const r = await abosAbgleichen({ sperren: ausfuehren, entsperren: ausfuehren, quelle: "admin" });
+    await log("admin-abos-abgleichen", { admin: adminName(req), ausfuehren, sperren: r.zeilen.filter((z) => z.urteil === "sperren").length, zweifel: r.zeilen.filter((z) => z.urteil === "zweifel").length });
+    return json({ ausgefuehrt: ausfuehren, ...r });
+  }
   if (bereich === "mail-status" && req.method === "GET") {
     const fehlerKeys = (await store.list("mail-fehler/")).slice(-5).reverse();
     const fehler = [];

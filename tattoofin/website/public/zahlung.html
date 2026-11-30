@@ -90,6 +90,8 @@
   }
   if (z.status === "bezahlt") { $("schritt1").classList.add("hidden"); B.meldung("Dieser Betrag ist bereits bezahlt. Danke! 🖤", "ok"); return; }
   if (["offen", "abgebrochen"].indexOf(z.status) < 0) { $("schritt1").classList.add("hidden"); B.meldung("Dieser Zahlungslink ist nicht mehr gültig. Bitte frag im Studio nach einem neuen Link."); return; }
+  // Studio nimmt gerade keine Zahlungen an (z. B. Abo-Sperre, 30.11.2026): neutraler Hinweis ohne Grund, kein Formular
+  if (d.studio.aktiv === false) { $("schritt1").classList.add("hidden"); B.meldung("Bei " + d.studio.firma + " ist die Online-Zahlung derzeit nicht möglich. Bitte wende dich direkt an das Studio.", "info"); return; }
   if (z.gutscheinHinweis) $("gutschein-hinweis").innerHTML = '<div class="alert-a info">' + TF.esc(z.gutscheinHinweis) + "</div>";
   B.ratenHinweis($("raten-hinweis"), { klarna: (z.zahlarten || []).indexOf("klarna") >= 0, zahlartenHinweis: d.studio.zahlartenHinweis });
   $("weiter").disabled = false;

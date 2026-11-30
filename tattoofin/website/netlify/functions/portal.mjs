@@ -44,7 +44,8 @@
 // freigegeben hat: Prüf-Studios (Team dort 403 nur_inhaber wie früher).
 // Mandantentrennung: Jede Abfrage nutzt ausschließlich das Studio aus dem Session-Cookie bzw. App-Token; Zahlungen werden
 // über zahlung/<studioId>/<id> gelesen, fremde IDs ergeben immer 404.
-import { CFG, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse } from "./_lib/config.mjs";
+import { CFG, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse, aboGesperrt, ZUGANG_GESPERRT_TEXT } from "./_lib/config.mjs";
+import { sperreOeffentlich } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, id, now, handler, isEmail, parseBetrag, clientIp, euro } from "./_lib/util.mjs";
 import { saveStudio, zahlungenVon, getZahlung, saveZahlung, abrechnungenVon, getLeistung, store, log } from "./_lib/store.mjs";
 import { currentStudio, clearCookie } from "./_lib/auth.mjs";
@@ -107,11 +108,24 @@ const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "erstattung", "ex
 // Mit App-Token einer Team-Adresse gesperrt (nur der Inhaber darf das; im Web gilt das Cookie wie bisher)
 const NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "recht", "fragebogen", "adresse"];
 
+// Abo-Sperre (Domenic 30.11.2026): Bei unbezahltem Tattoofin-Abo (config.aboGesperrt) sieht das Studio im Dashboard nur noch den Hinweis.
+// Offen bleiben nur: Abmelden, offene Rechnung bezahlen / Zahlungsmittel ändern (Stripe-Kundenportal, nur Web), Kündigen und Kündigung
+// zurücknehmen (§ 312k BGB), Nachweis-PDF und Gutschein-PDF (nur lesen). Die Admin-Ansicht ist nie gesperrt (zeigt ein Hinweisband).
+// Mit App-Token kommt ein gesperrtes Studio gar nicht bis hier (auth.mjs appStudio → 401), sonst gäbe es nur den neutralen Text.
+const SPERRE_OFFEN = (bereich, sub, aktion, m) =>
+  (bereich === "abmelden" && m === "POST") || (bereich === "rechnungen" && m === "POST") || (bereich === "kuendigung" && ["POST", "DELETE"].includes(m)) ||
+  (bereich === "nachweis" && sub && m === "GET") || (bereich === "gutschein" && sub && aktion === "pdf" && m === "GET");
+export const ABO_GESPERRT_TITEL = "Dein Abo ist nicht bezahlt";
+const sperrAntwort = (s) => (s._app
+  ? { error: ZUGANG_GESPERRT_TEXT, code: "zugang_gesperrt" }
+  : { error: ABO_GESPERRT_TITEL, code: "abo_gesperrt", sperre: sperreOeffentlich(s), firma: s.firma || "", kuendigung: s.kuendigung ? { zum: s.kuendigung.zum || null } : null });
+
 export default handler(async (req, context) => {
   const s = await currentStudio(req);
   if (!s) return json({ error: "Bitte einloggen", code: "nicht_angemeldet" }, 401);
   const url = new URL(req.url);
   const [bereich, sub] = url.pathname.replace(/^\/api\/portal\/?/, "").split("/").filter(Boolean);
+  if (aboGesperrt(s) && !s._ansicht && !SPERRE_OFFEN(bereich, sub, url.pathname.split("/").filter(Boolean).pop(), req.method)) return json(sperrAntwort(s), 403);
   if (s._app && (NUR_WEB.includes(bereich) || (bereich === "kuendigung" && req.method === "DELETE"))) return json({ error: "Das geht nur im Dashboard.", code: "nur_web" }, 403);
   if (s._app && s._app.rolle !== "inhaber" && NUR_INHABER.includes(bereich)) return json({ error: "Das kann nur der Inhaber.", code: "nur_inhaber" }, 403);
   // Admin-Ansicht („Dashboard ansehen“): nur lesen. Keine Änderungen, kein Geld bewegen, nichts an Kunden schicken.
@@ -128,7 +142,7 @@ export default handler(async (req, context) => {
     const bezahlt = zahlungen.filter((z) => z.status === "bezahlt");
     const imMonat = bezahlt.filter((z) => (z.bezahltAm || "").slice(0, 7) === monat);
     return json({
-      adminAnsicht: s._ansicht ? { admin: s._ansicht.admin } : null,
+      adminAnsicht: s._ansicht ? { admin: s._ansicht.admin, aboSperre: aboGesperrt(s) ? sperreOeffentlich(s) : null } : null,
       studio: oeffentlich(s), zahlungen: zahlungen.map(fuerStudio), abrechnungen: await abrechnungenVon(s.id),
       // Extras mit Preisen nicht in der App (Apple 3.1.1/3.1.3)
       extras: s._app ? [] : EXTRAS,

@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { CFG } from "./_lib/config.mjs";
 import { handler, euro } from "./_lib/util.mjs";
 import { getStudio, zahlungBy } from "./_lib/store.mjs";
-import { klarnaFuer } from "./_lib/domain.mjs";
+import { klarnaFuer, darfKassieren } from "./_lib/domain.mjs";
 import { ladeBild, LOGO_VORSCHAU } from "./_lib/branding.mjs";
 import { KLARNA_NAME } from "./_lib/klarna-texte.mjs";
 import { vorschauBild, BREITE, HOEHE } from "./_lib/vorschaubild.mjs";
@@ -25,7 +25,8 @@ const offen = (z) => ["offen", "abgebrochen"].includes(z.status) && !z.ausweich?
 
 // Angaben für Vorschau-Text und -Bild (ohne Kundendaten)
 export async function vorschauDaten(z, s, { mitLogo = false } = {}) {
-  if (!z || !s || !offen(z)) return { neutral: true, version: "n2" };
+  // Studio nimmt gerade keine Zahlungen an (z. B. Abo-Sperre, 30.11.2026): neutrale Vorschau ohne Betrag und ohne Klarna
+  if (!z || !s || !offen(z) || !darfKassieren(s)) return { neutral: true, version: "n2" };
   const betrag = euro(z.betragCent);
   const projekt = z.beschreibung || "Tattoo-Projekt";
   const klarna = z.art === "gesamt" && !z.nurKarte && klarnaFuer(s);

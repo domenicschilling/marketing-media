@@ -15,9 +15,13 @@
 //      Jobs die Mitteilungen der letzten 48 Stunden nach (domain.mjs auszahlungenNachholen).
 //      Für das Paket Monatlich (Abo) zusätzlich empfohlen: customer.subscription.deleted (Abo von Stripe beendet,
 //      z. B. nach endgültig fehlgeschlagenen Zahlungen) – wird unten verarbeitet, sobald das Ereignis abonniert ist.
+//      Abo-Sperre (30.11.2026): zusätzlich customer.subscription.updated (past_due/unpaid → sperren, active → entsperren). Gesperrt wird bei
+//      invoice.payment_failed einer Abo-Rechnung, entsperrt bei invoice.paid (_lib/abo-sperre.mjs). Fehlt ein Ereignis, gleicht der tägliche
+//      Job ab. Rechnungen ohne Abo (Setup, Einmalzahlung, Provisions-Monatsrechnung) sperren nie.
 //   Secrets: STRIPE_WEBHOOK_SECRET (1) und STRIPE_CONNECT_WEBHOOK_SECRET (2)
 import { reservierungFreigeben } from "./_lib/gutschein-shop.mjs";
-import { CFG, istApple } from "./_lib/config.mjs";
+import { CFG, istApple, aboPflichtig } from "./_lib/config.mjs";
+import { aboIdAus, istEigenesAbo, aboSperren, aboEntsperren } from "./_lib/abo-sperre.mjs";
 import { json, fail, now, brutto, handler } from "./_lib/util.mjs";
 import { stripe, verifyWebhook } from "./_lib/stripe.mjs";
 import { getStudio, saveStudio, studioBy, store, log, zahlungBy, saveZahlung } from "./_lib/store.mjs";
@@ -349,8 +353,10 @@ export default handler(async (req) => {
       case "invoice.paid": {
         const s = await studioFuer(o);
         if (await appleWaechter(s, event)) break;
+        // Abo-Sperre: Rechnung des eigenen Abos bezahlt → automatisch entsperren (vor dem Testwochen-Zweig, der mit break endet)
+        if (s?.aboSperre && istEigenesAbo(s, aboIdAus(o))) await aboEntsperren(s, "rechnung_bezahlt", "webhook");
         // Testwoche vorbei: erste echte Monatszahlung des Abos (Paket Monatlich) → jetzt zählt das Studio als zahlend
-        if (s && s.testBis && !s.bezahltAm && o.amount_paid > 0 && s.stripe?.subscriptionId && id(o.subscription) === s.stripe.subscriptionId) {
+        if (s && s.testBis && !s.bezahltAm && o.amount_paid > 0 && istEigenesAbo(s, aboIdAus(o))) {
           s.bezahltAm = now();
           s.stripe.invoiceId = o.id;
           await saveStudio(s);
@@ -378,6 +384,22 @@ export default handler(async (req) => {
         await saveStudio(s);
         if (!["gekuendigt", "beendet", "erstattet"].includes(s.status)) await notifyAdmin("⚠️ Abo Monatlich von Stripe beendet (ohne Kündigung im Portal) – bitte Studio kontaktieren", s, { Abo: o.id, Grund: o.cancellation_details?.reason || "" });
         await log("abo.beendet", { studioId: s.id, subscriptionId: o.id });
+        // Abo-Sperre: ohne Kündigung des Studios beendet (z. B. alle Zahlungsversuche fehlgeschlagen) → sperren. Von Stripe beendete Abos werden nicht
+        // von selbst wieder aktiv: Entsperren dann nur von Hand (Admin) bzw. mit neuem Abo. Beendet „auf Wunsch“ (Dashboard) ohne Fehlschlag: nur Admin-Mail.
+        if (!["gekuendigt", "beendet", "erstattet"].includes(s.status) && !s.kuendigung && o.cancellation_details?.reason !== "cancellation_requested")
+          await aboSperren(s, { grund: "abo_beendet", quelle: "webhook" });
+        break;
+      }
+      // Abo-Sperre (30.11.2026): Abo überfällig/unbezahlt → sperren, wieder aktiv → entsperren
+      case "customer.subscription.updated": {
+        const s = (await getStudio(o.metadata?.studioId)) || (await studioBy("cus", o.customer));
+        if (await appleWaechter(s, event)) break;
+        if (!s || !aboPflichtig(s) || s.stripe?.subscriptionId !== o.id) break;
+        if (["past_due", "unpaid"].includes(o.status)) {
+          let rechnungUrl = "", invoiceId = id(o.latest_invoice);
+          if (invoiceId) { try { const inv = await stripe("GET", "/invoices/" + invoiceId); if (inv.status === "open") rechnungUrl = inv.hosted_invoice_url || ""; } catch { /* Rechnung optional */ } }
+          await aboSperren(s, { grund: o.status === "unpaid" ? "abo_unbezahlt" : "zahlung_fehlgeschlagen", invoiceId, rechnungUrl, quelle: "webhook" });
+        } else if (["active", "trialing"].includes(o.status) && s.aboSperre) await aboEntsperren(s, "abo_aktiv", "webhook");
         break;
       }
       // Paket-Zahlung beim Abschluss abgelehnt (Karte, 3-D-Secure, Lastschrift): nur beim Entwurf vermerken
@@ -391,7 +413,11 @@ export default handler(async (req) => {
         const s = await studioFuer(o);
         if (!s || (await appleWaechter(s, event))) break;
         await anmeldungFehlerMerken(s, { text: "Rechnung nicht bezahlt" });
-        await notify(s, mails.zahlungFehlgeschlagen(s, { betragCent: o.amount_due, rechnungUrl: o.hosted_invoice_url }));
+        // Abo-Sperre: nur bei einer Rechnung des eigenen Tattoofin-Abos (auch die erste Abbuchung nach der Testwoche). Setup-, Einmal-
+        // und Provisionsrechnungen haben kein Abo und sperren nie.
+        if (aboPflichtig(s) && istEigenesAbo(s, aboIdAus(o)))
+          await aboSperren(s, { grund: "zahlung_fehlgeschlagen", invoiceId: o.id, rechnungUrl: o.hosted_invoice_url || "", betragCent: Number(o.amount_due) || null, quelle: "webhook" });
+        await notify(s, mails.zahlungFehlgeschlagen(s, { betragCent: o.amount_due, rechnungUrl: o.hosted_invoice_url, gesperrt: Boolean(s.aboSperre?.seit) && aboPflichtig(s) && !s.aboAusnahme }));
         await notifyAdmin("Zahlung fehlgeschlagen", s, { Rechnung: o.number, Betrag: (o.amount_due / 100).toFixed(2) + " €" });
         break;
       }

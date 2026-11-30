@@ -1,6 +1,6 @@
 // Geschäftslogik: Benachrichtigungen, Zahlungslinks, Kündigung, Monatsabrechnung.
 import crypto from "node:crypto";
-import { CFG, plattformgebuehr, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse } from "./config.mjs";
+import { CFG, plattformgebuehr, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText } from "./config.mjs";
 import { sendMail } from "./mail.mjs";
 import { mails } from "./emails.mjs";
 import { stripe, taxRateId, ensureCustomer, TATTOOFIN_BRANDING } from "./stripe.mjs";
@@ -176,8 +176,10 @@ export async function zaehleAktion() {
 export const studioAdresseDa = (s) => Boolean(String(s?.strasse || "").trim() && String(s?.ort || "").trim() && !(s.adresseQuelle === "connect-privat" && !s.adresseBestaetigt));
 // Öffentlich gezeigte Adresse (Zahlseite, Gutschein): nur, wenn sie zählt (sonst leer)
 export const oeffentlicheAdresse = (s) => studioAdresseDa(s) ? { strasse: s.strasse || "", plz: s.plz || "", ort: s.ort || "" } : { strasse: "", plz: "", ort: "" };
+// Abo-Sperre (30.11.2026): Studio mit unbezahltem Tattoofin-Abo nimmt keine neuen Zahlungen an (config.aboGesperrt; Apple, Demo, Testkasse nie).
 export function darfKassieren(s) {
   if (testKasse(s)) return ["einrichtung", "live", "gekuendigt"].includes(s.status);
+  if (aboGesperrt(s)) return false;
   return Boolean(s.stripe?.accountId && s.stripe?.chargesEnabled && studioAdresseDa(s) && ["einrichtung", "live", "gekuendigt"].includes(s.status));
 }
 
@@ -314,7 +316,7 @@ async function abwicklungAngleichen(studio, z) {
 // Für die Klarna-Prüfung (23.10.2026; Kunde braucht Vor-/Nachname, Anschrift, Telefon, E-Mail –, docs.stripe.com/payments/klarna/best-practices): klarer Artikelname mit Menge 1,
 // Kunde als Stripe-Customer mit Name + E-Mail (vorausgefüllt), Rechnungsadresse und Telefonnummer verpflichtend.
 export async function checkoutFuer(studio, z, { nurKarte = false, extra = null, branding: brandingWunsch = null } = {}) {
-  if (!darfKassieren(studio)) throw new HttpError(409, "Dieses Studio kann gerade keine Zahlungen annehmen.");
+  if (!darfKassieren(studio)) throw new HttpError(409, endkundeZuText(studio?.firma), "studio_pausiert");
   // Shop-Bestellungen nur aus dem Shop (mit Ticket für 1 pro Person), nie über andere Wege nachkaufbar
   if (z.gutschein?.shop && !extra) throw new HttpError(410, "Diese Bestellung ist nicht mehr offen. Bitte kauf den Gutschein neu im Gutschein-Shop des Studios.");
   await abwicklungAngleichen(studio, z);
@@ -433,7 +435,7 @@ export async function klarnaVersuch(studio, z) {
 // Kauf/Profi → Direct Charge auf dem Konto des Studios (Stripe-Account-Header, ohne Plattformgebühr).
 // Klarna leitet zur Bestätigung kurz zu Klarna weiter und dann zurück auf /bezahlt.html (das ist bei Klarna immer so).
 export async function bezahlfeldFuer(studio, z) {
-  if (!darfKassieren(studio)) throw new HttpError(409, "Dieses Studio kann gerade keine Zahlungen annehmen.");
+  if (!darfKassieren(studio)) throw new HttpError(409, endkundeZuText(studio?.firma), "studio_pausiert");
   if (z.gutschein?.shop) throw new HttpError(410, "Diese Bestellung ist nicht mehr offen. Bitte kauf den Gutschein neu im Gutschein-Shop des Studios.");
   await abwicklungAngleichen(studio, z);
   const plattform = plattformKassiert(studio);
@@ -454,11 +456,11 @@ export async function bezahlfeldFuer(studio, z) {
   const piOpts = (schluessel) => ({ idempotencyKey: schluessel, ...(plattform ? {} : { account: studio.stripe.accountId }) });
   let pi;
   const arten = zahlartenFuer(z, { studio });
-  try { pi = await stripe("POST", "/payment_intents", piParams(arten), piOpts(`pi-${z.id}-${z.betragCent}-${arten.join("")}`)); }
+  try { pi = await stripe("POST", "/payment_intents", piParams(arten), piOpts(`pi-${z.id}-${z.betragCent}-${arten.join("")}${z.kassenRunde ? "-r" + z.kassenRunde : ""}`)); }
   catch (e) {
     if (!zahlartAbgelehnt(e) || arten.join() === "card") throw e;
     await zahlartFehlt(studio, z, e);
-    pi = await stripe("POST", "/payment_intents", piParams(["card"]), piOpts(`pi-karte-${z.id}-${z.betragCent}`));
+    pi = await stripe("POST", "/payment_intents", piParams(["card"]), piOpts(`pi-karte-${z.id}-${z.betragCent}${z.kassenRunde ? "-r" + z.kassenRunde : ""}`));
   }
   z.paymentIntentId = pi.id;
   z.clientSecret = pi.client_secret;
@@ -819,6 +821,9 @@ export async function taeglicheJobs(heute = new Date()) {
   try { out.push(...(await appleAufraeumen())); } catch (e) { out.push(["apple-aufraeumen-fehler", e.message]); }
   // QR-Aufsteller aus Holz (eingestellt): Logos ohne Bestellung löschen
   try { out.push(...(await aufstellerLogosAufraeumen())); } catch (e) { out.push(["aufsteller-logos-aufraeumen-fehler", e.message]); }
+  // Abo-Sperre (30.11.2026): Rückfall, falls ein Stripe-Ereignis fehlt. Entsperrt immer, sperrt nur mit TF_ABO_ABGLEICH=sperren (sonst Admin-Mail).
+  // Dynamischer Import: abo-sperre.mjs nutzt selbst notifyAdmin aus dieser Datei.
+  try { out.push(...(await (await import("./abo-sperre.mjs")).abosTaeglich())); } catch (e) { out.push(["abo-abgleich-fehler", e.message]); }
   const studiosFuerAbgleich = await allStudios();
   for (const s of studiosFuerAbgleich) {
     if (s.demo) continue;

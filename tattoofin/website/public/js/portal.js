@@ -8,7 +8,13 @@
 
   async function laden() {
     try { D = await TF.api("/api/portal"); }
-    catch (err) { if (err.status === 401) location.href = "/login.html"; else msg(err.message, "err"); return; }
+    catch (err) {
+      if (err.status === 401) location.href = "/login.html";
+      // Abo-Sperre (30.11.2026): nur der Hinweis mit Bezahl-Knopf
+      else if (err.code === "abo_gesperrt") { $("app").classList.add("hidden"); alertBox.innerHTML = TF.sperrBox(err.data); TF.sperrKnoepfe(alertBox); }
+      else msg(err.message, "err");
+      return;
+    }
     $("app").classList.remove("hidden");
     render();
   }

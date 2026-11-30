@@ -74,7 +74,7 @@ export default handler(async (req, context) => {
   const { s, c } = r;
   const zustand = shopZustand(s, c);
   if (!zustand.offen) return abgelehnt(zustand.grund, 409, "zu");
-  if (testKasse(s) || !darfKassieren(s)) return abgelehnt("Bei diesem Studio ist der Online-Kauf gerade nicht möglich.", 409, "zu");
+  if (testKasse(s) || !darfKassieren(s)) return abgelehnt("Bei diesem Studio ist der Online-Kauf gerade nicht möglich. Bitte wende dich direkt an das Studio.", 409, "zu");
 
   const kunde = clean(b.kunde, 80), email = clean(b.email, 160).toLowerCase();
   if (!kunde) return fail("Bitte gib deinen Namen an.");

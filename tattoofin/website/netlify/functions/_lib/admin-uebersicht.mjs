@@ -9,7 +9,7 @@
 //   demo         Demo-Studios (App-Prüfung bei Apple), getrennt und NIE in den Kennzahlen
 // Test-Studios aus Apple-Sandbox/TestFlight (s.sandbox) stehen in der Liste (Karte test: true), zählen aber nicht in den Kennzahlen.
 // Jede Karte trägt zahlend (gleiche Regel wie kennzahlen.zahlend), damit Kachel und Filter dieselbe Zahl zeigen.
-import { CFG, paketVon, provisionSatz, istApple, berlinMitternacht, netto } from "./config.mjs";
+import { CFG, paketVon, provisionSatz, istApple, berlinMitternacht, netto, aboGesperrt } from "./config.mjs";
 import { allStudios, zahlungenVon, store, normEmail, AKTIV } from "./store.mjs";
 import { STATUS, provisionVerdient } from "./domain.mjs";
 import { stripe } from "./stripe.mjs";
@@ -90,6 +90,9 @@ function karte(s, zahlungen, g) {
     umsatzMonatCent: monat.reduce((a, z) => a + z.betragCent - (z.erstattetCent || 0), 0),
     createdAt: s.createdAt || null, goLiveAt: s.goLiveAt || null, kuendigungZum: s.kuendigung?.zum || null,
     testBis: s.testBis || null, herkunft: herkunftText(s),
+    // Abo-Sperre (30.11.2026): gesperrt = wirkt gerade; sperre bleibt auch bei Hand-Freischaltung sichtbar
+    aboGesperrt: aboGesperrt(s), aboSperre: s.aboSperre ? { seit: s.aboSperre.seit, grund: s.aboSperre.grund, quelle: s.aboSperre.quelle || "" } : null,
+    aboAusnahme: s.aboAusnahme ? { am: s.aboAusnahme.am, durch: s.aboAusnahme.durch || "", grund: s.aboAusnahme.grund || "" } : null,
   };
 }
 
@@ -201,6 +204,8 @@ export async function adminUebersicht({ monat } = {}) {
         apple: { abos: apple.length, preise: Object.entries(preiseApple).map(([preis, anzahl]) => ({ preis, anzahl })) },
       },
       tests: echte.filter((s) => s.sandbox).length,
+      // Abo-Sperre: Studios, die gerade wegen eines unbezahlten Abos gesperrt sind
+      aboGesperrt: echte.filter(aboGesperrt).length,
     },
     mail: { ok: !mailStand.anzahl, anzahl: mailStand.anzahl || 0, aeltesteSeit: mailStand.aeltesteSeit || null, letzterFehler: mailStand.letzterFehler || "", wege: mailStand.wege || [] },
     gesundheit: gesundheit ? { ok: gesundheit.ok !== false, am: gesundheit.am || null, fehler: gesundheit.fehler || [] } : null,

@@ -420,10 +420,12 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     cta: ab.provisionBruttoCent && rechnungUrl ? "Rechnung ansehen" : "Zum Portal", ctaUrl: ab.provisionBruttoCent && rechnungUrl ? rechnungUrl : `${CFG.siteUrl}/portal.html#abrechnungen`,
   }),
 
-  zahlungFehlgeschlagen: (s, { betragCent, rechnungUrl }) => mk("Zahlung fehlgeschlagen: bitte kurz prüfen", {
+  // gesperrt: Abo-Sperre ist aktiv (30.11.2026) → ein Satz dazu, was gesperrt ist und dass es nach dem Bezahlen von selbst wieder angeht
+  zahlungFehlgeschlagen: (s, { betragCent, rechnungUrl, gesperrt = false }) => mk("Zahlung fehlgeschlagen: bitte kurz prüfen", {
     preheader: "Wir konnten den Betrag nicht einziehen.",
     title: "Die Zahlung hat nicht geklappt",
-    body: hallo(s) + p(`leider konnten wir <b>${euro(betragCent)}</b> nicht einziehen. Bitte bezahl die Rechnung über den Button. Bei Fragen melde dich gern.`),
+    body: hallo(s) + p(`leider konnten wir <b>${euro(betragCent)}</b> nicht einziehen. Bitte bezahl die Rechnung über den Button. Bei Fragen melde dich gern.`) +
+      (gesperrt ? p("Bis die Zahlung da ist, sind dein Studio-Bereich, deine Zahlungslinks, deine Zahlseite und dein Gutschein-Verkauf gesperrt. Sobald bezahlt ist, geht alles von selbst wieder an. Geld, das deine Kunden schon bezahlt haben, wird dir wie gewohnt ausgezahlt.") : ""),
     cta: "Jetzt bezahlen", ctaUrl: rechnungUrl || `${CFG.siteUrl}/portal.html`,
   }),
 

@@ -4,7 +4,7 @@
 // Sicherheit (18.10.2026): nur mit gültiger Sitzung GENAU dieses Studios oder mit signiertem Link (HMAC, 24 h, Zweck
 // „connect“, an die Studio-ID gebunden; kommt nur per Mail an die hinterlegte Adresse bzw. als Stripe-Rücksprung).
 // Ohne beides → Login-Seite. Die Studio-ID allein reicht nicht mehr.
-import { CFG, istApple, appleCfg } from "./_lib/config.mjs";
+import { CFG, istApple, appleCfg, aboGesperrt } from "./_lib/config.mjs";
 import { handler } from "./_lib/util.mjs";
 import { getStudio, saveStudio } from "./_lib/store.mjs";
 import { stripe, ensureConnectedAccount, onboardingLink } from "./_lib/stripe.mjs";
@@ -24,6 +24,8 @@ export default handler(async (req) => {
   if (["entwurf", "abgebrochen", "beendet", "erstattet"].includes(s.status)) return redirect("/login.html");
   // Demo-Studio (App-Prüfung): nie ein echtes Stripe-Konto anlegen
   if (s.demo) return redirect("/app.html");
+  // Abo-Sperre (30.11.2026): keine Einrichtung, im Dashboard steht der Hinweis „Abo nicht bezahlt“
+  if (aboGesperrt(s)) return redirect("/app.html");
   // Apple-Testkauf (Sandbox/TestFlight, auch App-Prüfung): kein echtes Stripe-Konto, außer APPLE_SANDBOX_STRIPE=1
   if (istApple(s) && s.sandbox && !appleCfg().sandboxStripe) return redirect(`/danke.html?id=${s.id}&connect=sandbox&app=1`);
 
