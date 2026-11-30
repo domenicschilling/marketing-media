@@ -156,7 +156,7 @@ try {
     const ds = fs.readFileSync(path.join(root, "public/datenschutz.html"), "utf8");
     check(!/aufsteller/i.test(ds), "Datenschutz: kein Absatz und kein Empfänger zum QR-Aufsteller mehr (Entscheidung Domenic 16.11.2026)");
     const cfgOeff = await (await fetch(BASE + "/api/config")).json();
-    check(!/aufsteller/i.test(JSON.stringify(cfgOeff)) && cfgOeff.vertragVersion === "2026-12f", "GET /api/config ohne Aufsteller-Preis/-Pakete, Vertrag 2026-12f");
+    check(!/aufsteller/i.test(JSON.stringify(cfgOeff)) && cfgOeff.vertragVersion === "2026-12g", "GET /api/config ohne Aufsteller-Preis/-Pakete, Vertrag 2026-12g");
   }
   const p0 = await neueSeite();
   await p0.goto(BASE + "/");

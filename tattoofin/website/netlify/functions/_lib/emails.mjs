@@ -446,6 +446,19 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     cta: beendet ? "Uns schreiben" : "Jetzt bezahlen", ctaUrl: beendet ? `mailto:${CFG.email}` : rechnungUrl || `${CFG.siteUrl}/portal.html`,
   }),
 
+  // Abo-Sperre sofort aktiv (Vertrag ab 2026-12g § 5 Abs. 3: Information in Textform), wenn keine Mail „Zahlung fehlgeschlagen“ dazu kommt
+  // (z. B. Abo überfällig, Abo unbezahlt beendet, täglicher Abgleich). Gleicher Wortlaut wie im Dashboard (public/js/common.js).
+  sperreAktiv: (s, { rechnungUrl = "", betragCent = null, beendet = false }) => mk("Wichtig: Dein Tattoofin-Zugang ist gesperrt", {
+    preheader: "Dein Tattoofin-Abo ist nicht bezahlt.",
+    title: "Dein Abo ist nicht bezahlt",
+    body: hallo(s) + (beendet
+      ? p(`dein Tattoofin-Abo wurde beendet, weil die Zahlung nicht geklappt hat. Darum sind ${SPERR_UMFANG} gesperrt. ${SPERR_AUSZAHLUNG}`) +
+        p(`Schreib uns einfach an ${esc(CFG.email)}, dann klären wir das zusammen und schalten dich wieder frei.`)
+      : p(`für dein Tattoofin-Abo ist eine Zahlung offen${Number.isFinite(betragCent) && betragCent > 0 ? ` (<b>${euro(betragCent)}</b>)` : ""}.`) +
+        p(`Bis die Zahlung da ist, sind ${SPERR_UMFANG} gesperrt. Sobald bezahlt ist, geht alles von selbst wieder an. In der Tattoofin-App meldest du dich danach einmal neu an. ${SPERR_AUSZAHLUNG}`)),
+    cta: beendet ? "Uns schreiben" : "Jetzt bezahlen", ctaUrl: beendet ? `mailto:${CFG.email}` : rechnungUrl || `${CFG.siteUrl}/portal.html`,
+  }),
+
   // Altstudios: Angebot fester Monatspreis. Geht nur nach Freigabe raus (Admin: senden:true).
   umstellungAngebot: (s, { monatNetto, antwortBis, loginUrl }) => mk("Eine Änderung bei Klarna ab 20.11. und ein Angebot für dich", {
     preheader: `Danke, dass du von Anfang an dabei bist. Dein Preis: ${euro(monatNetto)} netto im Monat, keine Provision mehr.`,

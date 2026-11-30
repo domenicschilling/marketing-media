@@ -78,7 +78,10 @@ export const CFG = {
   // bzw. Stripe-Konto; Vertragsschluss mit Knopf „Weiter zur Zahlung“, Korrektur direkt im Formular (kein Zurück-Knopf mehr). Archiv /vertrag-2026-12d.html
   // 2026-12f (Entscheidung Domenic 17.11.2026, gilt ab dem Deploy): Testwoche im Paket Monatlich (7 Tage ohne Vergütung, Zahlungsmittel wird
   // hinterlegt, erste Monatszahlung nach der Testwoche; Kündigung in der Testwoche → keine Kosten). Archiv /vertrag-2026-12e.html
-  vertragVersion: "2026-12f",
+  // 2026-12g (Entscheidung Domenic 30.11.2026, gilt ab dem Deploy): § 5 Abs. 3 Sofort-Sperre bei unbezahltem Abo (statt 7 Tage Ankündigung),
+  // Information in Textform, Sperre endet von selbst nach Zahlungseingang. Bestandsstudios behalten ihre Fassung (s.vertrag.version) und damit
+  // die 7 Tage (aboSperrFristTage). Archiv /vertrag-2026-12f.html. Neue Fassungen auch in VERTRAG_FASSUNGEN eintragen.
+  vertragVersion: "2026-12g",
   // Blatt „Deine rechtliche Lage“ und Leistungsbestätigung: Version bei inhaltlichen Änderungen hochzählen (wird mit der Zustimmung gespeichert)
   // rechtVersion bleibt bewusst 2026-12: Mit dem Aufsteller wurde nur ein Beispiel aus der Aufzählung „Das gilt auch für …“ gestrichen
   // (jetzt „alles, was du ausdruckst“), die Klarna-Pflicht selbst ist unverändert. Keine inhaltliche Änderung, keine neue Bestätigung nötig.
@@ -214,17 +217,28 @@ export function aboPflichtig(s) {
   return Boolean(s && !istApple(s) && !s.demo && !testKasse(s) && s.zahlart !== "geschenk" && s.stripe?.subscriptionId
     && (s.paket === "monatlich" || s.zahlart === "abo"));
 }
-// Ankündigungsfrist (Vertrag § 5 Abs. 3: Sperre nach Ankündigung in Textform mit 7 Tagen Frist). TF_ABO_SPERRFRIST_TAGE=7 → die Sperre wird
-// beim Fehlschlag nur angekündigt (s.aboSperre.ab = Zeitpunkt, ab dem sie gilt) und wirkt erst danach. Standard 7 Tage (Domenic 30.11.2026:
-// „B“ = vertragsgemäß ankündigen, dann sperren). TF_ABO_SPERRFRIST_TAGE=0 → sofort (erst mit neuer Vertragsfassung). Wird bei jedem Aufruf
-// gelesen. Admin-Sperren gelten immer sofort.
+// Ankündigungsfrist je Studio nach seiner Vertragsfassung (s.vertrag.version):
+//   bis 2026-12f (§ 5 Abs. 3 alt): Sperre nur nach Ankündigung in Textform mit 7 Tagen Frist → s.aboSperre.ab = Zeitpunkt, ab dem sie gilt
+//     (Domenic 30.11.2026 „B“). Gilt auch ohne bzw. mit unbekannter Fassung. Bestandsverträge lassen sich nicht einseitig ändern (§ 11, § 14).
+//   ab 2026-12g (§ 5 Abs. 3 neu, Domenic 30.11.2026 „neu machen“): sofort sperren, Information in Textform (Mail mit Sperr-Satz).
+// TF_ABO_SPERRFRIST_TAGE überschreibt das für alle Studios, wenn gesetzt (0 = sofort, z. B. in den Tests). Wird bei jedem Aufruf gelesen.
+// Admin-Sperren gelten immer sofort.
 export const ABO_SPERRFRIST_STANDARD = 7;
-export function aboSperrFristTage() {
+// Alle Vertragsfassungen in zeitlicher Reihenfolge (nicht per Text vergleichen). Neue Fassung hier anhängen (Test in dev/betrieb.mjs prüft das).
+export const VERTRAG_FASSUNGEN = ["2026-10b", "2026-10c", "2026-10d", "2026-11", "2026-12", "2026-12b", "2026-12c", "2026-12d", "2026-12e", "2026-12f", "2026-12g"];
+export const VERTRAG_SOFORT_SPERRE_AB = "2026-12g";
+// Gilt für die Fassung v mindestens die Fassung ab? Unbekannte oder fehlende Fassung → false.
+export function vertragMindestens(v, ab) {
+  const i = VERTRAG_FASSUNGEN.indexOf(String(v || "")), j = VERTRAG_FASSUNGEN.indexOf(ab);
+  return i >= 0 && j >= 0 && i >= j;
+}
+export function aboSperrFristTage(s = null) {
   const roh = String(process.env.TF_ABO_SPERRFRIST_TAGE ?? "").trim();
-  if (roh === "") return ABO_SPERRFRIST_STANDARD;
-  const n = Number(roh);
-  if (!Number.isFinite(n)) return ABO_SPERRFRIST_STANDARD;
-  return n > 0 ? Math.min(n, 60) : 0;
+  if (roh !== "") {
+    const n = Number(roh);
+    if (Number.isFinite(n)) return n > 0 ? Math.min(n, 60) : 0;
+  }
+  return vertragMindestens(s?.vertrag?.version, VERTRAG_SOFORT_SPERRE_AB) ? 0 : ABO_SPERRFRIST_STANDARD;
 }
 // Zeitpunkt, ab dem eine angekündigte Sperre gilt: 00:00 Uhr deutscher Zeit nach dem letzten vollen Fristtag.
 // Ankündigung am 30.11. (egal welche Uhrzeit), 7 Tage → zahlen bis einschließlich 07.12., gesperrt ab 08.12. 00:00 Uhr.

@@ -1081,7 +1081,7 @@ try {
   const e1 = await reg(REG(rt));
   const s1 = blob("studio/" + e1.data.entwurfId);
   check(e1.status === 200 && /^st_/.test(e1.data.entwurfId) && e1.data.produktId === "de.tattoofin.app.abo.monatlich" && e1.data.email === "mia@neu-app.test" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(e1.data.appAccountToken) && e1.data.entwurfToken, "Gültig → { entwurfId, entwurfToken, appAccountToken (UUID v4), produktId, email }", e1.text);
-  check(s1?.status === "entwurf" && s1.paket === "app" && s1.abrechnung === "apple" && s1.zahlart === "apple" && s1.modell === "kauf" && s1.appEntwurf?.appAccountToken === e1.data.appAccountToken && s1.vertrag?.kmu && s1.vertrag.version === "2026-12f" && s1.vertrag.quelle === "app" && !("aufsteller" in s1.vertrag) && blob("idx/appentwurf/" + e1.data.appAccountToken) === s1.id, "Entwurf: status entwurf, paket app, abrechnung apple, Vertrag 2026-12f mit KMU (ohne Aufsteller-Feld), idx/appentwurf", JSON.stringify(s1)?.slice(0, 200));
+  check(s1?.status === "entwurf" && s1.paket === "app" && s1.abrechnung === "apple" && s1.zahlart === "apple" && s1.modell === "kauf" && s1.appEntwurf?.appAccountToken === e1.data.appAccountToken && s1.vertrag?.kmu && s1.vertrag.version === "2026-12g" && s1.vertrag.quelle === "app" && !("aufsteller" in s1.vertrag) && blob("idx/appentwurf/" + e1.data.appAccountToken) === s1.id, "Entwurf: status entwurf, paket app, abrechnung apple, Vertrag 2026-12g mit KMU (ohne Aufsteller-Feld), idx/appentwurf", JSON.stringify(s1)?.slice(0, 200));
   check(Object.keys((await mock("state")).customers || {}).length === kundenVorher && !s1.stripe?.customerId && mailsAn("admin@app.test").length === adminVorher && mailsAn("mia@neu-app.test").filter((m) => !/Tattoofin-Code$/.test(m.subject)).length === 0, "Kein Stripe-Kunde, keine Admin-Mail, keine Mail an das Studio");
   const e1b = await reg(REG(rt, { firma: "Ink App Studio Neu" }));
   check(e1b.data.entwurfId === e1.data.entwurfId && e1b.data.appAccountToken === e1.data.appAccountToken && blob("studio/" + e1.data.entwurfId).firma === "Ink App Studio Neu", "Zweiter Aufruf (Korrektur): gleicher Entwurf, gleiche UUID", e1b.text);
@@ -1589,7 +1589,7 @@ try {
   check(sApp.status === 400 && /Bitte ausfüllen: Paket/.test(sApp.data.error), "/api/signup mit paket „app“ → 400 „Paket“", sApp.text);
   const pakete = await call("GET", "/api/signup?pakete=1");
   const cfg = await call("GET", "/api/config");
-  check(!pakete.data.pakete.some((x) => x.id === "app") && !cfg.data.pakete.some((x) => x.id === "app") && cfg.data.vertragVersion === "2026-12f", "GET /api/signup?pakete=1 und /api/config ohne „app“, Vertrag 2026-12f", JSON.stringify(pakete.data.pakete.map((x) => x.id)));
+  check(!pakete.data.pakete.some((x) => x.id === "app") && !cfg.data.pakete.some((x) => x.id === "app") && cfg.data.vertragVersion === "2026-12g", "GET /api/signup?pakete=1 und /api/config ohne „app“, Vertrag 2026-12g", JSON.stringify(pakete.data.pakete.map((x) => x.id)));
   const W = await entwurf("wanda@neu-app.test", "Wechsel Studio");
   const sWeb = await call("POST", "/api/signup", { body: { ...DATEN("wanda@neu-app.test", "Fremd Studio"), paket: "monatlich" } });
   const sW = blob("studio/" + W.entwurfId);
@@ -1653,8 +1653,8 @@ try {
   const dsHtmlVorab = await (await fetch(`${BASE}/datenschutz.html`)).text();
   const appText = ohneNurWeb(vertragHtml);
   check((vertragHtml.match(/data-nur-web/g) || []).length >= 5 && /data-cfg="monatPreis"/.test(vertragHtml) && !/data-cfg="monatPreis(Brutto)?"/.test(appText) && !/41,93|49,90/.test(appText) && !/per Stripe eingezogen/.test(appText) && !/graviertem QR-Code/.test(appText) && !/die Zahlung läuft über Stripe/.test(appText), "vertrag.html in der App-Fassung: ohne Web-Preis, ohne „per Stripe eingezogen“");
-  check(!/Aufsteller/i.test(vertragHtml.replace(/<!--[\s\S]*?-->/g, "")) && !/Aufsteller|Logo-Gravur|fertigt und verschickt/i.test(dsHtmlVorab), "vertrag.html (Fassung 2026-12f) ganz ohne Aufsteller; Datenschutz ohne Aufsteller-Absatz und ohne Hersteller (Entscheidung Domenic 16.11.2026)");
-  check(/Preis wie beim Kauf im App Store angezeigt \(inkl\. USt\.\), Abrechnung über Apple/.test(appText) && /§ 13 Abschluss über die Tattoofin-App \(Apple\)/.test(vertragHtml) && /24 Stunden vor Ablauf/.test(vertragHtml) && /\[\?&\]app=1/.test(vertragHtml) && /Fassung 2026-12f/.test(vertragHtml), "vertrag.html: § 13 (Apple-Abo, 24 Stunden, Erstattung über Apple), App-Text data-nur-app, Fassung 2026-12f");
+  check(!/Aufsteller/i.test(vertragHtml.replace(/<!--[\s\S]*?-->/g, "")) && !/Aufsteller|Logo-Gravur|fertigt und verschickt/i.test(dsHtmlVorab), "vertrag.html (Fassung 2026-12g) ganz ohne Aufsteller; Datenschutz ohne Aufsteller-Absatz und ohne Hersteller (Entscheidung Domenic 16.11.2026)");
+  check(/Preis wie beim Kauf im App Store angezeigt \(inkl\. USt\.\), Abrechnung über Apple/.test(appText) && /§ 13 Abschluss über die Tattoofin-App \(Apple\)/.test(vertragHtml) && /24 Stunden vor Ablauf/.test(vertragHtml) && /\[\?&\]app=1/.test(vertragHtml) && /Fassung 2026-12g/.test(vertragHtml), "vertrag.html: § 13 (Apple-Abo, 24 Stunden, Erstattung über Apple), App-Text data-nur-app, Fassung 2026-12f");
   const p6 = (vertragHtml.split("<h2>§ 6")[1] || "").split("<h2>")[0];
   check((p6.match(/Achtung! Kreditaufnahme kostet Geld\./g) || []).length === 2 && /Verkäufer des In-App-Abos ist Apple \(Apple Distribution International Ltd\./.test(vertragHtml) && /keine eigene Rechnung/.test(vertragHtml), "vertrag.html: § 6 mit „Achtung! Kreditaufnahme kostet Geld.“ bei Raten/Kredit, § 13 nennt Apple als Verkäufer, keine eigene Rechnung");
   const archiv = await fetch(`${BASE}/vertrag-2026-12.html`);
@@ -1665,7 +1665,7 @@ try {
   { const a12c = await fetch(`${BASE}/vertrag-2026-12c.html`), t12c = await a12c.text();
     check(a12c.status === 200 && /noindex/.test(t12c) && /Archivfassung 2026-12c/.test(t12c) && /Fassung 2026-12d/.test(t12c) && /QR-Aufsteller aus Holz/.test(t12c) && /41,93 € netto zzgl\. Umsatzsteuer/.test(t12c) && !/data-cfg="monatPreis/.test(t12c) && /for = "\/vertrag-2026-12c\.html"/.test(fs.readFileSync(path.join(root, "netlify.toml"), "utf8")), "Archiv vertrag-2026-12c.html (noindex, Aufsteller wie damals vereinbart, Monatspreis fest 41,93 € netto)"); }
   const avvHtml = await (await fetch(`${BASE}/avv.html?app=1`)).text();
-  check(/Apple Distribution International Ltd\.[^<]*<\/td><td>Zustellung von Push-Mitteilungen/.test(avvHtml) && /Stand 14\.11\.2026/.test(avvHtml), "avv.html Anlage 3: Apple (Push-Mitteilungen an die App) als Unterauftragsverarbeiter, Stand 14.11.2026");
+  check(/Apple Distribution International Ltd\.[^<]*<\/td><td>Zustellung von Push-Mitteilungen/.test(avvHtml) && /Stand 23\.11\.2026/.test(avvHtml), "avv.html Anlage 3: Apple (Push-Mitteilungen an die App) als Unterauftragsverarbeiter, Stand 23.11.2026 (Umami-Nachtrag)");
   const dsHtml = await (await fetch(`${BASE}/datenschutz.html`)).text();
   check(/\[\?&\]app=1/.test(avvHtml) && /<b>Abo über Apple:<\/b> Den Kauf wickelt Apple/.test(dsHtml) && /Apple-ID oder deren E-Mail-Adresse bekommen wir nicht/.test(dsHtml) && /Studio-Konto in der App anlegen/.test(dsHtml), "AVV mit App-Ansicht, Datenschutzerklärung #app: Abo über Apple, Konto in der App anlegen");
 

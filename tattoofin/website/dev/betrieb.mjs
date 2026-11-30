@@ -754,15 +754,23 @@ await abschnitt("13 Anfrage-Formular (/studios), Gesundheits-Check und /api/stat
 await abschnitt("14 Tägliche Jobs: Erinnerungen und Vertragsende", async () => {
   const alt = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   // Abgebrochener Abschluss nach 20 h
-  const entw = await post("/api/signup", { ...DATEN("abbruch@betrieb.test", "Abbruch Studio"), paket: "monatlich" });
-  const sAb = await studioPer("abbruch@betrieb.test");
+  // Seit 23.11.2026 (a24a0a9) gehen keine Abbruch-Mails an Test-Adressen (.test, @tattoofin.de …) und an Personen, die schon abgeschlossen haben
+  // (gleiche Nummer/Name/Mail). Darum hier eine normale Adresse und eigene Nummern; DATEN() teilt die Nummer mit allen abgeschlossenen Test-Studios.
+  const ABB = "abbruch@studio-beispiel.de";
+  const entw = await post("/api/signup", { ...DATEN(ABB, "Abbruch Studio"), telefon: "0151 9000014", studioTelefon: "0951 9000014", paket: "monatlich" });
+  const sAb = await studioPer(ABB);
   setBlob("studio/" + sAb.id, { ...blob("studio/" + sAb.id), createdAt: alt(22) });
+  // Gegenprobe: gleiche Handynummer wie ein schon abgeschlossenes Studio → keine Abbruch-Mail (Fall Jasmina 19.11.2026)
+  await post("/api/signup", { ...DATEN("abbruch-doppelt@studio-beispiel.de", "Abbruch Doppelt"), paket: "monatlich" });
+  const sDop = await studioPer("abbruch-doppelt@studio-beispiel.de");
+  setBlob("studio/" + sDop.id, { ...blob("studio/" + sDop.id), createdAt: alt(22) });
   // Stripe-Konto nach 3 Tagen und nach 8 Tagen nicht fertig
   const s3 = ST.ohneKonto;
   const b3 = blob("studio/" + s3.id);
   setBlob("studio/" + s3.id, { ...b3, createdAt: alt(24 * 3), vertrag: { ...b3.vertrag, akzeptiertAm: alt(24 * 3) } });
   const r1 = await admin("jobs", { body: {} });
-  check(mailAnMit("abbruch@betrieb.test", /Abschluss|fortsetzen|abgebrochen|Deine Anmeldung/i) || mailsAn("abbruch@betrieb.test").some((m) => /Abbruch|fortsetzen|Anmeldung/i.test(m.subject + m.text)), "Job: Erinnerung bei abgebrochenem Abschluss nach 20 h", mailsAn("abbruch@betrieb.test").map((m) => m.subject).join(" / ").slice(0, 100));
+  check(mailAnMit(ABB, /Abschluss|fortsetzen|abgebrochen|Deine Anmeldung/i) || mailsAn(ABB).some((m) => /Abbruch|fortsetzen|Anmeldung/i.test(m.subject + m.text)), "Job: Erinnerung bei abgebrochenem Abschluss nach 20 h", mailsAn(ABB).map((m) => m.subject).join(" / ").slice(0, 100));
+  check(mailsAn("abbruch-doppelt@studio-beispiel.de").length === 0 && blob("studio/" + sDop.id).erinnertAbbruch == null, "Job: keine Abbruch-Erinnerung, wenn dieselbe Person (gleiche Handynummer) schon abgeschlossen hat", `${mailsAn("abbruch-doppelt@studio-beispiel.de").length} Mail(s)`);
   const erinnerung = mailsAn("ohne-konto@betrieb.test").find((m) => /Stripe-Konto verbinden/i.test(m.subject));
   check(Boolean(erinnerung) && /gehostet=1/.test(erinnerung.html.replace(/&amp;/g, "&")), "Job: Erinnerung „Stripe-Konto verbinden“ nach 2 Tagen, Link führt direkt zur Stripe-Seite", mailsAn("ohne-konto@betrieb.test").map((m) => m.subject).join(" / ").slice(0, 100));
   const vorMails = mailsAn("ohne-konto@betrieb.test").length;
@@ -965,7 +973,7 @@ await abschnitt("17 Recht (27.10.2026): Klarna-Stichtag 20.11.2026 für Risikofr
   const altVertrag = await holen("/vertrag-2026-10d.html");
   check(/kein Kreditvermittler/.test(altVertrag) && /archiviert/.test(altVertrag), "Alte Vertragsfassung 2026-10d bleibt unverändert als Archiv (nicht rückwirkend ändern)", "");
   const cfgV = (await json("/api/config")).data;
-  check(cfgV.vertragVersion === "2026-12f" && cfgV.rechtVersion === "2026-12", "Versionen hochgezählt: Vertrag 2026-12f (seit 15.11.2026 ohne QR-Aufsteller, seit 16.11. Vertragsschluss wie die einfache Anmeldung, Web-Preis 49,90 € inkl. MwSt.) und Rechtsblatt 2026-12", `${cfgV.vertragVersion}/${cfgV.rechtVersion}`);
+  check(cfgV.vertragVersion === "2026-12g" && cfgV.rechtVersion === "2026-12", "Versionen hochgezählt: Vertrag 2026-12g (seit 30.11.2026 Sofort-Sperre bei unbezahltem Abo, seit 15.11.2026 ohne QR-Aufsteller, seit 16.11. Vertragsschluss wie die einfache Anmeldung, Web-Preis 49,90 € inkl. MwSt.) und Rechtsblatt 2026-12", `${cfgV.vertragVersion}/${cfgV.rechtVersion}`);
   const ratenText = raten.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
   const kopfDaten = (raten.match(/<title>[\s\S]*?<\/title>/) || [""])[0] + (raten.match(/<meta name="description"[^>]*>/) || [""])[0] + (raten.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/) || [""])[0];
   check(!/zinsfrei|ohne Schufa|ohne Gebühr|0\s?%|monatlich ab|pro Monat/i.test(ratenText) && !/Raten|Klarna/.test(kopfDaten), "/raten: kein zinsfrei/ohne Schufa/Ratenbeträge; Titel, Meta und Schema ohne Raten/Klarna", "");
@@ -1184,11 +1192,13 @@ await abschnitt("18 Paket Risikofrei geschlossen (26.10.2026): Neukunden gesperr
     // Abgebrochene Entwürfe im Paket Risikofrei: keine Erinnerung mit Sackgassen-Link
     const storeMod = await import("../netlify/functions/_lib/store.mjs");
     const alt = new Date(Date.now() - 3 * 864e5).toISOString();
-    await storeMod.saveStudio({ id: "st_entwurf_rf", email: "entwurf-rf@betrieb.test", firma: "Entwurf Risikofrei", inhaber: "X", status: "entwurf", paket: "risikofrei", modell: "provision", zahlart: "provision", createdAt: alt });
-    await storeMod.saveStudio({ id: "st_entwurf_mo", email: "entwurf-mo@betrieb.test", firma: "Entwurf Monatlich", inhaber: "X", status: "entwurf", paket: "monatlich", modell: "kauf", zahlart: "abo", createdAt: alt });
+    // Normale Adressen (keine .test-Adresse): Test-Adressen bekommen seit 23.11.2026 nie eine Abbruch-Mail, das Risikofrei-Nein soll aber am Paket liegen
+    const ERF = "entwurf-rf@studio-beispiel.de", EMO = "entwurf-mo@studio-beispiel.de";
+    await storeMod.saveStudio({ id: "st_entwurf_rf", email: ERF, firma: "Entwurf Risikofrei", inhaber: "X", status: "entwurf", paket: "risikofrei", modell: "provision", zahlart: "provision", createdAt: alt });
+    await storeMod.saveStudio({ id: "st_entwurf_mo", email: EMO, firma: "Entwurf Monatlich", inhaber: "X", status: "entwurf", paket: "monatlich", modell: "kauf", zahlart: "abo", createdAt: alt });
     await domain.taeglicheJobs();
-    check(mailsAn("entwurf-rf@betrieb.test").length === 0 && mailsAn("entwurf-mo@betrieb.test").some((m) => /Fast geschafft/.test(m.subject)), "Erinnerung an abgebrochene Abschlüsse: Entwurf Monatlich ja, Entwurf Risikofrei nein", `${mailsAn("entwurf-rf@betrieb.test").length}/${mailsAn("entwurf-mo@betrieb.test").length}`);
-    const erinn = mailsAn("entwurf-mo@betrieb.test").find((m) => /Fast geschafft/.test(m.subject));
+    check(mailsAn(ERF).length === 0 && mailsAn(EMO).some((m) => /Fast geschafft/.test(m.subject)), "Erinnerung an abgebrochene Abschlüsse: Entwurf Monatlich ja, Entwurf Risikofrei nein", `${mailsAn(ERF).length}/${mailsAn(EMO).length}`);
+    const erinn = mailsAn(EMO).find((m) => /Fast geschafft/.test(m.subject));
     check(Boolean(erinn) && !/Risikofrei|10 ?%/i.test(erinn.html), "Erinnerungs-Mail erwähnt Risikofrei nicht mehr", "");
     // --- Website ---
     const seiten = ["/", "/studios.html", "/start.html", "/ratgeber.html", "/tattoo-finanzieren.html", "/ratenzahlung-tattoostudio.html", "/tattoo-anzahlung.html", "/video.html", "/raten.html", "/sitemap.xml"];
@@ -1355,7 +1365,7 @@ await abschnitt("19 Altstudio stellt um: Zustimmung, 29 €, neues eigenes Konto
   const nach = await detail(a.id);
   const sn = nach.studio;
   check(sn.modell === "kauf" && sn.paket === "monatlich" && sn.monatNetto === 2900 && sn.status === "einrichtung" && sn.stripe.accountId === null && sn.stripe.altKonto?.accountId === altKonto && sn.stripe.subscriptionId, "Nach Zahlung: Monatlich 29 €, altes Konto vermerkt, neues Konto fehlt noch", JSON.stringify(sn.stripe.altKonto));
-  check(sn.vertrag.version === "2026-12f" && sn.vertrag.monatNetto === 2900 && sn.vertrag.kmu === true && sn.vertragAlt?.length === 1, "Neuer Vertrag gespeichert (Sonderpreis 29 € bleibt), alter bleibt nachvollziehbar", sn.vertrag.version);
+  check(sn.vertrag.version === "2026-12g" && sn.vertrag.monatNetto === 2900 && sn.vertrag.kmu === true && sn.vertragAlt?.length === 1, "Neuer Vertrag gespeichert (Sonderpreis 29 € bleibt), alter bleibt nachvollziehbar", sn.vertrag.version);
   check(mailsAn("umstellung@betrieb.test").some((m) => /Wechsel ist bestätigt/.test(m.subject)), "Bestätigung per Mail", "");
   const upNach = await admin(`studio/${a.id}/umstellung-upgrade`, { body: {} });
   check(upNach._status === 409, "Nach dem Upgrade: keine Upgrade-Mail mehr möglich", `HTTP ${upNach._status}`);
@@ -1465,7 +1475,7 @@ await abschnitt("20 Preis seit 15.11.2026: 49,90 € inkl. MwSt. (41,93 € nett
   const sd = cs?.subscription_data || {};
   check(sd.trial_period_days === undefined && sd.trial_end === undefined && cs?.trial_period_days === undefined && cs?.trial_end === undefined && !/trial/.test(JSON.stringify(cs || {})), "Keine Gratiszeit auf der Website (kein trial_period_days/trial_end)", JSON.stringify(sd).slice(0, 90));
   const st = (await detail(cs?.client_reference_id)).studio || {};
-  check(st.monatNetto === 4193 && st.vertrag?.monatNetto === 4193 && st.vertrag?.version === "2026-12f", "Studio speichert seinen Preis (4193) und die Vertragsfassung 2026-12f", `${st.monatNetto}/${st.vertrag?.monatNetto}/${st.vertrag?.version}`);
+  check(st.monatNetto === 4193 && st.vertrag?.monatNetto === 4193 && st.vertrag?.version === "2026-12g", "Studio speichert seinen Preis (4193) und die Vertragsfassung 2026-12g", `${st.monatNetto}/${st.vertrag?.monatNetto}/${st.vertrag?.version}`);
   const mo = mailAnMit("monatlich@betrieb.test", /Willkommen/) || {};
   check(/49,90 € im Monat inkl\. MwSt\. \(41,93 € netto\)/.test((mo.html || "") + (mo.text || "")) && !/58,31|49,00 € netto/.test((mo.html || "") + (mo.text || "")), "Willkommens-Mail (neues Studio): 49,90 € im Monat inkl. MwSt. (41,93 € netto)", (mo.subject || "").slice(0, 60));
 
@@ -1495,7 +1505,7 @@ await abschnitt("20 Preis seit 15.11.2026: 49,90 € inkl. MwSt. (41,93 € nett
   const pg = await ctx.newPage();
   const text = async (u) => { await pg.goto(BASE + u, { waitUntil: "networkidle" }); await wait(300); return pg.evaluate(() => document.body.innerText); };
   const v = await text("/vertrag.html");
-  check(/41,93 € netto zzgl\. Umsatzsteuer \(bei 19 % Umsatzsteuer 49,90 €\)/.test(v) && /41,93 € netto zzgl\. USt\. \(49,90 € inkl\. USt\.\)/.test(v) && /Fassung 2026-12f/.test(v) && !/Aufsteller/i.test(v) && /Knopf „1 Woche testen“ bzw. „Weiter zur Zahlung“/.test(v) && /direkt im Formular prüfen und korrigieren/.test(v) && /\(Firma, Name, E-Mail\)/.test(v) && !/Bestellknopf im letzten Schritt|Schaltfläche „Zurück“|Anschrift, Vertreter/.test(v), "vertrag.html: 41,93 € netto (49,90 € inkl. USt.), Fassung 2026-12f, ohne QR-Aufsteller, Vertragsschluss passend zur einfachen Anmeldung", "");
+  check(/41,93 € netto zzgl\. Umsatzsteuer \(bei 19 % Umsatzsteuer 49,90 €\)/.test(v) && /41,93 € netto zzgl\. USt\. \(49,90 € inkl\. USt\.\)/.test(v) && /Fassung 2026-12g/.test(v) && !/Aufsteller/i.test(v) && /Knopf „1 Woche testen“ bzw. „Weiter zur Zahlung“/.test(v) && /direkt im Formular prüfen und korrigieren/.test(v) && /\(Firma, Name, E-Mail\)/.test(v) && !/Bestellknopf im letzten Schritt|Schaltfläche „Zurück“|Anschrift, Vertreter/.test(v), "vertrag.html: 41,93 € netto (49,90 € inkl. USt.), Fassung 2026-12g, ohne QR-Aufsteller, Vertragsschluss passend zur einfachen Anmeldung", "");
   { const t12d = await text("/vertrag-2026-12d.html"), h12d = await (await fetch(BASE + "/vertrag-2026-12d.html")).text();
     check(/41,93 € netto zzgl\. Umsatzsteuer \(bei 19 % Umsatzsteuer 49,90 €\)/.test(t12d) && /Archivfassung 2026-12d/.test(t12d) && /noindex/.test(h12d) && /Bestellknopf im letzten Schritt/.test(t12d) && !/data-cfg="monatPreis/.test(h12d), "Archiv 2026-12d: abrufbar (noindex), Preis fest, alter Wortlaut zum Vertragsschluss", ""); }
   { const t12c = await text("/vertrag-2026-12c.html");
@@ -1525,7 +1535,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
   delete process.env.TF_JETZT;
   try {
     const cfg = (await json("/api/config")).data;
-    check(cfg.testTage === 7 && cfg.vertragVersion === "2026-12f", "Konfiguration: Testwoche 7 Tage, Vertrag 2026-12f", `${cfg.testTage}/${cfg.vertragVersion}`);
+    check(cfg.testTage === 7 && cfg.vertragVersion === "2026-12g", "Konfiguration: Testwoche 7 Tage, Vertrag 2026-12g", `${cfg.testTage}/${cfg.vertragVersion}`);
 
     // Abschluss mit Testwoche
     const EM = "testwoche@betrieb.test";
@@ -1538,7 +1548,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     check(/^Heute zahlst du nichts: 7 Tage testen\. Danach 49,90 € im Monat inkl\. MwSt\., außer du kündigst vorher im Studio-Bereich\./.test(cs.custom_text?.submit?.message || ""),
       "Kasse: Hinweis über dem Knopf „Heute zahlst du nichts … Danach 49,90 € im Monat … außer du kündigst vorher“", cs.custom_text?.submit?.message);
     const s0 = (await detail(a.id)).studio || {};
-    check(s0.testTage === 7 && s0.vertrag?.testTage === 7 && s0.vertrag?.version === "2026-12f" && s0.quelle?.content === "d2-sieger", "Studio speichert Testwoche (7) im Vertrag 2026-12f und die Herkunft (UTM)", `${s0.testTage}/${s0.vertrag?.version}/${JSON.stringify(s0.quelle)}`);
+    check(s0.testTage === 7 && s0.vertrag?.testTage === 7 && s0.vertrag?.version === "2026-12g" && s0.quelle?.content === "d2-sieger", "Studio speichert Testwoche (7) im Vertrag 2026-12g und die Herkunft (UTM)", `${s0.testTage}/${s0.vertrag?.version}/${JSON.stringify(s0.quelle)}`);
 
     await stripeBezahlen(a.r.data.url, "card");
     await wait(400);
@@ -1603,7 +1613,8 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
 
     // Automatisches Nachfassen (stündlich): ca. 2 Stunden nach dem Abbruch, nur tagsüber, nie an Tests, höchstens einmal
     const NF = "nachfass-auto@studio-beispiel.de";
-    const c = await anmelden("monatlich", NF, "Auto Nachfass Studio", { quelle: { source: "meta", medium: "paid", campaign: "tf-studios-2026-11-kombi", content: "d2-sieger" } });
+    // Eigene Nummern: DATEN() teilt die Nummer mit allen abgeschlossenen Test-Studios → sonst greift „schon abgeschlossen“ (seit 23.11.2026)
+    const c = await anmelden("monatlich", NF, "Auto Nachfass Studio", { telefon: "0151 9000021", studioTelefon: "0951 9000021", quelle: { source: "meta", medium: "paid", campaign: "tf-studios-2026-11-kombi", content: "d2-sieger" } });
     const t = await anmelden("monatlich", "auto-test@tattoofin.de", "TEST Claude – bitte löschen");
     for (const [id, am] of [[c.id, "2026-11-17T09:00:00.000Z"], [t.id, "2026-11-17T09:00:00.000Z"]]) {
       const s = await storeMod.getStudio(id); s.vertrag.akzeptiertAm = am; s.createdAt = am; await storeMod.saveStudio(s);
@@ -1620,12 +1631,12 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     const manuell = await admin(`studio/${c.id}/nachfassen`, { body: { senden: true } });
     check(manuell._status === 409, "Admin-Knopf „Nachfassen“ danach gesperrt (gleiche Sperre, keine zweite Mail)", `HTTP ${manuell._status}`);
     // Nachts: Abbruch 20:30 Uhr → um 23 Uhr nichts, am nächsten Morgen ab 8 Uhr
-    const n = await anmelden("monatlich", "nachfass-nacht@studio-beispiel.de", "Nacht Studio");
+    const n = await anmelden("monatlich", "nachfass-nacht@studio-beispiel.de", "Nacht Studio", { telefon: "0151 9000022", studioTelefon: "0951 9000022" });
     { const s = await storeMod.getStudio(n.id); s.vertrag.akzeptiertAm = "2026-11-17T19:30:00.000Z"; s.createdAt = s.vertrag.akzeptiertAm; await storeMod.saveStudio(s); }
     const nachts = await domain.anmeldungenNachfassen(new Date("2026-11-17T22:00:00Z"));
     const morgens = await domain.anmeldungenNachfassen(new Date("2026-11-18T07:15:00Z"));
     check(!nachts.some((x) => x[1] === "Nacht Studio") && morgens.some((x) => x[1] === "Nacht Studio"), "Abbruch um 20:30 Uhr: um 23 Uhr keine Mail, am nächsten Morgen um 8:15 Uhr", "");
-    const alt = await anmelden("monatlich", "nachfass-alt@studio-beispiel.de", "Alt Studio");
+    const alt = await anmelden("monatlich", "nachfass-alt@studio-beispiel.de", "Alt Studio", { telefon: "0151 9000023", studioTelefon: "0951 9000023" });
     { const s = await storeMod.getStudio(alt.id); s.vertrag.akzeptiertAm = "2026-11-01T09:00:00.000Z"; s.createdAt = s.vertrag.akzeptiertAm; await storeMod.saveStudio(s); }
     const spaet = await domain.anmeldungenNachfassen(new Date("2026-11-17T11:30:00Z"));
     check(!spaet.some((x) => x[1] === "Alt Studio"), "Abbrüche älter als 7 Tage bekommen keine automatische Nachfass-Mail mehr", "");
@@ -1669,11 +1680,20 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     check(lp.knopf === "1 Woche testen" && /Danach 49,90 € im Monat · monatlich kündbar/.test(lp.zeile || "") && lp.unten <= 844, "Startseite: Hero-Knopf „1 Woche testen“, darunter „Danach 49,90 € im Monat · monatlich kündbar“, im ersten Bildschirm", JSON.stringify(lp));
     await pg.goto(BASE + "/vertrag.html", { waitUntil: "networkidle" }); await wait(300);
     const v = await pg.evaluate(() => document.body.innerText);
-    check(/Fassung 2026-12f/.test(v) && /Testzeitraum: Wird in der Online-Bestellung ein Testzeitraum angezeigt/.test(v) && /ohne dass eine Vergütung anfällt/.test(v) && /nur einmal gewährt/.test(v) && /Knopf „1 Woche testen“/.test(v) && /Für Kündigungen im Testzeitraum gilt § 5 Abs\. 5/.test(v),
-      "Vertrag 2026-12f: § 5 Abs. 5 Testzeitraum (unentgeltlich, Zahlungsmittel hinterlegt, erste Abbuchung danach, Kündigung kostenlos, einmal je Kunde), § 7 verweist darauf", "");
+    check(/Fassung 2026-12g/.test(v) && /Testzeitraum: Wird in der Online-Bestellung ein Testzeitraum angezeigt/.test(v) && /ohne dass eine Vergütung anfällt/.test(v) && /nur einmal gewährt/.test(v) && /Knopf „1 Woche testen“/.test(v) && /Für Kündigungen im Testzeitraum gilt § 5 Abs\. 5/.test(v),
+      "Vertrag 2026-12g: § 5 Abs. 5 Testzeitraum (unentgeltlich, Zahlungsmittel hinterlegt, erste Abbuchung danach, Kündigung kostenlos, einmal je Kunde), § 7 verweist darauf", "");
     await pg.goto(BASE + "/vertrag-2026-12e.html", { waitUntil: "networkidle" }); await wait(300);
     const v12e = await pg.evaluate(() => document.body.innerText), h12e = await (await fetch(BASE + "/vertrag-2026-12e.html")).text();
     check(/Archivfassung 2026-12e/.test(v12e) && /41,93 € netto zzgl\. Umsatzsteuer \(bei 19 % Umsatzsteuer 49,90 €\)/.test(v12e) && !/Testzeitraum/.test(v12e) && /noindex/.test(h12e), "Archiv 2026-12e: ohne Testzeitraum, Preis fest, noindex", "");
+    // Fassung 2026-12g (Domenic 30.11.2026): § 5 Abs. 3 Sofort-Sperre; Archiv 2026-12f mit der alten 7-Tage-Regel
+    check(/sofort vorübergehend sperren/.test(v) && /informiert den Kunden darüber in Textform/.test(v) && /Die Sperre endet von selbst, sobald die offene Zahlung eingegangen ist und das Abonnement weiterläuft\. Wurde das Abonnement wegen Nichtzahlung beendet, schaltet der Anbieter den Zugang nach Klärung wieder frei\./.test(v)
+      &&/Erstattungen an Endkunden, das Bezahlen offener Rechnungen und die Kündigung/.test(v) && !/mit einer Frist von 7 Tagen vorübergehend sperren/.test(v),
+      "Vertrag 2026-12g § 5 Abs. 3: Sofort-Sperre, Information in Textform, endet von selbst, Auszahlung/Erstattung/Rechnung/Kündigung bleiben möglich", "");
+    await pg.goto(BASE + "/vertrag-2026-12f.html", { waitUntil: "networkidle" }); await wait(300);
+    const v12f = await pg.evaluate(() => document.body.innerText), h12f = await (await fetch(BASE + "/vertrag-2026-12f.html")).text();
+    check(/Archivfassung 2026-12f/.test(v12f) && /Fassung 2026-12f/.test(v12f) && /mit einer Frist von 7 Tagen vorübergehend sperren/.test(v12f) && !/sofort vorübergehend sperren/.test(v12f)
+      && /Testzeitraum: Wird in der Online-Bestellung/.test(v12f) && /41,93 € netto zzgl\. Umsatzsteuer \(bei 19 % Umsatzsteuer 49,90 €\)/.test(v12f) && /noindex/.test(h12f),
+      "Archiv 2026-12f: alte Regel (Sperre nach 7 Tagen Ankündigung), mit Testzeitraum, Preis fest, noindex", "");
     await ctx.close();
 
     // Schalter aus: TESTWOCHE_TAGE=0 → Kasse ohne Testwoche (wie vor dem 17.11.)
@@ -1913,8 +1933,27 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
       process.env.TF_ABO_SPERRFRIST_TAGE = "0"; const null0 = aboSperrFristTage();
       process.env.TF_ABO_SPERRFRIST_TAGE = "abc"; const kaputt = aboSperrFristTage();
       check(ohne === 7 && null0 === 0 && kaputt === 7, "Standard ohne Schalter (live): 7 Tage Ankündigung; 0 = sofort; Unsinn → 7", `${ohne} ${null0} ${kaputt}`);
+      // Frist je Vertragsfassung (Domenic 30.11.2026 „neu machen“): ab 2026-12g sofort, ältere/fehlende/unbekannte Fassung 7 Tage; Schalter gewinnt
+      const { vertragMindestens, VERTRAG_FASSUNGEN, CFG: C } = await import("../netlify/functions/_lib/config.mjs");
+      delete process.env.TF_ABO_SPERRFRIST_TAGE;
+      const alt = ["2026-10b", "2026-10c", "2026-10d", "2026-11", "2026-12", "2026-12b", "2026-12c", "2026-12d", "2026-12e", "2026-12f"];
+      const fr = (v) => aboSperrFristTage(v === undefined ? {} : { vertrag: { version: v } });
+      const altOk = alt.every((v) => fr(v) === 7 && !vertragMindestens(v, "2026-12g")), neuOk = fr("2026-12g") === 0 && vertragMindestens("2026-12g", "2026-12g");
+      const randOk = fr(undefined) === 7 && fr("") === 7 && fr("2026-12z") === 7 && aboSperrFristTage(null) === 7 && vertragMindestens("2026-12f", "2026-10b") && !vertragMindestens("2026-12", "2026-12b") && vertragMindestens("2026-12b", "2026-12");
+      const listeOk = VERTRAG_FASSUNGEN.at(-1) === C.vertragVersion && alt.every((v, i) => VERTRAG_FASSUNGEN[i] === v);
+      process.env.TF_ABO_SPERRFRIST_TAGE = "7"; const schalter7 = fr("2026-12g");
+      process.env.TF_ABO_SPERRFRIST_TAGE = "0"; const schalter0 = fr("2026-12f");
+      delete process.env.TF_ABO_SPERRFRIST_TAGE;
+      check(altOk && neuOk && randOk && listeOk && schalter7 === 7 && schalter0 === 0,
+        "Frist je Vertragsfassung: 2026-10b … 2026-12f → 7 Tage, 2026-12g → sofort; ohne/unbekannte Fassung → 7; Liste endet mit der aktuellen Fassung; Schalter überschreibt", `${altOk} ${neuOk} ${randOk} ${listeOk} ${schalter7} ${schalter0}`);
     }
     delete process.env.TF_ABO_SPERRFRIST_TAGE;
+    // Dieses Studio hat mit der aktuellen Fassung (2026-12g, sofort) abgeschlossen. Für die 7-Tage-Fälle als Bestandsstudio mit 2026-12f führen.
+    const fassungSetzen = async (id, version) => {
+      const storeMod = await import("../netlify/functions/_lib/store.mjs");
+      const roh = await storeMod.getStudio(id); roh.vertrag = { ...(roh.vertrag || {}), version }; await storeMod.store.set("studio/" + id, roh);
+    };
+    await fassungSetzen(T.id, "2026-12f");
     await abo(t0.stripe.subscriptionId, "ergebnis=fehlgeschlagen"); await wait(400);
     const f1 = await s0(T.id), pF1 = await portal(T.cookie);
     const mFr = mailsAn("sperre-testwoche@betrieb.test").filter((m) => /Zahlung fehlgeschlagen/.test(m.subject)).at(-1);
@@ -1942,6 +1981,64 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
     process.env.TF_ABO_SPERRFRIST_TAGE = "0";
     await abo(t0.stripe.subscriptionId, "ergebnis=bezahlt"); await wait(400);
     check(!(await s0(T.id)).aboSperre, "Frist-Sperre: bezahlt → entsperrt", "");
+
+    // Vertragsfassung 2026-12g (§ 5 Abs. 3 neu, Domenic 30.11.2026) OHNE Schalter: Fehlschlag → sofort gesperrt, Mail mit Sperr-Satz (Textform)
+    delete process.env.TF_ABO_SPERRFRIST_TAGE;
+    await fassungSetzen(T.id, "2026-12g");
+    {
+      const vorG = mailsAn("sperre-testwoche@betrieb.test").length;
+      await abo(t0.stripe.subscriptionId, "ergebnis=fehlgeschlagen"); await wait(400);
+      const g1 = await s0(T.id), pG1 = await portal(T.cookie);
+      const mG = mailsAn("sperre-testwoche@betrieb.test").slice(vorG);
+      const mGf = mG.filter((m) => /Zahlung fehlgeschlagen/.test(m.subject)).at(-1);
+      check(Boolean(g1.aboSperre?.seit) && !g1.aboSperre?.ab && pG1.status === 403 && pG1.data.code === "abo_gesperrt"
+        && /Bis die Zahlung da ist, sind dein Studio-Bereich, deine Zahlungslinks, deine Zahlseite und dein Gutschein-Verkauf gesperrt/.test(mGf?.html || "") && !/sperren wir ab dem/.test(mGf?.html || "")
+        && !mG.some((m) => /gesperrt/.test(m.subject) && !/Zahlung fehlgeschlagen/.test(m.subject)),
+        "Vertrag 2026-12g ohne Schalter: Fehlschlag → sofort gesperrt (kein Datum), Mail „Zahlung fehlgeschlagen“ mit Sperr-Satz, keine zweite Mail", `${g1.aboSperre?.ab} ${pG1.status} ${mG.map((m) => m.subject).join(" | ")}`);
+      await abo(t0.stripe.subscriptionId, "ergebnis=bezahlt"); await wait(400);
+      check(!(await s0(T.id)).aboSperre && (await portal(T.cookie)).status === 200, "Vertrag 2026-12g: bezahlt → Sperre endet von selbst", "");
+    }
+    // Vertragsfassung 2026-12f ohne Schalter: nur angekündigt (Datum), Dashboard offen
+    await fassungSetzen(T.id, "2026-12f");
+    {
+      const vorF = mailsAn("sperre-testwoche@betrieb.test").length;
+      await abo(t0.stripe.subscriptionId, "ergebnis=fehlgeschlagen"); await wait(400);
+      const h1 = await s0(T.id), pH1 = await portal(T.cookie);
+      const mH = mailsAn("sperre-testwoche@betrieb.test").slice(vorF).filter((m) => /Zahlung fehlgeschlagen/.test(m.subject)).at(-1);
+      check(Boolean(h1.aboSperre?.ab) && pH1.status === 200 && /sperren wir ab dem <b>\d{2}\.\d{2}\.\d{4}<\/b>/.test(mH?.html || "") && !/Bis die Zahlung da ist/.test(mH?.html || ""),
+        "Vertrag 2026-12f ohne Schalter: Fehlschlag → nur angekündigt (Datum in der Mail), Dashboard offen", `${h1.aboSperre?.ab} ${pH1.status}`);
+      await abo(t0.stripe.subscriptionId, "ergebnis=bezahlt"); await wait(400);
+      check(!(await s0(T.id)).aboSperre, "Vertrag 2026-12f: bezahlt → angekündigte Sperre aufgehoben", "");
+    }
+    // Vertragsfassung 2026-12g, Sperre ohne eigene Fehlschlag-Mail (z. B. Abo überfällig, täglicher Abgleich): Studio bekommt die Mail „gesperrt“
+    await fassungSetzen(T.id, "2026-12g");
+    {
+      const sperreMod = await import("../netlify/functions/_lib/abo-sperre.mjs");
+      const storeMod = await import("../netlify/functions/_lib/store.mjs");
+      const vorA = mailsAn("sperre-testwoche@betrieb.test").length;
+      const sA = await storeMod.getStudio(T.id);
+      const neu = await sperreMod.aboSperren(sA, { grund: "abo_unbezahlt", rechnungUrl: "https://invoice.stripe.test/i/x", betragCent: 4990, quelle: "test" });
+      const a1 = await s0(T.id);
+      const mA = mailsAn("sperre-testwoche@betrieb.test").slice(vorA).filter((m) => /Dein Tattoofin-Zugang ist gesperrt/.test(m.subject));
+      check(neu && Boolean(a1.aboSperre?.seit) && !a1.aboSperre?.ab && mA.length === 1 && /49,90/.test(mA[0].html) && /Bis die Zahlung da ist, sind dein Studio-Bereich/.test(mA[0].html) && /invoice\.stripe\.test/.test(mA[0].html),
+        "Vertrag 2026-12g, Abo überfällig (ohne Fehlschlag-Mail): sofort gesperrt, eine Mail „Dein Tattoofin-Zugang ist gesperrt“ mit Betrag, Sperr-Satz und Bezahl-Knopf", `${neu} ${a1.aboSperre?.ab} ${mA.length}`);
+      await sperreMod.aboEntsperren(await storeMod.getStudio(T.id), "test", "test");
+      check(!(await s0(T.id)).aboSperre, "Test-Sperre wieder aufgehoben", "");
+      // Von Hand freigeschaltet (aboAusnahme): Sperre wird vermerkt, wirkt aber nicht → keine Mail „Dein Tattoofin-Zugang ist gesperrt“
+      const sX = await storeMod.getStudio(T.id);
+      sX.aboAusnahme = { am: new Date().toISOString(), durch: "test", grund: "test" };
+      await storeMod.saveStudio(sX);
+      const vorX = mailsAn("sperre-testwoche@betrieb.test").length;
+      await sperreMod.aboSperren(await storeMod.getStudio(T.id), { grund: "abo_unbezahlt", rechnungUrl: "https://invoice.stripe.test/i/x", betragCent: 4990, quelle: "test" });
+      const x1 = await s0(T.id);
+      const mX = mailsAn("sperre-testwoche@betrieb.test").slice(vorX).filter((m) => /Dein Tattoofin-Zugang ist gesperrt/.test(m.subject));
+      check(Boolean(x1.aboSperre?.seit) && mX.length === 0 && (await portal(T.cookie)).status === 200,
+        "Vertrag 2026-12g, von Hand freigeschaltet: Sperre vermerkt, Portal bleibt offen, keine Mail „gesperrt“", `${Boolean(x1.aboSperre?.seit)} ${mX.length}`);
+      const sY = await storeMod.getStudio(T.id); delete sY.aboAusnahme; await storeMod.saveStudio(sY);
+      await sperreMod.aboEntsperren(await storeMod.getStudio(T.id), "test", "test");
+      check(!(await s0(T.id)).aboSperre && !(await storeMod.getStudio(T.id)).aboAusnahme, "Test-Freischaltung und Test-Sperre wieder aufgehoben", "");
+    }
+    process.env.TF_ABO_SPERRFRIST_TAGE = "0";
 
     // Andere Pakete: Risikofrei (Provision) und Einmalzahlung nie gesperrt, auch nicht bei fehlgeschlagener Rechnung
     const rf = await s0(ST.rf.id);

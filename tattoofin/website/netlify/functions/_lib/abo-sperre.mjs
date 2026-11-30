@@ -101,7 +101,8 @@ export async function aboSperren(s, { grund = "zahlung_fehlgeschlagen", invoiceI
     }
   }
   // sofort: Einzelfall auf Anweisung von Domenic (z. B. 30.11.2026 Jasmina), ohne Ankündigungsfrist
-  const frist = grund === "admin" || sofort ? 0 : aboSperrFristTage();
+  // Sonst Frist nach der Vertragsfassung des Studios: ab 2026-12g sofort, ältere 7 Tage (config.aboSperrFristTage)
+  const frist = grund === "admin" || sofort ? 0 : aboSperrFristTage(s);
   const ab = frist ? aboSperrStichtag(seit, frist) : null;
   s.aboSperre = { seit, grund, subscriptionId: s.stripe.subscriptionId, invoiceId: invoiceId || "", rechnungUrl: rechnungUrl || "", quelle,
     ...(ab ? { ab, angekuendigtAm: seit } : {}), ...(Number.isFinite(betragCent) ? { betragCent } : {}) };
@@ -117,6 +118,10 @@ export async function aboSperren(s, { grund = "zahlung_fehlgeschlagen", invoiceI
   }
   // Admin-Mail vor dem Beenden der Kassen: kommt auch an, wenn das Beenden abbricht (es wird beim nächsten Aufruf bzw. täglich fortgesetzt)
   await notifyAdmin(`Studio gesperrt: ${SPERR_GRUND_TEXT[grund] || grund}`, s, details);
+  // Sofort-Sperre (Vertrag ab 2026-12g § 5 Abs. 3): Studio in Textform informieren. Nicht bei Admin-/Einzelfall-Sperren (die klärt Domenic
+  // selbst) und nicht, wenn der Aufrufer eigene Mail schickt (Webhook invoice.payment_failed: „Zahlung fehlgeschlagen“ mit Sperr-Satz).
+  // Nur wenn die Sperre auch wirkt: Bei „Von Hand freigeschaltet“ (aboAusnahme) ist das Studio nicht gesperrt, also keine Sperr-Mail.
+  if (mitStudioMail && grund !== "admin" && !sofort && aboGesperrt(s)) await notify(s, mails.sperreAktiv(s, { rechnungUrl, betragCent, beendet: grund === "abo_beendet" }));
   await kassenBeendenUndMerken(s);
   return true;
 }
@@ -138,6 +143,8 @@ export async function ankuendigungMerken(s) {
 // Offene Kassen beenden und, wenn alles geschafft ist, an der Sperre vermerken (aboSperre.kassenBeendet). Bricht nie mit Fehler ab.
 async function kassenBeendenUndMerken(s) {
   let k = { beendet: 0, fehler: 0, fertig: false };
+  // Von Hand freigeschaltet: Sperre wirkt nicht, also auch keine Kundenkassen beenden
+  if (s?.aboAusnahme) return k;
   try { k = await offeneKassenBeenden(s); } catch (e) { await log("abo.kassen-beenden-fehler", { studioId: s.id, fehler: String(e.message).slice(0, 200) }); }
   if (k.fertig && s.aboSperre) { s.aboSperre.kassenBeendet = now(); await saveStudio(s); }
   return k;
@@ -278,7 +285,7 @@ export async function abosTaeglich() {
     const s = await getStudio(z.id);
     const sp = s?.aboSperre;
     if (!sp?.ab || sp.angekuendigtPerMail || s.aboAusnahme || Date.now() - Date.parse(sp.seit) < 30 * 60e3) continue;
-    sp.ab = aboSperrStichtag(now(), aboSperrFristTage() || 7);
+    sp.ab = aboSperrStichtag(now(), aboSperrFristTage(s) || 7);
     sp.angekuendigtNachgeholt = now();
     await saveStudio(s);
     await ankuendigungSenden(s, {});
