@@ -32,6 +32,36 @@ final class GestaltungRundgangUITests: XCTestCase {
         add(a)
     }
 
+    /// Pixelprüfung (Abnahme 1.1, Runde 4): Der Streifen direkt über dem angehefteten Bereich der Kasse („Kunde und Motiv“ +
+    /// „Zahlungslink erstellen“) muss einfarbig sein. Eine hervorschauende Kartenkante oder Text ergibt dort andere Pixel.
+    private func kanteFrei(_ app: XCUIApplication, _ name: String) {
+        let zeile = app.buttons["kasse-details"].firstMatch
+        // Nur bei normaler Schrift angeheftet; bei großer Schrift steht die Zeile im Scrollbereich
+        guard zeile.exists, !art.contains("ax5") else { return }
+        let bild = XCUIScreen.main.screenshot().image
+        guard let cg = bild.cgImage,
+              let daten = cg.dataProvider?.data, let p = CFDataGetBytePtr(daten) else { XCTFail("KANTE \(name): kein Bild"); return }
+        let fenster = app.windows.firstMatch.frame
+        let f = CGFloat(cg.width) / fenster.width
+        let bpp = cg.bitsPerPixel / 8, zeilenBytes = cg.bytesPerRow
+        // Oberkante des angehefteten Bereichs: 8 pt über der Zeile, auf dem SE (Symbol-Knopf, schmal) 5 pt.
+        // Streifen: 1 bis 6 pt darüber, 10 % bis 90 % der Breite
+        let kante = zeile.frame.minY - (zeile.frame.width < 100 ? 5 : 8)
+        let oben = Int((kante - 6) * f), unten = Int((kante - 1) * f)
+        let links = Int(fenster.width * 0.1 * f), rechts = Int(fenster.width * 0.9 * f)
+        guard oben > 0, unten > oben else { return }
+        func px(_ x: Int, _ y: Int) -> (Int, Int, Int) { let i = y * zeilenBytes + x * bpp; return (Int(p[i]), Int(p[i + 1]), Int(p[i + 2])) }
+        let ref = px(links, oben)
+        var abweichend = 0
+        for y in stride(from: oben, through: unten, by: 1) {
+            for x in stride(from: links, through: rechts, by: 3) {
+                let q = px(x, y)
+                if max(abs(q.0 - ref.0), abs(q.1 - ref.1), abs(q.2 - ref.2)) > 10 { abweichend += 1 }
+            }
+        }
+        XCTAssertEqual(abweichend, 0, "KANTE \(art)/\(name): \(abweichend) abweichende Pixel über „Kunde und Motiv“")
+    }
+
     /// Bildschirm oben, dann zweimal nach unten gewischt
     private func seite(_ app: XCUIApplication, _ name: String, tiefe: Int = 2) {
         foto(app, name)
@@ -116,10 +146,14 @@ final class GestaltungRundgangUITests: XCTestCase {
 
         // Kasse
         tab(app, "Kasse")
-        seite(app, "kasse", tiefe: 1)
+        foto(app, "kasse")
+        kanteFrei(app, "kasse")
+        app.swipeUp(velocity: .slow)
+        foto(app, "kasse-unten1")
         app.swipeDown(velocity: .fast); app.swipeDown(velocity: .fast)
         for t in ["2", "5", "0"] { let b = app.buttons[t].firstMatch; if b.exists { b.tap() } }
         foto(app, "kasse-betrag")
+        kanteFrei(app, "kasse-betrag")
         let theke = app.buttons["Theken-QR"].firstMatch
         if theke.exists { theke.tap(); foto(app, "theken-qr"); let zu = app.buttons["Schließen"].firstMatch; if zu.exists { zu.tap() } else { app.swipeDown(velocity: .fast) } }
         let erstellen = app.buttons["Zahlungslink erstellen"]

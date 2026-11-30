@@ -147,6 +147,13 @@ Sign-in (no password): enter the e-mail below and tap "Code schicken". No e-mail
   open on tattoofin.de in SFSafariViewController. No digital content or features are sold in this tab.
 - So geht's (Kasse → "So geht's", or Konto): a short tutorial video with chapters. It shows the same features in the browser
   version of Tattoofin; the chapter about adding the web app to the home screen is skipped.
+3) Studio with an expired subscription
+Sign in the same way with:
+  E-mail: <APP_REVIEW_ABGELAUFEN_EMAIL>
+  Code:   <APP_REVIEW_CODE>
+The Kasse shows the locked state "Dein Abo ist abgelaufen" with the button "Abo wieder abschließen" (In-App Purchase with your
+sandbox account). Every sign-in with this address resets the account to "expired", so you can repeat it.
+
 Nothing in the app can be bought outside the App Store.
 Please run account deletion on the account from step 1, not on the demo studio.
 Push notifications are sent when a payment arrives (APNs).

@@ -37,6 +37,9 @@ struct GebuehrHinweis: View {
     let cent: Int?
     /// false: Platz bleibt reserviert, Text unsichtbar (ungültiger Betrag), damit darunter nichts verrutscht
     var sichtbar: Bool = true
+    /// Bedienungshilfen-Größen: nur kurze Zeile „Gebühr des Anbieters (i)“, der ganze Satz hinter dem (i) (Abnahme 1.1, Runde 4)
+    var alsInfo: Bool = false
+    @State private var infoOffen = false
     @State private var mehr = StudioMehrStore.shared
     @Environment(PortalStore.self) private var portal
 
@@ -54,6 +57,31 @@ struct GebuehrHinweis: View {
     }
 
     var body: some View {
+        if alsInfo, sichtbar, let t = Self.text(cent: cent, studio: mehr.studio) {
+            Button { infoOffen = true } label: {
+                HStack(spacing: 6) {
+                    Text(Texte.Kasse2.gebuehrKurz)
+                    Image(systemName: "info.circle").accessibilityHidden(true)
+                }
+                .font(.dm(.footnote, weight: .semibold))
+                .foregroundStyle(Color.tfLeise)
+                .frame(minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(Texte.Kasse2.gebuehrInfoHinweis)
+            .accessibilityIdentifier("gebuehr-hinweis")
+            .alert(Texte.Kasse2.gebuehrKurz, isPresented: $infoOffen) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(t) }
+            .task(id: portal.geladenAm) {
+                if portal.geladenAm != nil { await mehr.laden(wennAelterAls: 300) }
+            }
+        } else {
+            voll
+        }
+    }
+
+    private var voll: some View {
         // ZStack mit unsichtbarem längsten Text: Die Höhe bleibt gleich, egal ob und welcher Betrag gerade dasteht
         ZStack {
             Color.clear.frame(height: 0)

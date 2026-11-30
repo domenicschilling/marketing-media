@@ -152,7 +152,11 @@ struct EmailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: hoehe < 700 ? 14 : 20) {
                 MarkenKopf(kompakt: hoehe < 700).padding(.top, hoehe < 700 ? 4 : 24).padding(.bottom, hoehe < 700 ? 6 : 12)
-                Ueberschrift(Texte.Anmelden.titel)
+                // In DM Sans statt Schmuckschrift: Die Marke steht schon im Kopf darüber (Abnahme 1.1, Runde 4)
+                Text(Texte.Anmelden.titel)
+                    .font(.dm(.title, weight: .bold))
+                    .foregroundStyle(Color.tfTinte)
+                    .accessibilityAddTraits(.isHeader)
                 Text(Texte.Anmelden.einleitung)
                     .font(.dm(.body))
                     .foregroundStyle(Color.tfLeise)
@@ -193,10 +197,8 @@ struct EmailView: View {
 
                 // Neues Studio: Konto in der App anlegen (bzw. offene Anmeldung fortsetzen).
                 // Linksbündig wie alles darüber (vorher als einziger Block mittig, Abnahme 1.1)
+                // Eine Zeile statt „Noch kein Tattoofin?“ + „Neues Studio? Konto anlegen“ (doppelt, Abnahme 1.1, Runde 4)
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(Texte.Registrieren.einstiegFrage)
-                        .font(.dm(.body, weight: .semibold))
-                        .foregroundStyle(Color.tfTinte)
                     Button(reg.entwurf != nil ? Texte.Registrieren.fortsetzen : Texte.Registrieren.einstieg) {
                         neuesStudio()
                     }
@@ -283,7 +285,11 @@ struct CodeView: View {
         ScrollViewReader { leser in
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Ueberschrift(Texte.Anmelden.codeTitel)
+                // In DM Sans statt Schmuckschrift: Die Marke steht schon im Kopf darüber (Abnahme 1.1, Runde 4)
+                Text(Texte.Anmelden.codeTitel)
+                    .font(.dm(.title, weight: .bold))
+                    .foregroundStyle(Color.tfTinte)
+                    .accessibilityAddTraits(.isHeader)
                 Text(modus == .registrieren ? Texte.Registrieren.codeHinweis : Texte.Anmelden.codeHinweis)
                     .font(.dm(.body))
                     .foregroundStyle(Color.tfTinte)

@@ -63,7 +63,10 @@ actor APIClient {
 
     /// Basis-URL: Startargument -TFApiBase <url> (für Tests) → Info.plist TFApiBasis (Debug localhost, Release tattoofin.de)
     static func basisURL() -> URL {
+        #if DEBUG
+        // Nur in Test-Builds: Im App-Store-Build lässt sich die Server-Adresse nicht per Startargument umbiegen (Abnahme 1.1, Runde 4)
         if let arg = UserDefaults.standard.string(forKey: "TFApiBase"), let u = URL(string: arg), u.scheme != nil { return u }
+        #endif
         if let s = Bundle.main.object(forInfoDictionaryKey: "TFApiBasis") as? String, let u = URL(string: s), u.scheme != nil { return u }
         #if DEBUG
         return URL(string: "http://localhost:8888")!

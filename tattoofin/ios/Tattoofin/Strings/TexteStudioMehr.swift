@@ -132,6 +132,8 @@ extension Texte {
 
     enum Kasse2 {
         static let heute = "Kunde wird heute tätowiert"
+        static let gebuehrKurz = "Gebühr des Anbieters"
+        static let gebuehrInfoHinweis = "Zeigt, welche Gebühr anfällt und wer sie zahlt."
         static let heuteHinweis = "Dann sieht er beim Bezahlen: „Tätowierung vor Ort“."
         static func provision(anDich: Int, prozent: String, gebuehr: Int) -> String {
             "Du bekommst \(Euro.text(anDich)) · Tattoofin \(prozent)\u{00A0}% (\(Euro.text(gebuehr)), alles inklusive)"

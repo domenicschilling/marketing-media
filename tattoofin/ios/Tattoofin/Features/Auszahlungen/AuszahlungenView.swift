@@ -41,10 +41,13 @@ struct AuszahlungenView: View {
                     } header: {
                         ListenKopf(Texte.Auszahlungen.listeTitel)
                     } footer: {
-                        // Wann kommt mein Geld? (häufigste Frage neuer Studios)
-                        Text(Texte.Kasse11.ersteAuszahlung)
-                            .font(.dm(.footnote))
-                            .foregroundStyle(Color.tfLeise)
+                        // Wann kommt mein Geld? (häufigste Frage neuer Studios). Nur, solange noch keine Auszahlung angekommen ist
+                        // (Abnahme 1.1, Runde 4)
+                        if !liste.contains(where: { $0.status == "paid" }) {
+                            Text(Texte.Kasse11.ersteAuszahlung)
+                                .font(.dm(.footnote))
+                                .foregroundStyle(Color.tfLeise)
+                        }
                     }
                 }
                 if let fehler { Section { FehlerZeile(text: fehler) } }

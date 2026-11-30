@@ -108,7 +108,7 @@ final class KasseLayoutUITests: XCTestCase {
         let betrag = app.staticTexts.matching(NSPredicate(format: "label == %@", "Betrag")).firstMatch
         XCTAssertTrue(betrag.exists, "Betragsanzeige fehlt")
         XCTAssertEqual(betrag.value as? String, "500 Euro", "Statt 500 € wurde etwas anderes eingetippt")
-        XCTAssertTrue(app.staticTexts["gebuehr-hinweis"].waitForExistence(timeout: 10), "Gebührenhinweis fehlt bei gültigem Betrag")
+        XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.waitForExistence(timeout: 10), "Gebührenhinweis fehlt bei gültigem Betrag")
         XCTAssertTrue(frei(app, erstellen), "Mit Betrag: „Zahlungslink erstellen“ ist ohne Scrollen nicht sichtbar")
         XCTAssertTrue(erstellen.isEnabled, "Mit 500 € muss „Zahlungslink erstellen“ gehen")
         foto("\(name)-02-betrag-500")

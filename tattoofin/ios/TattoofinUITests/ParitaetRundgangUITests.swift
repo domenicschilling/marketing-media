@@ -135,8 +135,8 @@ final class ParitaetRundgangUITests: XCTestCase {
         app.tabBars.buttons["Kasse"].tap()
         let einrichtung = app.buttons["start-einrichtung"]
         XCTAssertTrue(einrichtung.waitForExistence(timeout: 15), "Checkliste fehlt")
-        // Kleine iPhones (SE, 667 pt) zeigen die Monatszeile nicht (Platz für den Ziffernblock), sie steht unter Zahlungen
-        if app.windows.firstMatch.frame.height > 700 { XCTAssertTrue(etwas(app, "Diesen Monat").exists, "„Diesen Monat“ fehlt") }
+        // Die Monatszeile steht nur unter Zahlungen, nicht mehr in der Kasse (Abnahme 1.1, Runde 2 und 4)
+        XCTAssertFalse(etwas(app, "Diesen Monat").exists, "„Diesen Monat“ steht noch in der Kasse")
         // Befund 14.11.: Der Start-Bereich darf den Knopf „Zahlungslink erstellen“ nicht aus dem ersten Bildschirm schieben
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(frei(app, knopf(app, "Zahlungslink erstellen")), "„Zahlungslink erstellen“ ist ohne Scrollen nicht sichtbar")
@@ -303,7 +303,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         bisSichtbar(app, heute)
         if (heute.value as? String) == "0" { heute.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
         XCTAssertEqual(heute.value as? String, "1", "Schalter „heute“ lässt sich nicht einschalten")
-        XCTAssertTrue(app.staticTexts["gebuehr-hinweis"].exists, "Gebührenhinweis fehlt")
+        XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.exists, "Gebührenhinweis fehlt")
         app.swipeDown()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(frei(app, knopf(app, "Zahlungslink erstellen")), "Mit Betrag: „Zahlungslink erstellen“ ohne Scrollen nicht sichtbar")

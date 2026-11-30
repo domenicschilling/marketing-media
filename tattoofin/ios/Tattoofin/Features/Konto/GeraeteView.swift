@@ -9,6 +9,8 @@ struct GeraeteView: View {
     @State private var abmeldenFrage: Geraet?
     @State private var umbenennen = false
     @State private var neuerName = ""
+    /// Erlaubt iOS auf diesem iPhone Mitteilungen? (für „In iOS nicht erlaubt“ wie im Konto, Abnahme 1.1, Runde 4)
+    @State private var iosErlaubt = true
 
     private var istInhaber: Bool { app.sitzung?.istInhaber ?? false }
 
@@ -40,7 +42,13 @@ struct GeraeteView: View {
         .navigationTitle(Texte.Konto.geraete)
         .tfHarteKanteOben()  // Abnahme 1.1, Runde 3
         .navigationBarTitleDisplayMode(.inline)
-        .task { await laden() }
+        .task {
+            switch await PushManager.shared.status() {
+            case .authorized, .provisional, .ephemeral: iosErlaubt = true
+            default: iosErlaubt = false
+            }
+            await laden()
+        }
         .refreshable { await laden() }
         .alert(Texte.Geraete.frage(abmeldenFrage?.name ?? ""), isPresented: Binding(
             get: { abmeldenFrage != nil }, set: { if !$0 { abmeldenFrage = nil } })) {
@@ -106,9 +114,10 @@ struct GeraeteView: View {
             } else if let z = Datum.relativ(g.zuletztAm) {
                 Text(Texte.Geraete.zuletzt(z)).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
             }
-            Label(g.push == true && (g.mitteilungen?.zahlungen == true || g.mitteilungen?.auszahlungen == true)
-                  ? Texte.Geraete.pushAn : Texte.Geraete.pushAus,
-                  systemImage: g.push == true ? "bell.fill" : "bell.slash")
+            let nichtErlaubt = g.diesesGeraet == true && !iosErlaubt
+            let an = !nichtErlaubt && g.push == true && (g.mitteilungen?.zahlungen == true || g.mitteilungen?.auszahlungen == true)
+            Label(nichtErlaubt ? Texte.Geraete.pushNichtErlaubt : (an ? Texte.Geraete.pushAn : Texte.Geraete.pushAus),
+                  systemImage: an ? "bell.fill" : "bell.slash")
                 .font(.dm(.caption))
                 .foregroundStyle(Color.tfLeise)
             // Knöpfe: nebeneinander, wenn sie passen, sonst untereinander; jede Tippfläche mindestens 44 pt (Runde 3)

@@ -42,7 +42,8 @@ function handy(datei, { breite = 980, x = (W - 980) / 2, y = 1000, drehung = 0, 
   const rand = Math.round(breite * 0.032), radius = Math.round(breite * 0.155);
   return `<div class="handy" style="left:${x}px;top:${y}px;width:${breite + 2 * rand}px;height:${h + 2 * rand}px;border-radius:${radius + rand}px;padding:${rand}px;transform:rotate(${drehung}deg);z-index:${z}">
   <span class="knopf l1"></span><span class="knopf l2"></span><span class="knopf l3"></span><span class="knopf r1"></span>
-  <img src="data:image/png;base64,${b64(path.join(quelle, datei))}" style="border-radius:${radius}px" alt="">
+  ${arguments[1]?.sperre ? `<div class="sperre" style="border-radius:${radius}px"><div class="uhr-datum" style="font-size:${Math.round(breite * .045)}px;margin-top:${Math.round(breite * (arguments[1].sperre.oben ?? .2))}px">${esc(arguments[1].sperre.datum)}</div><div class="uhr" style="font-size:${Math.round(breite * .24)}px">${esc(arguments[1].sperre.zeit)}</div></div>`
+    : `<img src="data:image/png;base64,${b64(path.join(quelle, datei))}" style="border-radius:${radius}px;${arguments[1]?.ab ? `object-position:0 ${-Math.round(arguments[1].ab * breite / 1320)}px` : ""}" alt="">`}
   ${(arguments[1]?.markierung || []).map((m) => `<span class="mark" style="left:${rand + m.x * breite / 1320}px;top:${rand + m.y * breite / 1320}px;width:${m.w * breite / 1320}px;height:${m.h * breite / 1320}px"></span>${m.text ? `<span class="marktext" style="left:${m.tx != null ? rand + m.tx * breite / 1320 : rand + (m.x + m.w) * breite / 1320 - 20}px;top:${rand + (m.ty ?? m.y) * breite / 1320 - 70}px">${esc(m.text)}</span>` : ""}`).join("")}
   <span class="insel" style="width:${Math.round(breite * .29)}px;height:${Math.round(breite * .085)}px;top:${rand + Math.round(breite * .035)}px"></span></div>`;
 }
@@ -63,11 +64,9 @@ body{background:${dunkel ? NACHT : GOLD};font-family:DMSans,sans-serif;color:${v
 .marke{display:flex;align-items:center;gap:26px;${b.links ? "" : "justify-content:center;"}margin-bottom:70px}
 .marke img.ic{width:104px;height:104px;border-radius:24px;border:5px solid ${dunkel ? "rgba(255,250,240,.0)" : NACHT};box-shadow:0 6px 0 ${dunkel ? "rgba(0,0,0,.35)" : NACHT}}
 .marke img.wm{height:70px}
-/* Auf Gelb: Wortmarke als reine Marine-Schrift ohne Kontur und Schatten, etwas mehr Laufweite (Abnahme 1.1, Runde 3: die Maske der Kontur-Wortmarke verklumpte) */
-.marke .wm-navy{font-family:Luckiest;font-size:76px;line-height:1;letter-spacing:.03em;color:${NACHT};padding-top:10px}
 h1{font-family:Luckiest;font-weight:400;font-size:${b.groesse || 150}px;line-height:.98;letter-spacing:1px;text-transform:uppercase;color:${dunkel ? GOLD : NACHT};text-shadow:${dunkel ? "7px 7px 0 rgba(0,0,0,.45)" : `7px 7px 0 ${CREME}`}}
 h1 em{font-style:normal;color:${dunkel ? CREME : CREME};text-shadow:7px 7px 0 ${dunkel ? "rgba(0,0,0,.45)" : NACHT}}
-.sub{margin-top:46px;font-size:58px;line-height:1.22;font-weight:700;color:${vorne}}
+.sub{margin-top:46px;font-size:58px;line-height:1.22;font-weight:700;color:${vorne};text-wrap:balance}
 .chips{margin-top:44px;display:flex;gap:20px;flex-wrap:wrap;${b.links ? "" : "justify-content:center;"}}
 .chip{font-size:44px;font-weight:800;padding:18px 34px;border-radius:999px;background:${dunkel ? GOLD : NACHT};color:${dunkel ? NACHT : CREME}}
 .stempel{position:absolute;z-index:6;background:${CREME};color:${NACHT};font-family:Luckiest;text-transform:uppercase;text-align:center;border:8px solid ${NACHT};box-shadow:10px 10px 0 ${NACHT};border-radius:36px;padding:34px 44px 24px;line-height:1.02;transform:rotate(-5deg)}
@@ -80,6 +79,13 @@ h1 em{font-style:normal;color:${dunkel ? CREME : CREME};text-shadow:7px 7px 0 ${
 .marktext{position:absolute;transform:translateX(-100%);background:${NACHT};color:${GOLD};font-family:Luckiest;font-size:46px;padding:18px 26px 10px;border-radius:18px;white-space:nowrap;z-index:4;text-transform:uppercase}
 .knopf{position:absolute;background:#2b3440;border-radius:6px;width:10px}
 .knopf.l1{left:-8px;top:12%;height:5%}.knopf.l2{left:-8px;top:20%;height:8%}.knopf.l3{left:-8px;top:30%;height:8%}.knopf.r1{right:-8px;top:24%;height:12%}
+.sperre{width:100%;height:100%;background:radial-gradient(120% 70% at 50% 10%, #35587d 0%, ${NAVY} 45%, ${NACHT} 100%);color:#fff;text-align:center;font-family:-apple-system,"SF Pro Display",DMSans,sans-serif}
+.sperre .uhr-datum{font-weight:600;opacity:.92}.sperre .uhr{font-weight:700;line-height:1;letter-spacing:-2px}
+/* Mitteilungen wie auf dem Sperrbildschirm: Titel Semibold, ohne Glanz (Abnahme 1.1, Runde 4) */
+.mit{position:absolute;z-index:7;background:rgba(246,246,248,.96);border-radius:56px;padding:38px 44px;display:flex;gap:30px;align-items:flex-start;box-shadow:0 30px 80px rgba(10,20,35,.35);color:#111;font-family:-apple-system,"SF Pro Text",DMSans,sans-serif}
+.mit img{width:100px;height:100px;border-radius:23px;flex:none}
+.mit .k1{display:flex;justify-content:space-between;gap:20px;font-size:40px;font-weight:600}.mit .k1 span{font-weight:400;color:#8a8a8e;font-size:34px}
+.mit .k2{margin-top:6px;font-size:40px;line-height:1.25;font-weight:400}
 .karte{position:absolute;z-index:7;left:${b.karte?.x ?? 120}px;top:${b.karte?.y ?? 1500}px;width:${b.karte?.breite ?? 1080}px;background:rgba(250,250,252,.93);backdrop-filter:blur(30px);border-radius:56px;padding:40px 44px;display:flex;gap:32px;align-items:flex-start;box-shadow:0 30px 80px rgba(10,20,35,.35);color:#111;font-family:-apple-system,"SF Pro Text",DMSans,sans-serif}
 .karte img{width:104px;height:104px;border-radius:24px;flex:none}
 .karte .k1{display:flex;justify-content:space-between;font-size:38px;font-weight:700}.karte .k1 span{font-weight:500;color:#8a8a8e;font-size:34px}
@@ -89,13 +95,14 @@ h1 em{font-style:normal;color:${dunkel ? CREME : CREME};text-shadow:7px 7px 0 ${
 .fuss{position:absolute;z-index:8;left:0;right:0;bottom:0;padding:36px 84px 48px;background:${CREME};font-size:34px;line-height:1.36;color:${NACHT};text-align:center;border-top:8px solid ${NACHT}}
 </style></head><body>
 <div class="raster"></div>
-<div class="kopf"><div class="marke"><img class="ic" src="data:image/png;base64,${b64(icon)}" alt="">${dunkel ? `<img class="wm" src="data:image/png;base64,${b64(path.join(assets, "wortmarke.png"))}" alt="">` : `<span class="wm-navy" role="img" aria-label="Tattoofin">TATTOOFIN</span>`}</div>
+<div class="kopf"><div class="marke"><img class="ic" src="data:image/png;base64,${b64(icon)}" alt=""><img class="wm" src="data:image/png;base64,${dunkel ? WM : WM_MARINE}" alt="Tattoofin"></div>
 <h1>${b.ueberschrift.map((z) => esc(z).replace(/\[(.+?)\]/g, "<em>$1</em>")).join("<br>")}</h1>
 ${b.sub ? `<div class="sub">${esc(b.sub)}</div>` : ""}
 ${b.chips ? `<div class="chips">${b.chips.map((c) => `<span class="chip">${esc(c)}</span>`).join("")}</div>` : ""}</div>
 ${b.stempel ? `<div class="stempel" style="left:${b.stempel.x}px;top:${b.stempel.y}px;font-size:${b.stempel.groesse || 76}px">${b.stempel.zeilen.map((z, k) => k ? `<b>${esc(z)}</b>` : esc(z)).join("")}${b.stempel.klein ? `<small>${esc(b.stempel.klein)}</small>` : ""}</div>` : ""}
 ${handys}
 ${(b.auszuege || []).map((a) => { const f = a.breite / a.quelle.w; return `<div class="auszug" style="left:${a.x}px;top:${a.y}px;width:${a.breite}px;height:${Math.round(a.quelle.h * f)}px;transform:rotate(${a.drehung || 0}deg);background-image:url(data:image/png;base64,${b64(path.join(quelle, a.datei))});background-size:${Math.round(1320 * f)}px auto;background-position:${-Math.round(a.quelle.x * f)}px ${-Math.round(a.quelle.y * f)}px;border-radius:${a.rund ?? 40}px"></div>`; }).join("")}
+${(b.mitteilungen || []).map((m) => `<div class="mit" style="left:${m.x}px;top:${m.y}px;width:${m.breite}px"><img src="data:image/png;base64,${b64(icon)}" alt=""><div style="flex:1"><div class="k1">${esc(m.titel)}<span>${esc(m.zeit || "jetzt")}</span></div><div class="k2">${esc(m.text)}</div></div></div>`).join("")}
 ${b.karte ? `<div class="karte"><img src="data:image/png;base64,${b64(icon)}" alt=""><div style="flex:1"><div class="k1">${esc(b.karte.titel)}<span>${esc(b.karte.zeit || "jetzt")}</span></div><div class="k2">${esc(b.karte.text)}</div></div></div>` : ""}
 ${b.fuss ? `<div class="fuss">${esc(b.fuss)}</div>` : ""}
 </body></html>`;
@@ -103,10 +110,32 @@ ${b.fuss ? `<div class="fuss">${esc(b.fuss)}</div>` : ""}
 
 for (const d of ["69", "65"]) fs.mkdirSync(path.join(ziel, d), { recursive: true });
 const browser = await chromium.launch();
+// Eine Wortmarke für alle Bilder (Abnahme 1.1, Runde 4): die Original-Logodatei (gelbe Buchstaben, marine Kontur). Für gelbe
+// Bilder wird genau diese Datei umgefärbt: Buchstaben Marine, Kontur Creme (nach Helligkeit, Kanten bleiben weich).
+const WM = b64(path.join(assets, "wortmarke.png"));
+const fp = await browser.newPage();
+const WM_MARINE = (await fp.evaluate(async ({ src, nacht, creme }) => {
+  const img = new Image(); img.src = "data:image/png;base64," + src; await img.decode();
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), px = d.data;
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const [n, k] = [hex(nacht), hex(creme)];
+  // Helligkeit der beiden Originalfarben: Kontur ~ Marine (dunkel), Buchstaben ~ Gelb (hell)
+  const lum = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+  const lo = lum(0x24, 0x40, 0x60), hi = lum(0xf6, 0xb8, 0x1a);
+  for (let i = 0; i < px.length; i += 4) {
+    const t = Math.min(1, Math.max(0, (lum(px[i], px[i + 1], px[i + 2]) - lo) / (hi - lo)));
+    for (let j = 0; j < 3; j++) px[i + j] = Math.round(k[j] + (n[j] - k[j]) * t);
+  }
+  x.putImageData(d, 0, 0);
+  return c.toDataURL("image/png").split(",")[1];
+}, { src: WM, nacht: NACHT, creme: CREME }));
+await fp.close();
 const p = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
 const fertig = [];
 for (const [i, b] of bilder.entries()) {
-  const dateien = (b.handys || [{ datei: b.datei }]).map((h) => h.datei);
+  const dateien = (b.handys || [{ datei: b.datei }]).filter((h) => !h.sperre).map((h) => h.datei).concat((b.auszuege || []).map((a) => a.datei));
   const fehlt = dateien.filter((d) => !fs.existsSync(path.join(quelle, d)));
   if (fehlt.length) { console.log(`fehlt: ${fehlt.join(", ")}`); continue; }
   await p.setContent(seite(b, i), { waitUntil: "load" });

@@ -81,7 +81,7 @@ final class StudioMehrUITests: XCTestCase {
         XCTAssertTrue(heute.waitForExistence(timeout: 10), "Schalter „heute im Studio“ fehlt")
         for t in ["1", "2", "0"] { app.buttons[t].firstMatch.tap() }
         foto("b01-kasse-heute-gebuehr")
-        XCTAssertTrue(app.staticTexts["gebuehr-hinweis"].waitForExistence(timeout: 10), "Gebührenhinweis fehlt")
+        XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.waitForExistence(timeout: 10), "Gebührenhinweis fehlt")
 
         // Zahlungsdetail: Nachweis als PDF teilen
         if !kurz {

@@ -60,7 +60,7 @@ Neu in 1.1:
 • Gutscheine zeigen ihren echten Wert, auch Aktions-Gutscheine mit Bonus.
 • Nimmt dein Studio keine Anzahlung, bietet die Kasse sie auch nicht an.
 • Fehlt die Adresse deiner Zahlseite, trägst du sie direkt in der App ein.
-• Bei schlechtem Netz entsteht kein doppelter Zahlungslink mehr.
+• Bricht das Netz beim Erstellen ab, findet die Kasse einen schon angelegten Zahlungslink wieder, statt einen zweiten anzulegen.
 • Mitteilungen kommen auch nach dem Ab- und Anmelden zuverlässig.
 • Gutschein verkaufen: „Erstellen“ jetzt oben rechts.
 Dazu viele kleine Verbesserungen.
@@ -75,12 +75,12 @@ Dazu viele kleine Verbesserungen.
 ## Bilder (6,9 Zoll 1320 × 2868 und 6,5 Zoll 1284 × 2778, Reihenfolge)
 Gestaltet als Werbung: echtes iPhone mit echter App (lokaler Server, Beispielstudio „Nordlicht Tattoo“), App-Symbol + Schriftzug, Tattoofin-Gelb/Marineblau. Vorlage `werbebilder/render.mjs` + `bilder.json`, Rohaufnahmen `StoreWerbebilderUITests`.
 1. **Raten\* für dein Studio** – Dein Kunde zahlt in Raten. Du bekommst den Betrag auf einmal. Stempel „7 Tage kostenlos testen“, Markierung „Mit Klarna“, Pflichtsatz als Fußzeile.
-2. **Zahlungslink in Sekunden** – Betrag eintippen, per WhatsApp schicken. Fertig. (Kasse + Link-Blatt mit QR)
-3. **Karte, Apple Pay oder Raten\*** – Dein Kunde wählt. Du siehst sofort, was bezahlt ist. Pflichtsatz als Fußzeile.
-4. **Gutscheine verkaufen & einlösen** – Code scannen, einlösen, erledigt.
-5. **Bezahlt? Dein iPhone sagt Bescheid.** – Mitteilung mit dem echten Server-Text („Zahlung eingegangen · 1.200,00 € · Rückenstück“), vergrößert über dem Handy.
+2. **Zahlungslink in Sekunden** – Betrag eintippen, Link teilen oder QR‑Code zeigen. Fertig. (Kasse + Link-Blatt mit QR; ob „WhatsApp“ zurück ins Bild kommt, entscheidet Domenic)
+3. **Jede Zahlung im Blick** – Du siehst sofort, was bezahlt ist. Zeile „Jonas Keller · 1.200,00 € · Bezahlt“ vergrößert herausgezogen. (Bis Domenic über Klarna in der Demo entschieden hat: keine Zahlart-Chips, weil das Bild keine Zahlart zeigt; vorher „Karte, Apple Pay oder Raten*“)
+4. **Gutscheine verkaufen & einlösen** – Gutschein verkauft: Code und PDF gehen per Mail raus. Einlösen mit einem Tipp. Gutschein-Kopf (150,00 € · Code · Gültig) und „Jetzt einlösen“ herausgezogen.
+5. **Bezahlt? Dein iPhone sagt Bescheid.** – Mitteilung, sobald dein Kunde zahlt. Ruhiger Sperrbildschirm ohne fremde App-Symbole, zwei Mitteilungen mit den echten Server-Texten („Zahlung eingegangen · 1.200,00 € · Rückenstück“, „Auszahlung unterwegs · 1.130,00 € kommen voraussichtlich am 29.11. auf dein Konto.“).
 6. **Aufs eigene Konto** – Keine Provision pro Zahlung. Stripe zahlt direkt auf dein Bankkonto. Kachel „Verfügbar / Kommt in den nächsten Tagen“ vergrößert herausgezogen.
-7. **Dein Team kassiert mit** – Eigene Zugänge für deine Artists.
-8. **QR-Code an die Theke** – Kunde scannt und zahlt selbst. Auch Anzahlungen. (Theken-QR im Vollbild)
+7. **Dein Team kassiert mit** – Eigene Zugänge für deine Artists: Sie kassieren mit der App. Team-Adressen (2 von 5) groß vorne, die Kasse einer Team-Adresse klein dahinter.
+8. **QR‑Code an die Theke** – Kunde scannt und zahlt selbst. Auch Anzahlungen. (Theken-QR im Vollbild, ab „Nordlicht Tattoo“)
 
-Geprüft gegen den Code: Mitteilungstext = `nachrichtZahlung` (push.mjs), Zahlseite nimmt Anzahlungen an (pay.mjs, außer Studios ohne Anzahlung), Team-Adressen können kassieren (TeamView-Text), keine Provision gilt für Apple-Abo-Studios (alle App-Neukunden). Keine Bewertungen, keine Zahlen außer Beispielbeträgen.
+Geprüft gegen den Code: Mitteilungstexte = `nachrichtZahlung` und `nachrichtAuszahlung` (push.mjs), Gutschein-Mail mit PDF-Anhang (`_lib/gutschein.mjs`), Zahlseite nimmt Anzahlungen an (pay.mjs, außer Studios ohne Anzahlung), Team-Adressen können kassieren (TeamView-Text), keine Provision gilt für Apple-Abo-Studios (alle App-Neukunden). Keine Bewertungen, keine Zahlen außer Beispielbeträgen.

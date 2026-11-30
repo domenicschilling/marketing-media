@@ -14,12 +14,17 @@ struct KasseView: View {
     @State private var heute = false
     /// Sichtbare Höhe der Kasse: auf kleinen iPhones (SE) wird alles enger, damit der ganze Ziffernblock über dem Knopf steht
     @State private var hoehe: CGFloat = 800
-    /// Wirklich sichtbare Höhe des Inhalts (ohne Navigationsleiste, angehefteten Knopf, Tab-Leiste und Tastatur)
-    @State private var sichtbareHoehe: CGFloat = 0
+    /// Freie Höhe über dem Betrag (normale Schrift). Ein Spacer wächst in einer ScrollView nicht, darum gemessen: Rahmenhöhe der
+    /// ScrollView minus Höhe der angehefteten Leiste unten minus Inhalt ohne Lücke. Scroll-Geometrie und Bildschirm-Positionen
+    /// lieferten auf dem iPhone 17 und SE falsche Zwischenwerte (Ziffernblock rutschte hinter „Kunde und Motiv“).
+    @State private var inhaltOhneLuecke: CGFloat = 0
+    @State private var leisteHoehe: CGFloat = 0
+    private var luecke: CGFloat {
+        schrift.isAccessibilitySize || inhaltOhneLuecke == 0 || leisteHoehe == 0 ? 0 : max(0, (hoehe - leisteHoehe - 1 - inhaltOhneLuecke).rounded(.down))
+    }
     @Environment(\.dynamicTypeSize) private var schrift
     private var kompakt: Bool { hoehe < 560 }
     /// Höhe des Verlaufs über „Zahlungslink erstellen“ (SE: der Spalt unter dem Ziffernblock ist etwas größer)
-    private var verlaufHoehe: CGFloat { kompakt ? 22 : 16 }
 
     var body: some View {
         NavigationStack {
@@ -145,130 +150,158 @@ struct KasseView: View {
     private var formular: some View {
         ScrollView {
             // Enger gesetzt: Start-Zeile, Betrag, Ziffernblock und „Zahlungslink erstellen“ passen bei normaler Schrift in den ersten Bildschirm
-            VStack(spacing: 0) {
-            VStack(spacing: kompakt ? 6 : 10) {
+            VStack(spacing: schrift.isAccessibilitySize ? 12 : (kompakt ? 6 : 10)) {
                 AktualisierenFehlerZeile()
-                // Bedienungshilfen-Größen: ohne „Diesen Monat …“ (wie kompakt), damit die Ziffern früher kommen (Abnahme 1.1, Runde 2)
-                StartBereich(kompakt: kompakt || schrift.isAccessibilitySize, soGehtsInLeiste: true)
+                // Ohne „Diesen Monat …“ auf allen Geräten: steht unter Zahlungen (Abnahme 1.1, Runde 2 und 4)
+                StartBereich(kompakt: true, soGehtsInLeiste: true)
 
-                // Nach einem Testkauf (Apple-Sandbox, auch App Review): Hinweis „Testmodus“ steht im StartBereich statt der Monatszeile
-
-                // Freie Höhe sammelt sich über dem Betrag, nicht als Lücke vor dem Knopf (Gestaltungsprüfung 1.1, Nr. 9)
-                // Nur bei normaler Schrift: bei Bedienungshilfen-Größen liegt der Inhalt einfach oben an (sonst große Lücke)
-                if !schrift.isAccessibilitySize { Spacer(minLength: 0) }
-
-                // Betrag
-                VStack(spacing: 4) {
-                    // Großer Betrag ~52 pt (Abnahme G4), auf kleinen iPhones (SE) bleibt er bei 38 pt
-                    GrosserBetrag.text(eingabe.anzeige, groesse: kompakt ? 38 : 52)
-                        .foregroundStyle(Color.tfTinte)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.4)
-                        .contentTransition(.numericText())
-                        .accessibilityLabel(Texte.Kasse.betragLabel)
-                        .accessibilityValue(eingabe.cent.map(Euro.gesprochen) ?? "0 Euro")
-                    // Grenzen bzw. Fehler und Gebührenhinweis liegen übereinander auf demselben festen Platz (auf allen Geräten):
-                    // bei gültigem Betrag der Gebührenhinweis, sonst die Grenzen. So rutscht beim Tippen nichts über dem
-                    // Ziffernblock, und unter den Grenzen bleibt kein leerer Streifen (Gestaltungsprüfung 1.1, Nr. 9).
-                    if schrift.isAccessibilitySize {
-                        // Bedienungshilfen-Größen: über den Ziffern nur ein echter Fehler; Grenzen und Gebühr stehen unter
-                        // den Ziffern, damit diese früh kommen und beim Tippen nicht springen (Abnahme 1.1, Runde 3)
-                        if betragFehler != nil { grenzenZeile }
-                    } else {
-                        ZStack(alignment: .top) {
-                            GebuehrHinweis(cent: eingabe.cent, sichtbar: gueltigerBetrag)
-                            if !gueltigerBetrag { grenzenZeile }
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity)
+                // Nach einem Testkauf (Apple-Sandbox, auch App Review): Hinweis „Testmodus“ steht im StartBereich
 
                 if schrift.isAccessibilitySize {
-                    // Bedienungshilfen-Größen: Art als kompakte Zeile, dann Ziffern; Hinweise und Schalter darunter.
-                    // „Zahlungslink erstellen“ ist wie bei normaler Schrift über der Tab-Leiste angeheftet (Abnahme 1.1, Runde 3).
+                    // Bedienungshilfen-Größen: Betrag und Knopf sind angeheftet (oben bzw. unten). Im Scrollbereich:
+                    // Art als kompakte Zeile, Ziffern, Gebühr hinter (i), Schalter, „Kunde und Motiv“ (Abnahme 1.1, Runde 3 und 4)
                     if !keineAnzahlung { artMenue }
                     Ziffernblock(eingabe: $eingabe, tastenHoehe: 52, abstand: 8)
-                    if gueltigerBetrag { GebuehrHinweis(cent: eingabe.cent) } else if betragFehler == nil { grenzenZeile }
+                    if gueltigerBetrag { GebuehrHinweis(cent: eingabe.cent, alsInfo: true) } else if betragFehler == nil { grenzenZeile }
                     HeuteSchalter(an: $heute, kompakt: kompakt)
                         .opacity(anzahlung ? 0 : 1)
                         .disabled(anzahlung)
                         .accessibilityHidden(anzahlung)
+                    detailsZeile
                 } else {
+                    // Freie Höhe sammelt sich über dem Betrag, nicht als Lücke vor dem Knopf (Gestaltungsprüfung 1.1, Nr. 9)
+                    Color.clear.frame(height: luecke).accessibilityHidden(true)
+                    betragBlock
                     artUndHeute
                     Ziffernblock(eingabe: $eingabe, tastenHoehe: kompakt ? 44 : 52, abstand: kompakt ? 6 : 8)
                 }
-
-            }
-            // Erster Bildschirm = alles bis zum Ziffernblock. Die Karte „Kunde und Motiv“ beginnt in Ruhe erst unterhalb
-            // (vorher schaute ihre Oberkante auf dem iPhone 17 als leere Kante über dem Knopf hervor, Abnahme 1.1, Runde 3)
-            .frame(minHeight: schrift.isAccessibilitySize ? 0 : max(0, sichtbareHoehe - 1 - (kompakt ? 4 : 8) - verlaufHoehe), alignment: .top)
-
-                DisclosureGroup(isExpanded: $detailsOffen) {
-                    VStack(spacing: 10) {
-                        // Daten des Kunden, nicht des Studios: kein Autofill mit den eigenen Kontaktdaten
-                        Eingabefeld(titel: Texte.Kasse.kunde, text: $entwurf.kunde, platzhalter: Texte.Kasse.kundeBeispiel, grossschreibung: .words)
-                        Eingabefeld(titel: Texte.Kasse.email, text: $entwurf.email, platzhalter: Texte.Kasse.emailBeispiel, tastatur: .emailAddress)
-                        Eingabefeld(titel: Texte.Kasse.motiv, text: $entwurf.beschreibung, platzhalter: Texte.Kasse.motivBeispiel)
-                        if !anzahlung {
-                            Eingabefeld(titel: Texte.Kasse.sitzungen, text: $entwurf.sitzungen, platzhalter: Texte.Kasse.sitzungenBeispiel)
-                        }
-                        if gutscheinWort {
-                            HinweisKarte(text: KlarnaTexte.gutscheinHinweis)
-                        }
-                    }
-                    .padding(.top, 8)
-                } label: {
-                    Text(Texte.Kasse.details)
-                        .font(.dm(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.tfTinte)
-                        .frame(minHeight: 44, alignment: .leading)
-                }
-                // Flacher als .karte(): die zugeklappte Zeile ist nur so hoch wie ihr Inhalt
-                .modifier(KompaktKarte())
-                // Ruhend liegt die Karte ganz hinter dem angehefteten Knopf, statt mit ihrer Oberkante im Spalt über ihm
-                // hervorzuschauen (Abnahme 1.1, Runde 2, SE hell und dunkel). Beim Scrollen kommt sie normal nach oben.
-                .padding(.top, schrift.isAccessibilitySize ? 10 : verlaufHoehe + 24)
             }
             .padding(.horizontal, 16)
             .padding(.top, kompakt ? 4 : 8)
-            .padding(.bottom, 16)
-            // Mindestens so hoch wie der sichtbare Bereich, damit der Spacer über dem Betrag die freie Höhe aufnimmt
-            // (die Innenabstände liegen schon im Rahmen; 1 pt Luft gegen Rundung, sonst scrollt es um einen Punkt)
+            .padding(.bottom, schrift.isAccessibilitySize ? 16 : 8)
+            // Keine Karte mehr unter den Ziffern: „Kunde und Motiv“ ist eine feste Zeile über dem Knopf. So kann über dem Knopf
+            // keine Kartenkante hervorschauen (Abnahme 1.1, Runde 2–4, SE und iPhone 17, hell und dunkel). Normale Schrift:
+            // die freie Höhe (gemessen) steht über dem Betrag, der Ziffernblock sitzt direkt über der Zeile (1 pt Luft gegen Rundung).
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hoeheInhalt in
+                let neu = hoeheInhalt - luecke
+                if abs(neu - inhaltOhneLuecke) >= 1 { inhaltOhneLuecke = neu }
+            }
         }
-        // Höhe ohne alle Einsätze (angehefteter Knopf, Leisten, Tastatur): sonst rutscht der Ziffernblock hinter den Knopf
-        .onScrollGeometryChange(for: CGFloat.self) { g in
-            g.containerSize.height - g.contentInsets.top - g.contentInsets.bottom
-        } action: { _, neu in sichtbareHoehe = neu }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await portal.laden() }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hoehe = $0 }
-        // „Zahlungslink erstellen“ über der Tab-Leiste angeheftet: auch auf dem iPhone SE immer zu sehen.
-        // Seit Runde 3 auch bei Bedienungshilfen-Größen (vorher lag er dort unter der Tab-Leiste).
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Group {
-                knopfBereich
+        // Bedienungshilfen-Größen: Betrag oben angeheftet, damit er beim Tippen nicht wegscrollt (Abnahme 1.1, Runde 4)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if schrift.isAccessibilitySize {
+                betragBlock
                     .padding(.horizontal, 16)
-                    .padding(.top, kompakt ? 5 : 8)
-                    .padding(.bottom, 8)
-                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
                     .background(Color.tfHintergrund)
-                    // Weicher Übergang: Inhalt, der hinter dem Knopf weiterläuft (Karte „Kunde und Motiv“), blendet sanft aus
-                    // statt als harter leerer Streifen (iPhone SE, Abnahme G4). Höhe so gewählt, dass er unter der letzten
-                    // Ziffernreihe beginnt; oben fast durchsichtig, darum verdeckt er keine Taste.
-                    .overlay(alignment: .top) {
-                        LinearGradient(stops: [
-                            .init(color: Color.tfHintergrund.opacity(0), location: 0),
-                            .init(color: Color.tfHintergrund.opacity(0.35), location: 0.35),
-                            .init(color: Color.tfHintergrund.opacity(0.8), location: 0.7),
-                            .init(color: Color.tfHintergrund, location: 1)
-                        ], startPoint: .top, endPoint: .bottom)
-                            .frame(height: verlaufHoehe)
-                            .offset(y: -verlaufHoehe)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
-                    }
             }
         }
+        // „Kunde und Motiv“ (normale Schrift) und „Zahlungslink erstellen“ über der Tab-Leiste angeheftet: auf jedem iPhone
+        // ohne Scrollen zu sehen, und kein Inhalt läuft mehr hinter dem Knopf durch
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: kompakt ? 6 : 8) {
+                // iPhone SE (kompakt): „Kunde und Motiv“ als Symbol-Knopf neben dem Hauptknopf, damit der ganze Ziffernblock
+                // auch mit Einrichtungs-Zeile ohne Scrollen frei bleibt (Abnahme 1.1, Runde 4)
+                if !schrift.isAccessibilitySize && !kompakt { detailsZeile }
+                knopfBereich
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, kompakt ? 5 : 8)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+            .background(Color.tfHintergrund)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { leisteHoehe = $0 }
+        }
+        .sheet(isPresented: $detailsOffen) { detailsBlatt }
+    }
+
+    /// Großer Betrag mit Grenzen/Fehler bzw. Gebührenhinweis auf festem Platz
+    private var betragBlock: some View {
+        VStack(spacing: 4) {
+            // Großer Betrag ~52 pt (Abnahme G4), auf kleinen iPhones (SE) bleibt er bei 38 pt
+            GrosserBetrag.text(eingabe.anzeige, groesse: kompakt || schrift.isAccessibilitySize ? 38 : 52)
+                .foregroundStyle(Color.tfTinte)
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+                .contentTransition(.numericText())
+                .accessibilityLabel(Texte.Kasse.betragLabel)
+                .accessibilityValue(eingabe.cent.map(Euro.gesprochen) ?? "0 Euro")
+            if schrift.isAccessibilitySize {
+                // Bedienungshilfen-Größen: hier nur ein echter Fehler; Grenzen und Gebühr stehen unter den Ziffern
+                if betragFehler != nil { grenzenZeile }
+            } else {
+                // Grenzen bzw. Fehler und Gebührenhinweis liegen übereinander auf demselben festen Platz: bei gültigem Betrag
+                // der Gebührenhinweis, sonst die Grenzen. So rutscht beim Tippen nichts (Gestaltungsprüfung 1.1, Nr. 9).
+                ZStack(alignment: .top) {
+                    GebuehrHinweis(cent: eingabe.cent, sichtbar: gueltigerBetrag)
+                    if !gueltigerBetrag { grenzenZeile }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Kompakte Zeile „Kunde und Motiv (optional)“; öffnet ein Blatt mit den Feldern. Zeigt den Namen bzw. das Motiv, wenn eingetragen.
+    private var detailsZeile: some View {
+        Button { detailsOffen = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "person.text.rectangle").foregroundStyle(Color.tfLeise).accessibilityHidden(true)
+                Text(detailsZusammenfassung ?? Texte.Kasse.details)
+                    .font(.dm(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.tfTinte)
+                    .lineLimit(schrift.isAccessibilitySize ? nil : 1)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.tfLeise).accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .background(Color.tfKarte, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityLabel(Texte.Kasse.details)
+        .accessibilityValue(detailsZusammenfassung ?? "")
+        .accessibilityIdentifier("kasse-details")
+    }
+
+    private var detailsZusammenfassung: String? {
+        let teile = [entwurf.kunde, entwurf.beschreibung].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return teile.isEmpty ? nil : teile.joined(separator: " · ")
+    }
+
+    private var detailsBlatt: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 10) {
+                    // Daten des Kunden, nicht des Studios: kein Autofill mit den eigenen Kontaktdaten
+                    Eingabefeld(titel: Texte.Kasse.kunde, text: $entwurf.kunde, platzhalter: Texte.Kasse.kundeBeispiel, grossschreibung: .words)
+                    Eingabefeld(titel: Texte.Kasse.email, text: $entwurf.email, platzhalter: Texte.Kasse.emailBeispiel, tastatur: .emailAddress)
+                    Eingabefeld(titel: Texte.Kasse.motiv, text: $entwurf.beschreibung, platzhalter: Texte.Kasse.motivBeispiel)
+                    if !anzahlung {
+                        Eingabefeld(titel: Texte.Kasse.sitzungen, text: $entwurf.sitzungen, platzhalter: Texte.Kasse.sitzungenBeispiel)
+                    }
+                    if gutscheinWort {
+                        HinweisKarte(text: KlarnaTexte.gutscheinHinweis)
+                    }
+                }
+                .padding(16)
+            }
+            .tfHintergrund()
+            .navigationTitle(Texte.Kasse.details)
+            .navigationBarTitleDisplayMode(.inline)
+            .tfHarteKanteOben()
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(Texte.Kasse.detailsFertig) { detailsOffen = false }
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 
     /// Fehlerzeile und „Zahlungslink erstellen“. Bei AX-Größen nur Text ohne Symbol und Schrift höchstens AX2,
@@ -276,6 +309,32 @@ struct KasseView: View {
     private var knopfBereich: some View {
         VStack(spacing: 8) {
             if let fehler { FehlerZeile(text: fehler) }
+            HStack(spacing: 8) {
+                if kompakt && !schrift.isAccessibilitySize { detailsSymbol }
+                erstellenKnopf
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// SE: „Kunde und Motiv“ als quadratischer Knopf links neben „Zahlungslink erstellen“
+    private var detailsSymbol: some View {
+        Button { detailsOffen = true } label: {
+            Image(systemName: detailsZusammenfassung == nil ? "person.text.rectangle" : "person.text.rectangle.fill")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Color.tfTinte)
+                .frame(width: 56)
+                .frame(maxHeight: .infinity)
+                .background(Color.tfKarte, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Texte.Kasse.details)
+        .accessibilityValue(detailsZusammenfassung ?? "")
+        .accessibilityIdentifier("kasse-details")
+    }
+
+    private var erstellenKnopf: some View {
             Button {
                 erstellen()
             } label: {
@@ -290,7 +349,6 @@ struct KasseView: View {
             }
             .buttonStyle(.haupt)
             .disabled(!bereit)
-        }
     }
 
     private func erstellen() {
@@ -339,10 +397,17 @@ struct KasseView: View {
 
     /// Nach einem Netzfehler: Gibt es jetzt einen neuen offenen Link über genau diesen Betrag aus den letzten 2 Minuten?
     private func schonErstellt(cent: Int, vorher: Set<String>) async -> ZahlungErstellt? {
-        await portal.laden()
-        guard let z = KasseWiederfinden.neuerLink(in: portal.zahlungen, cent: cent, vorher: vorher),
-              let einzeln = try? await APIClient.shared.zahlung(z.id), let link = einzeln.link else { return nil }
-        return ZahlungErstellt(zahlung: einzeln.zahlung, link: link, whatsappText: einzeln.whatsappText, hinweis: nil)
+        // Bis zu drei Mal nachsehen (sofort, nach 1,5 s, nach weiteren 3 s): Ein langsamer Server legt den Link manchmal erst
+        // nach der Zeitüberschreitung an (Abnahme 1.1, Runde 4)
+        for warten in [0.0, 1.5, 3.0] {
+            if warten > 0 { try? await Task.sleep(for: .seconds(warten)) }
+            await portal.laden()
+            if let z = KasseWiederfinden.neuerLink(in: portal.zahlungen, cent: cent, vorher: vorher),
+               let einzeln = try? await APIClient.shared.zahlung(z.id), let link = einzeln.link {
+                return ZahlungErstellt(zahlung: einzeln.zahlung, link: link, whatsappText: einzeln.whatsappText, hinweis: nil)
+            }
+        }
+        return nil
     }
 }
 

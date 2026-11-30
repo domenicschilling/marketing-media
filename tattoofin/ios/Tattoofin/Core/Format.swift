@@ -171,7 +171,9 @@ enum TokenHex {
 enum Umbruch {
     static func email(_ e: String) -> String {
         guard let at = e.firstIndex(of: "@") else { return e }
-        var name = String(e[..<at]), domain = String(e[e.index(after: at)...])
+        // Bindestriche geschützt (U+2011), damit nicht „nordlicht- / tattoo.de“ umbricht (Abnahme 1.1, Runde 4)
+        let fest = { (t: Substring) in t.replacingOccurrences(of: "-", with: "\u{2011}") }
+        var name = fest(e[..<at]), domain = fest(e[e.index(after: at)...])
         if let p = domain.lastIndex(of: ".") { domain = String(domain[..<p]) + "\u{200B}" + String(domain[p...]) }
         name += "\u{200B}"
         return name + "@" + domain

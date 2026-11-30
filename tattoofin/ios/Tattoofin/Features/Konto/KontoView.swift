@@ -209,6 +209,11 @@ struct KontoView: View {
         }
     }
 
+    /// Schalter-Wert für die Anzeige: aus, solange iOS keine Mitteilungen erlaubt; Änderungen gehen an den gespeicherten Wert
+    private func wennErlaubt(_ wert: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { pushErlaubt == true && wert.wrappedValue }, set: { wert.wrappedValue = $0 })
+    }
+
     private var mitteilungenAbschnitt: some View {
         Section {
             if pushErlaubt == false {
@@ -237,15 +242,17 @@ struct KontoView: View {
                     Task { await geraetLaden() }
                 }
             }
+            // Erlaubt iOS keine Mitteilungen, stehen die Schalter ausgegraut auf „aus“; der gespeicherte Wert bleibt unverändert
+            // und gilt wieder, sobald Mitteilungen erlaubt sind (Abnahme 1.1, Runde 4)
             Group {
-                Toggle(isOn: $mitteilungenZahlungen) { zeilenLabel(Texte.Konto.pushZahlung, "bell") }
+                Toggle(isOn: wennErlaubt($mitteilungenZahlungen)) { zeilenLabel(Texte.Konto.pushZahlung, "bell") }
                     .onChange(of: mitteilungenZahlungen) { alt, neu in if alt != neu { mitteilungenSpeichern() } }
-                Toggle(isOn: $mitteilungenAuszahlungen) { zeilenLabel(Texte.Konto.pushAuszahlung, "bell.badge") }
+                Toggle(isOn: wennErlaubt($mitteilungenAuszahlungen)) { zeilenLabel(Texte.Konto.pushAuszahlung, "bell.badge") }
                     .onChange(of: mitteilungenAuszahlungen) { alt, neu in if alt != neu { mitteilungenSpeichern() } }
-                Toggle(isOn: $kundenname) { zeilenLabel(Texte.Konto.pushVorname, "person.text.rectangle") }
+                Toggle(isOn: wennErlaubt($kundenname)) { zeilenLabel(Texte.Konto.pushVorname, "person.text.rectangle") }
                     .onChange(of: kundenname) { alt, neu in if alt != neu { kundennameSpeichern() } }
             }
-            .disabled(geraetFehler != nil)
+            .disabled(geraetFehler != nil || pushErlaubt != true)
             if let mitteilungenFehler { FehlerZeile(text: Texte.Konto11.nichtGespeichert(mitteilungenFehler)) }
         } header: {
             ListenKopf(Texte.Konto.mitteilungen)
