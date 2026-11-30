@@ -98,7 +98,7 @@ struct ZahlungDetailView: View {
             if z.kunde?.leerAlsNil != nil || z.email?.leerAlsNil != nil {
                 Section {
                     if let k = z.kunde?.leerAlsNil { WertZeile(titel: Texte.Detail.kunde, wert: k) }
-                    if let e = z.email?.leerAlsNil { WertZeile(titel: Texte.Detail.email, wert: Umbruch.email(e)) }
+                    if let e = z.email?.leerAlsNil { WertZeile(titel: Texte.Detail.email, wert: Umbruch.email(e, gross: schrift.isAccessibilitySize)) }
                 } header: {
                     ListenKopf(Texte.Detail.kundeAbschnitt)
                 }

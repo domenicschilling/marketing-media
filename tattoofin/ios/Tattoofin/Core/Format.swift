@@ -169,10 +169,12 @@ enum TokenHex {
 /// Umbruch-Helfer für E-Mail-Adressen: erlaubt Zeilenumbrüche nur vor „@“ und vor dem letzten Punkt (U+200B),
 /// statt mitten im Namen (Abnahme 1.1, Runde 3)
 enum Umbruch {
-    static func email(_ e: String) -> String {
+    /// Umbruch erlaubt vor „@“ und vor dem letzten Punkt. Normale Schrift: Bindestriche geschützt (U+2011), damit nicht
+    /// „nordlicht- / tattoo.de“ umbricht (Runde 4). Bedienungshilfen-Größen (`gross`): Umbruch nach „-“ wieder erlaubt, sonst
+    /// bricht die Adresse mitten im Wort („nordlicht-tatt/oo.de“, Abnahme 1.1, Runde 5).
+    static func email(_ e: String, gross: Bool = false) -> String {
         guard let at = e.firstIndex(of: "@") else { return e }
-        // Bindestriche geschützt (U+2011), damit nicht „nordlicht- / tattoo.de“ umbricht (Abnahme 1.1, Runde 4)
-        let fest = { (t: Substring) in t.replacingOccurrences(of: "-", with: "\u{2011}") }
+        let fest = { (t: Substring) in gross ? String(t) : t.replacingOccurrences(of: "-", with: "\u{2011}") }
         var name = fest(e[..<at]), domain = fest(e[e.index(after: at)...])
         if let p = domain.lastIndex(of: ".") { domain = String(domain[..<p]) + "\u{200B}" + String(domain[p...]) }
         name += "\u{200B}"

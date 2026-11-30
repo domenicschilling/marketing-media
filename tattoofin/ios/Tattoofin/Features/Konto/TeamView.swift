@@ -109,7 +109,7 @@ struct TeamView: View {
     private func adresse(_ text: String, _ symbol: String) -> some View {
         Label {
             // Große Schrift: umbrechen statt kürzen, nur an „@“ und am letzten Punkt (Abnahme 1.1, Runde 3)
-            Text(schrift.isAccessibilitySize ? Umbruch.email(text) : text).foregroundStyle(Color.tfTinte)
+            Text(schrift.isAccessibilitySize ? Umbruch.email(text, gross: true) : text).foregroundStyle(Color.tfTinte)
                 .lineLimit(schrift.isAccessibilitySize ? nil : 1)
                 .minimumScaleFactor(schrift.isAccessibilitySize ? 1 : 0.5)
                 .truncationMode(.middle)

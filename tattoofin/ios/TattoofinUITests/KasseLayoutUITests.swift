@@ -136,4 +136,38 @@ final class KasseLayoutUITests: XCTestCase {
         XCTAssertFalse(erstellen.isEnabled, "Ohne Betrag darf „Zahlungslink erstellen“ nicht gehen")
         foto("\(name)-04-wieder-leer")
     }
+
+    /// Größte Schrift (AX5), Abnahme 1.1 Runde 5: Nach „2“, „25“ und „250“ stehen alle 12 Tasten ohne Scrollen zwischen dem
+    /// angehefteten Betrag und „Zahlungslink erstellen“. Unter dem Mindestbetrag kein roter Fehler, der Knopf bleibt aus.
+    func testGroessteSchriftZwischenstaende() throws {
+        let app = starten(zusatz: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        anmelden(app)
+        app.tabBars.buttons["Kasse"].tap()
+        let erstellen = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahlungslink erstellen")).firstMatch
+        XCTAssertTrue(erstellen.waitForExistence(timeout: 15), "„Zahlungslink erstellen“ fehlt")
+        Thread.sleep(forTimeInterval: 1.5)
+        let betrag = app.staticTexts.matching(NSPredicate(format: "label == %@", "Betrag")).firstMatch
+        let alle = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Komma", "0"].map { taste(app, $0) }
+            + [app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Löschen")).firstMatch]
+        let rot = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Betrag zwischen")).firstMatch
+        for (n, ziffer) in [("2", "2"), ("25", "5"), ("250", "0")] {
+            taste(app, ziffer).tap()
+            Thread.sleep(forTimeInterval: 0.6)
+            XCTAssertEqual(betrag.value as? String, "\(n) Euro", "Statt \(n) € wurde etwas anderes eingetippt")
+            for t in alle {
+                XCTAssertTrue(t.exists && t.isHittable, "Nach \(n) €: Taste „\(t.label)“ nicht sichtbar")
+                XCTAssertLessThanOrEqual(t.frame.maxY, erstellen.frame.minY + 0.5, "Nach \(n) €: Taste „\(t.label)“ liegt hinter dem Knopf")
+                XCTAssertGreaterThanOrEqual(t.frame.minY, betrag.frame.maxY - 0.5, "Nach \(n) €: Taste „\(t.label)“ liegt hinter dem Betrag")
+            }
+            if n != "250" {
+                XCTAssertFalse(erstellen.isEnabled, "Unter dem Mindestbetrag muss der Knopf aus sein")
+                // Grenzen-Zeile steht unter den Ziffern (nicht im angehefteten Kopf)
+                if rot.exists { XCTAssertGreaterThan(rot.frame.minY, betrag.frame.maxY + 100, "Grenzen-Zeile steht im angehefteten Kopf") }
+            } else {
+                XCTAssertTrue(erstellen.isEnabled, "Mit 250 € muss „Zahlungslink erstellen“ gehen")
+            }
+            foto("ax5-\(n)")
+        }
+    }
+
 }

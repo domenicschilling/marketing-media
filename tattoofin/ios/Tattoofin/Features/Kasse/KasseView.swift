@@ -75,12 +75,11 @@ struct KasseView: View {
     /// Anzahlung nur, wenn das Studio sie anbietet
     private var anzahlung: Bool { entwurf.anzahlung && !keineAnzahlung }
 
+    /// Rot nur über dem Höchstbetrag. Unter dem Mindestbetrag bleibt die Grenzen-Zeile grau und der Knopf aus: beim Tippen
+    /// ist „2“ oder „25“ ein Zwischenstand, kein Fehler (Abnahme 1.1, Runde 5).
     private var betragFehler: String? {
-        guard let c = eingabe.cent, c > 0 else { return nil }
-        if c < portal.config.min || c > portal.config.max {
-            return Texte.Kasse.grenzen(min: portal.config.min, max: portal.config.max)
-        }
-        return nil
+        guard let c = eingabe.cent, c > portal.config.max else { return nil }
+        return Texte.Kasse.grenzen(min: portal.config.min, max: portal.config.max)
     }
 
     /// Wie im Dashboard: Gutschein-Wörter im Projektfeld → Hinweis „Gutschein-Funktion nutzen, nur Karte“
@@ -88,7 +87,7 @@ struct KasseView: View {
         KlarnaTexte.istGutscheinWort(entwurf.beschreibung, anzahlung ? "" : entwurf.sitzungen)
     }
 
-    private var gueltigerBetrag: Bool { betragFehler == nil && (eingabe.cent ?? 0) > 0 }
+    private var gueltigerBetrag: Bool { betragFehler == nil && (eingabe.cent ?? 0) >= max(1, portal.config.min) }
 
     private var grenzenZeile: some View {
         Text(betragFehler ?? Texte.Kasse.grenzen(min: portal.config.min, max: portal.config.max))
@@ -152,17 +151,23 @@ struct KasseView: View {
             // Enger gesetzt: Start-Zeile, Betrag, Ziffernblock und „Zahlungslink erstellen“ passen bei normaler Schrift in den ersten Bildschirm
             VStack(spacing: schrift.isAccessibilitySize ? 12 : (kompakt ? 6 : 10)) {
                 AktualisierenFehlerZeile()
-                // Ohne „Diesen Monat …“ auf allen Geräten: steht unter Zahlungen (Abnahme 1.1, Runde 2 und 4)
-                StartBereich(kompakt: true, soGehtsInLeiste: true)
+                // Ohne „Diesen Monat …“ auf allen Geräten: steht unter Zahlungen (Abnahme 1.1, Runde 2 und 4).
+                // iPhone SE mit Bedienungshilfen-Größe: Ziffern zuerst, Einrichtung und Art darunter, sonst passt der
+                // Ziffernblock nicht zwischen Betrag und Knopf (Abnahme 1.1, Runde 5, SE AX5)
+                if !(kompakt && schrift.isAccessibilitySize) { StartBereich(kompakt: true, soGehtsInLeiste: true) }
 
                 // Nach einem Testkauf (Apple-Sandbox, auch App Review): Hinweis „Testmodus“ steht im StartBereich
 
                 if schrift.isAccessibilitySize {
                     // Bedienungshilfen-Größen: Betrag und Knopf sind angeheftet (oben bzw. unten). Im Scrollbereich:
                     // Art als kompakte Zeile, Ziffern, Gebühr hinter (i), Schalter, „Kunde und Motiv“ (Abnahme 1.1, Runde 3 und 4)
-                    if !keineAnzahlung { artMenue }
+                    if !keineAnzahlung && !kompakt { artMenue }
                     Ziffernblock(eingabe: $eingabe, tastenHoehe: 52, abstand: 8)
-                    if gueltigerBetrag { GebuehrHinweis(cent: eingabe.cent, alsInfo: true) } else if betragFehler == nil { grenzenZeile }
+                    if gueltigerBetrag { GebuehrHinweis(cent: eingabe.cent, alsInfo: true) } else { grenzenZeile }
+                    if kompakt {
+                        if !keineAnzahlung { artMenue }
+                        StartBereich(kompakt: true, soGehtsInLeiste: true)
+                    }
                     HeuteSchalter(an: $heute, kompakt: kompakt)
                         .opacity(anzahlung ? 0 : 1)
                         .disabled(anzahlung)
@@ -229,10 +234,9 @@ struct KasseView: View {
                 .contentTransition(.numericText())
                 .accessibilityLabel(Texte.Kasse.betragLabel)
                 .accessibilityValue(eingabe.cent.map(Euro.gesprochen) ?? "0 Euro")
-            if schrift.isAccessibilitySize {
-                // Bedienungshilfen-Größen: hier nur ein echter Fehler; Grenzen und Gebühr stehen unter den Ziffern
-                if betragFehler != nil { grenzenZeile }
-            } else {
+            // Bedienungshilfen-Größen: im angehefteten Kopf nur der Betrag. Grenzen, Fehler und Gebühr stehen unter den
+            // Ziffern, damit der Ziffernblock nie hinter den Knopf rutscht (Abnahme 1.1, Runde 5)
+            if !schrift.isAccessibilitySize {
                 // Grenzen bzw. Fehler und Gebührenhinweis liegen übereinander auf demselben festen Platz: bei gültigem Betrag
                 // der Gebührenhinweis, sonst die Grenzen. So rutscht beim Tippen nichts (Gestaltungsprüfung 1.1, Nr. 9).
                 ZStack(alignment: .top) {

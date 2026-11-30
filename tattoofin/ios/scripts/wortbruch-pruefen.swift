@@ -1,6 +1,6 @@
 // Automatische Wortbruch-Prüfung für die Fotos des Gestaltungs-Rundgangs (Abnahme 1.1, Runde 3).
 // Liest jedes Foto per Texterkennung (Vision, Deutsch) und meldet Zeilen, die mitten im Wort umbrechen,
-// z. B. „Hauptadress/e“, „Auszahlunge/n“, „Abmel/den“.
+// z. B. „Hauptadress/e“, „Auszahlunge/n“, „Abmel/den“, und E-Mail-Adressen, die zwischen zwei Buchstaben umbrechen.
 //
 // Regel: Zwei Zeilen desselben Textblocks (untereinander, gleiche linke Kante). Endet die obere Zeile mit einem
 // Wortstück X und beginnt die untere mit Y, ist das ein Wortbruch, wenn „XY“ ein Wort aus den App-Texten ist,
@@ -76,6 +76,22 @@ for url in dateien.filter({ $0.pathExtension == "png" && $0.lastPathComponent.ha
             return abstand > -0.005 && abstand < a.rect.height * 0.9 && (links || mitte)
         }) else { continue }
         let oben = a.text.trimmingCharacters(in: .whitespaces)
+        // E-Mail-Zeilen (Runde 5): Umbruch nur nach „-“, vor „@“ oder vor „.“. Bricht eine Adresse zwischen zwei Buchstaben
+        // oder Ziffern um („@nordlicht-tatt/oo.de“), ist das ein Fund.
+        if let xe = oben.split(separator: " ").last, let ye = b.text.trimmingCharacters(in: .whitespaces).split(separator: " ").first,
+           let l = xe.last, let f = ye.first, (l.isLetter || l.isNumber), (f.isLetter || f.isNumber) {
+            let ganz = String(xe + ye)
+            let adresse = try! Regex(#"[\w.+\-‑]*@[\w\-‑]+(\.[\w\-‑]+)*\.[A-Za-z]{2,}"#)
+            // Nur echte Brüche: Keines der beiden Stücke ist schon eine ganze Adresse (sonst steht davor/danach ein anderes Wort)
+            let einzelnGanz = xe.wholeMatch(of: adresse) != nil || ye.wholeMatch(of: adresse) != nil
+            let istAdresse = !einzelnGanz && ganz.wholeMatch(of: adresse) != nil
+            let istDomain = xe.contains(where: { $0 == "-" || $0 == "‑" }) && ye.wholeMatch(of: try! Regex(#"[a-z0-9]+\.[a-z]{2,}"#)) != nil
+            if istAdresse || istDomain {
+                print("WORTBRUCH (E-Mail): \(url.lastPathComponent): \(xe)/\(ye)")
+                funde += 1
+                continue
+            }
+        }
         guard let letzter = oben.split(separator: " ").last, let ende = oben.last, ende.isLetter else { continue }
         let x = String(letzter).trimmingCharacters(in: CharacterSet.letters.inverted)
         guard let ersterTeil = b.text.split(separator: " ").first else { continue }

@@ -327,8 +327,9 @@ enum Texte {
 
     enum Auszahlungen {
         static let verfuegbar = "Verfügbar"
-        /// Guthaben, das bald verfügbar wird („Unterwegs“ heißt nur die Überweisung aufs Bankkonto)
-        static let unterwegs = "Kommt in den nächsten Tagen"
+        /// Guthaben, das bald verfügbar wird („Unterwegs“ heißt nur die Überweisung aufs Bankkonto). Ohne Zeitangabe: Stripe nennt
+        /// für dieses Guthaben kein Datum, und „in den nächsten Tagen“ widersprach dem Datum der Auszahlung darunter (Runde 5)
+        static let unterwegs = "Bald verfügbar"
         static let listeTitel = "Auszahlungen aufs Bankkonto"
         static let leer = "Noch keine Auszahlungen."
         static let mehr = "Mehr laden"

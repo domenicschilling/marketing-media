@@ -108,13 +108,22 @@
       "[verkaufen]",
       "& einlösen"
     ],
-    "sub": "Gutschein verkauft: Code und PDF gehen per Mail raus. Einlösen mit einem Tipp.",
+    "sub": "Gutschein verkauft: Code und PDF gehen per Mail raus. Code scannen, einlösen, fertig.",
     "groesse": 140,
     "handys": [
       {
         "datei": "a05b-gutschein-detail.png",
         "breite": 1000,
-        "y": 1250
+        "y": 1250,
+        "abdecken": [
+          {
+            "x": 60,
+            "y": 1528,
+            "w": 1200,
+            "h": 432,
+            "farbe": "#ffffff"
+          }
+        ]
       }
     ],
     "auszuege": [
@@ -135,14 +144,14 @@
       {
         "datei": "a05b-gutschein-detail.png",
         "quelle": {
-          "x": 44,
-          "y": 2120,
-          "w": 1232,
-          "h": 160
+          "x": 30,
+          "y": 2070,
+          "w": 1260,
+          "h": 245
         },
-        "x": 80,
-        "y": 2480,
-        "breite": 1160,
+        "x": 90,
+        "y": 2496,
+        "breite": 1140,
         "drehung": 2,
         "rund": 44
       }
@@ -153,7 +162,7 @@
     "ton": "hell",
     "ueberschrift": [
       "Bezahlt?",
-      "[Dein iPhone]",
+      "[Dein Handy]",
       "sagt Bescheid."
     ],
     "groesse": 140,
@@ -163,7 +172,7 @@
         "sperre": {
           "zeit": "9:41",
           "datum": "Freitag, 27. November",
-          "oben": 0.3
+          "oben": 0.14
         },
         "breite": 1080,
         "x": 120,
@@ -176,17 +185,17 @@
         "titel": "Zahlung eingegangen",
         "zeit": "jetzt",
         "text": "1.200,00 € · Rückenstück",
-        "x": 70,
-        "y": 2010,
-        "breite": 1180
+        "x": 179,
+        "y": 1570,
+        "breite": 1032
       },
       {
         "titel": "Auszahlung unterwegs",
         "zeit": "vor 2 Std.",
         "text": "1.130,00 € kommen voraussichtlich am 29.11. auf dein Konto.",
-        "x": 70,
-        "y": 2330,
-        "breite": 1180
+        "x": 179,
+        "y": 1800,
+        "breite": 1032
       }
     ]
   },
@@ -201,9 +210,17 @@
     "handys": [
       {
         "datei": "a06-auszahlungen.png",
-        "breite": 1250,
-        "y": 1250,
-        "x": 35
+        "breite": 1150,
+        "y": 1020,
+        "x": 48,
+        "abdecken": [
+          {
+            "x": 36,
+            "y": 430,
+            "w": 1248,
+            "h": 440
+          }
+        ]
       }
     ],
     "auszuege": [
@@ -215,9 +232,9 @@
           "w": 1240,
           "h": 336
         },
-        "x": 20,
-        "y": 1640,
-        "breite": 1280,
+        "x": 60,
+        "y": 1421,
+        "breite": 1200,
         "drehung": -3,
         "rund": 60
       }

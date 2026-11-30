@@ -179,7 +179,7 @@ struct KontoView: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(Texte.Konto.angemeldetAls).foregroundStyle(Color.tfLeise)
             // Ohne Zeilen-Grenze: Umbruch.email erlaubt den Umbruch vor „@“ und vor dem letzten Punkt (Audit meldete „abgeschnitten“)
-            Text(Umbruch.email(email)).foregroundStyle(Color.tfTinte)
+            Text(Umbruch.email(email, gross: schrift.isAccessibilitySize)).foregroundStyle(Color.tfTinte)
                 .fixedSize(horizontal: false, vertical: true)
             if let rolle {
                 Text(rolle).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)

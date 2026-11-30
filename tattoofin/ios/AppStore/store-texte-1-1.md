@@ -79,7 +79,7 @@ Gestaltet als Werbung: echtes iPhone mit echter App (lokaler Server, Beispielstu
 3. **Jede Zahlung im Blick** – Du siehst sofort, was bezahlt ist. Zeile „Jonas Keller · 1.200,00 € · Bezahlt“ vergrößert herausgezogen. (Bis Domenic über Klarna in der Demo entschieden hat: keine Zahlart-Chips, weil das Bild keine Zahlart zeigt; vorher „Karte, Apple Pay oder Raten*“)
 4. **Gutscheine verkaufen & einlösen** – Gutschein verkauft: Code und PDF gehen per Mail raus. Einlösen mit einem Tipp. Gutschein-Kopf (150,00 € · Code · Gültig) und „Jetzt einlösen“ herausgezogen.
 5. **Bezahlt? Dein iPhone sagt Bescheid.** – Mitteilung, sobald dein Kunde zahlt. Ruhiger Sperrbildschirm ohne fremde App-Symbole, zwei Mitteilungen mit den echten Server-Texten („Zahlung eingegangen · 1.200,00 € · Rückenstück“, „Auszahlung unterwegs · 1.130,00 € kommen voraussichtlich am 29.11. auf dein Konto.“).
-6. **Aufs eigene Konto** – Keine Provision pro Zahlung. Stripe zahlt direkt auf dein Bankkonto. Kachel „Verfügbar / Kommt in den nächsten Tagen“ vergrößert herausgezogen.
+6. **Aufs eigene Konto** – Keine Provision pro Zahlung. Stripe zahlt direkt auf dein Bankkonto. Kachel „Verfügbar / Bald verfügbar“ vergrößert herausgezogen.
 7. **Dein Team kassiert mit** – Eigene Zugänge für deine Artists: Sie kassieren mit der App. Team-Adressen (2 von 5) groß vorne, die Kasse einer Team-Adresse klein dahinter.
 8. **QR‑Code an die Theke** – Kunde scannt und zahlt selbst. Auch Anzahlungen. (Theken-QR im Vollbild, ab „Nordlicht Tattoo“)
 

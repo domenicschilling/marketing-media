@@ -177,7 +177,7 @@ Als behoben steht hier nur, was ein Foto zeigt oder eine Prüfung belegt. Fotos 
 |---|---|---|---|
 | 1 | Review-Notiz ohne Konto „Abo abgelaufen“ | behoben: Punkt 3 in `AppStore/README.md` (Adresse, Code, gesperrte Kasse, setzt sich bei jeder Anmeldung zurück). Vor dem Einreichen in App Store Connect nachsehen, dass die Notiz für 1.1 so drinsteht | README.md |
 | 2 | Kartenkante über dem Knopf am SE | behoben: „Kunde und Motiv“ ist nicht mehr im Scrollbereich. iPhone 17: feste Zeile über dem Knopf. SE: Symbol-Knopf links neben „Zahlungslink erstellen“ (sonst lag die unterste Ziffernreihe mit Einrichtungs-Zeile hinter der Zeile). Kein Verlauf mehr. Neue Pixelprüfung im Rundgang (Streifen über dem angehefteten Bereich muss einfarbig sein): 0 Funde, SE und iPhone 17, hell und dunkel | SE g-hell-03-kasse, g-dunkel-05-kasse-betrag; i17 g-hell-05-kasse-betrag; Log „KANTE“: leer |
-| 3 | SE größte Schrift: Betrag nach dem Tippen weg | behoben: Betrag oben angeheftet; Gebühr bei großer Schrift als „Gebühr des Anbieters ⓘ“ (ganzer Satz im Hinweis) | SE g-ax5-05-kasse-betrag |
+| 3 | SE größte Schrift: Betrag nach dem Tippen weg | **Korrektur Runde 5: nur teilweise behoben** – Betrag stand oben, aber unter dem Mindestbetrag stand ein roter Fehler im angehefteten Kopf und schob die Ziffern hinter den Knopf → Runde 5 | SE g-ax5-05-kasse-betrag |
 | 4 | Leere Flächen Bild 5, 6, 8 | behoben: Bild 5 Sperrbildschirm mit zwei Mitteilungen, Bild 6 Handy tiefer und Auszug breiter, Bild 8 Handy ab „NORDLICHT TATTOO“ | Kontaktbogen |
 | 5 | Zwei Wortmarken | behoben: überall die Logodatei, auf Gelb in Marine eingefärbt | Kontaktbogen |
 | 6 | Bild 7 belegt das Team nicht | behoben: Team-Adressen groß vorn, Kasse klein dahinter | 07-team |
@@ -187,12 +187,12 @@ Als behoben steht hier nur, was ein Foto zeigt oder eine Prüfung belegt. Fotos 
 | 10 | Mitteilungs-Schalter „an“ ohne iOS-Erlaubnis | behoben: Schalter aus und gesperrt, gespeicherter Wert bleibt; Geräteliste „In iOS nicht erlaubt“ | i17 g-hell-27-konto-unten1, g-hell-34-geraete |
 | 11 | Bild 2 Rand rechts | behoben: Handys tiefer, vorderes auf x 560 | 02-zahlungslink |
 | 12 | Umbrüche Unterzeilen | behoben: `text-wrap: balance`, „QR‑Code“ mit geschütztem Bindestrich, Bild 5 gekürzt | Kontaktbogen |
-| 13 | Bild 6 Kante unter der Karte | behoben: größerer Ausschnitt deckt die Kachel ganz ab | 06-auszahlung |
+| 13 | Bild 6 Kante unter der Karte | **Korrektur Runde 5: nicht behoben** – Kachelkante schaute in beiden Größen rechts unter der Karte hervor → Runde 5 | 06-auszahlung |
 | 14 | Store-Text Bild 2 | angeglichen; „WhatsApp“ im Bild entscheidet Domenic | store-texte-1-1.md |
-| 15 | E-Mail bricht am Bindestrich | behoben: Bindestrich in Adressen als U+2011 | SE g-ax5-31-team-unten1; Wortbruch-Prüfung 0 |
+| 15 | E-Mail bricht am Bindestrich | **Korrektur Runde 5: falsch behoben** – mit U+2011 brach die Adresse bei großer Schrift mitten im Wort („@nordlicht-t / attoo.de“); die Wortbruch-Prüfung kannte keine E-Mail-Zeilen → Runde 5 | SE g-ax5-31-team-unten1 |
 | 16 | „kein doppelter Zahlungslink“ zu absolut | beides: drei Nachsehversuche (sofort, nach 1,5 s, nach 3 s) und Satz abgeschwächt („findet einen schon angelegten Zahlungslink wieder“) | KasseView `schonErstellt`, store-texte |
 | 17 | `TFApiBase` auch im Release | behoben: nur in `#if DEBUG` | APIClient.swift |
-| 18 | Auszahlungen | „erste Auszahlung …“ nur ohne angekommene Auszahlung: behoben. Doppeltes Datum: **nicht nachvollziehbar** – die Kopfkachel zeigt nur Beträge, das Datum steht nur in der Zeile | i17 `g-hell-14-auszahlungen.png` |
+| 18 | Auszahlungen | „erste Auszahlung …“ nur ohne angekommene Auszahlung: behoben. **Korrektur Runde 5:** Die Zeitangabe stand doppelt („in den nächsten Tagen“ in der Kachel, „am 01.12.“ in der Zeile); „nicht nachvollziehbar“ war falsch → Runde 5 | i17 `g-hell-14-auszahlungen.png` |
 | 19 | Werbung: Überschriften-Stufen, „Übernehmen“ | **offen** (nach Aufwand zurückgestellt) | – |
 | 20 | Kasse „Diesen Monat …“ | behoben auf allen Geräten (steht unter Zahlungen); Spanne und Gebühr auf einem festen Platz; freie Höhe jetzt über dem Betrag statt vor „Kunde und Motiv“ | i17 g-hell-03-kasse; UI-Test prüft „Diesen Monat“ fehlt |
 | 21 | Anmeldung | behoben: nur noch „Neues Studio? Konto anlegen“, Überschrift in DM Sans | SE g-hell-01-anmelden |
@@ -205,3 +205,18 @@ Hinweise Runde 4 (ehrlich):
 - **Kasse, freie Höhe:** gerechnet als Höhe der Kasse minus angeheftete Leiste unten minus Inhalt. Eine genauere Fassung nach Bildschirm-Positionen schob auf dem iPhone 17 den Ziffernblock hinter „Kunde und Motiv“ (Kanten-Test rot) und wurde verworfen. Rest: Auf dem iPhone 17 bleibt unter dem Ziffernblock ein schmaler Streifen frei, auf dem SE steht die freie Höhe unter statt über dem Betrag. Kanten-Test grün auf beiden.
 - **E-Mail bei größter Schrift (iPhone 17):** Wegen des geschützten Bindestrichs (Punkt 15) bricht eine lange Adresse jetzt mitten im Wort statt am Bindestrich. Domenic entscheidet: so lassen oder bei Bedienungshilfe-Größen den Bindestrich-Umbruch wieder erlauben.
 - **StoreKit-Test:** Auf frisch gelöschten Simulatoren hängt der Testkauf beim ersten Versuch (Umgebung, nicht App). Nach Neustart des Simulators grün (3/3 auf beiden Geräten).
+
+## Fünfte Abnahme (29./30.11.2026) – Nachbesserung
+
+| Nr. | Befund | Stand | Foto-Beleg |
+|---|---|---|---|
+| R5-1 | Bild 5: Sperrbildschirm ~320 px zu tief (margin-top fiel durch `.sperre`) | behoben: `.sperre` mit `display:flow-root` und `padding-top`; Statusleiste (Signal, WLAN, Akku; die Uhr ist die große Uhr); Mitteilungen im Bildschirm; Überschrift „Dein Handy sagt Bescheid.“ | `05-mitteilung.png` (6,9 und 6,5) |
+| R5-2 | README Schritt 8/9 | behoben: `POST /api/admin/app-demo-abgelaufen` und `APP_REVIEW_ABGELAUFEN_EMAIL` mit Live-Prüfung | `AppStore/README.md` |
+| R5-3 (alt 3) | SE AX5: roter Fehler im Kopf, Ziffern hinter dem Knopf | behoben: Kopf zeigt bei AX nur den Betrag; rot nur über 20.000 €, darunter grau und Knopf aus; am SE mit AX stehen Einrichtung und Art unter den Ziffern. Test `testGroessteSchriftZwischenstaende` prüft nach 2/25/250 alle 12 Tasten (SE und iPhone 17 grün). Rest: die graue Grenzen-Zeile beginnt unter dem Knopf und ist per Scrollen lesbar | `k-ax5-2`, `k-ax5-25`, `k-ax5-250` (SE) |
+| R5-4 (alt 13) | Bild 6 Kachelkante | behoben: Kachel übermalt (inkl. Überschrift darunter), Handy höher, rechter Rand ~55 px | `06-auszahlung.png` (6,9 und 6,5) |
+| R5-5 | Bild 4 Textreste um den Knopf | behoben: Bereich abgedeckt, gleichmäßiger Rand, Unterzeile „Code scannen, einlösen, fertig.“ | `04-gutscheine.png` |
+| R5-6 (alt 15) | E-Mail bricht bei AX mitten im Wort | behoben: bei AX normaler Bindestrich (Umbruch nach „-“), Umbruchstelle vor „@“ und letztem „.“; Wortbruch-Prüfung kennt jetzt E-Mail-Zeilen (alte Fotos: 22 Funde, neue: 0) | Wortbruch i17 0, SE 0 |
+| R5-7 (alt 18) | Auszahlungen: Zeitangabe doppelt | behoben: Kachel „Bald verfügbar“ ohne Zeitangabe, Datum nur in der Zeile. Ein Datum in der Kachel geht nicht ehrlich: Stripe liefert für das ausstehende Guthaben kein Datum | i17 `g-hell-14-auszahlungen.png` |
+| R5-8 | Befunde 3, 13, 15, 18 | ehrlich korrigiert (oben im Abschnitt „Vierte Abnahme“) | – |
+
+Hinweise Runde 5: Klarna-Demozahlung (`app-demo.mjs`) nicht angefasst (braucht OK). Build-Nummer unverändert (wartet auf Domenics Antwort zu Build 4). Kontaktblätter zum Zeigen ohne die 2 Fotos mit Debug-Abschnitt (Konto unten 3, hell/dunkel).

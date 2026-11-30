@@ -37,13 +37,24 @@ function band() {
 }
 const BAND = "data:image/svg+xml;base64," + Buffer.from(band()).toString("base64");
 
+// Statusleiste des Sperrbildschirms: rechts Netz, WLAN, Akku (auf dem Sperrbildschirm steht die Uhrzeit groß, nicht oben links)
+function statusleiste(breite) {
+  const h = Math.round(breite * .036), top = Math.round(breite * .035 + breite * .085 / 2 - h / 2);
+  const balken = [0.4, 0.6, 0.8, 1].map((f, i) => `<rect x="${i * 9}" y="${24 * (1 - f)}" width="6" height="${24 * f}" rx="1.5"/>`).join("");
+  return `<div class="status" style="top:${top}px;right:${Math.round(breite * .09)}px;height:${h}px">
+<svg viewBox="0 0 33 24" height="${h}"><g fill="#fff">${balken}</g></svg>
+<svg viewBox="0 0 30 24" height="${h}"><g fill="#fff"><path d="M15 21.5l4.2-4.3a6 6 0 0 0-8.4 0z"/><path d="M15 12.6a10.5 10.5 0 0 1 7.4 3l2.2-2.2a13.6 13.6 0 0 0-19.2 0l2.2 2.2a10.5 10.5 0 0 1 7.4-3z"/><path d="M15 6.2c4.6 0 8.7 1.8 11.7 4.8l2.2-2.2A19.7 19.7 0 0 0 15 3.1 19.7 19.7 0 0 0 1.1 8.8l2.2 2.2C6.3 8 10.4 6.2 15 6.2z"/></g></svg>
+<svg viewBox="0 0 46 24" height="${h}"><rect x="1" y="2" width="38" height="20" rx="6" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2"/><rect x="4" y="5" width="32" height="14" rx="3.5" fill="#fff"/><rect x="41.5" y="8.5" width="3" height="7" rx="1.5" fill="rgba(255,255,255,.45)"/></svg></div>`;
+}
+
 function handy(datei, { breite = 980, x = (W - 980) / 2, y = 1000, drehung = 0, z = 2 } = {}) {
   const h = Math.round(breite * 2868 / 1320);
   const rand = Math.round(breite * 0.032), radius = Math.round(breite * 0.155);
   return `<div class="handy" style="left:${x}px;top:${y}px;width:${breite + 2 * rand}px;height:${h + 2 * rand}px;border-radius:${radius + rand}px;padding:${rand}px;transform:rotate(${drehung}deg);z-index:${z}">
   <span class="knopf l1"></span><span class="knopf l2"></span><span class="knopf l3"></span><span class="knopf r1"></span>
-  ${arguments[1]?.sperre ? `<div class="sperre" style="border-radius:${radius}px"><div class="uhr-datum" style="font-size:${Math.round(breite * .045)}px;margin-top:${Math.round(breite * (arguments[1].sperre.oben ?? .2))}px">${esc(arguments[1].sperre.datum)}</div><div class="uhr" style="font-size:${Math.round(breite * .24)}px">${esc(arguments[1].sperre.zeit)}</div></div>`
+  ${arguments[1]?.sperre ? `<div class="sperre" style="border-radius:${radius}px;padding-top:${Math.round(breite * (arguments[1].sperre.oben ?? .2))}px">${statusleiste(breite)}<div class="uhr-datum" style="font-size:${Math.round(breite * .045)}px">${esc(arguments[1].sperre.datum)}</div><div class="uhr" style="font-size:${Math.round(breite * .24)}px">${esc(arguments[1].sperre.zeit)}</div></div>`
     : `<img src="data:image/png;base64,${b64(path.join(quelle, datei))}" style="border-radius:${radius}px;${arguments[1]?.ab ? `object-position:0 ${-Math.round(arguments[1].ab * breite / 1320)}px` : ""}" alt="">`}
+  ${(arguments[1]?.abdecken || []).map((a) => `<span class="deck" style="left:${rand + a.x * breite / 1320}px;top:${rand + a.y * breite / 1320}px;width:${a.w * breite / 1320}px;height:${a.h * breite / 1320}px;background:${a.farbe || "#fff9ec"}"></span>`).join("")}
   ${(arguments[1]?.markierung || []).map((m) => `<span class="mark" style="left:${rand + m.x * breite / 1320}px;top:${rand + m.y * breite / 1320}px;width:${m.w * breite / 1320}px;height:${m.h * breite / 1320}px"></span>${m.text ? `<span class="marktext" style="left:${m.tx != null ? rand + m.tx * breite / 1320 : rand + (m.x + m.w) * breite / 1320 - 20}px;top:${rand + (m.ty ?? m.y) * breite / 1320 - 70}px">${esc(m.text)}</span>` : ""}`).join("")}
   <span class="insel" style="width:${Math.round(breite * .29)}px;height:${Math.round(breite * .085)}px;top:${rand + Math.round(breite * .035)}px"></span></div>`;
 }
@@ -80,6 +91,9 @@ h1 em{font-style:normal;color:${dunkel ? CREME : CREME};text-shadow:7px 7px 0 ${
 .knopf{position:absolute;background:#2b3440;border-radius:6px;width:10px}
 .knopf.l1{left:-8px;top:12%;height:5%}.knopf.l2{left:-8px;top:20%;height:8%}.knopf.l3{left:-8px;top:30%;height:8%}.knopf.r1{right:-8px;top:24%;height:12%}
 .sperre{width:100%;height:100%;background:radial-gradient(120% 70% at 50% 10%, #35587d 0%, ${NAVY} 45%, ${NACHT} 100%);color:#fff;text-align:center;font-family:-apple-system,"SF Pro Display",DMSans,sans-serif}
+.sperre{position:relative;display:flow-root}
+.sperre .status{position:absolute;display:flex;gap:14px;align-items:center}
+.handy .deck{position:absolute;z-index:1}
 .sperre .uhr-datum{font-weight:600;opacity:.92}.sperre .uhr{font-weight:700;line-height:1;letter-spacing:-2px}
 /* Mitteilungen wie auf dem Sperrbildschirm: Titel Semibold, ohne Glanz (Abnahme 1.1, Runde 4) */
 .mit{position:absolute;z-index:7;background:rgba(246,246,248,.96);border-radius:56px;padding:38px 44px;display:flex;gap:30px;align-items:flex-start;box-shadow:0 30px 80px rgba(10,20,35,.35);color:#111;font-family:-apple-system,"SF Pro Text",DMSans,sans-serif}

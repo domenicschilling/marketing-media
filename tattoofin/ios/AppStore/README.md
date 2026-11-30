@@ -45,9 +45,14 @@ Alles hier ist ein **Entwurf**. Eingereicht wird erst nach Domenics Freigabe. Vo
    App-Abschnitten „Dein Studio in der App“ und „Werbung“).
    Vorher die Bestandskunden über den neuen Unterauftragsverarbeiter Apple (Push-Mitteilungen, AVV Anlage 3) informieren, 14 Tage vorher (§ 4 Abs. 2 AVV).
 8. Demo-Studio anlegen: `POST /api/admin/app-demo` mit `{ "email": "<Review-Adresse>" }` (Admin-Token). Die Antwort nennt die Studio-ID.
+   Danach das Prüf-Studio mit **abgelaufenem** Abo anlegen (Apple 2.1 vom 16.11.2026): `POST /api/admin/app-demo-abgelaufen` mit
+   `{ "email": "app-review-abgelaufen@tattoofin.de" }` (Admin-Token). Die Antwort nennt die Adresse für Schritt 9.
 9. In Netlify setzen: `APP_REVIEW_EMAIL` (z. B. `app-review@tattoofin.de`), `APP_REVIEW_CODE` (6 Ziffern, frei gewählt), `APP_REVIEW_STUDIO_ID`
    (aus Schritt 8) und `APP_REVIEW_REG_EMAIL` (zweite Adresse nur für „Konto anlegen“, z. B. `app-review-neu@tattoofin.de`, gleicher Code,
    muss sich von `APP_REVIEW_EMAIL` unterscheiden). Die Mails an das Prüf-Studio gehen an diese Adresse (eigenes Postfach).
+   Dazu `APP_REVIEW_ABGELAUFEN_EMAIL` (Adresse aus dem zweiten Aufruf in Schritt 8, gleicher Code, muss sich von den beiden anderen
+   unterscheiden). Ohne diese Variable scheitert die Anmeldung genau mit dem Konto, das Apple verlangt hat.
+   Danach einmal in der App damit anmelden: Die Kasse muss „Dein Abo ist abgelaufen“ zeigen.
 10. App Store Server Notifications **V2** für Production **und** Sandbox auf `https://tattoofin.de/api/apple/benachrichtigung` eintragen.
 11. Release-Build einmal komplett gegen das Live-System testen (TestFlight mit Sandbox-Konto): Konto anlegen mit dem Registrier-Zugang, Sandbox-Kauf,
     Kasse im Testmodus („Testzahlung auslösen“), Konto kündigen und löschen; Anmelden mit dem Demo-Zugang, Kasse, Gutscheine, Auszahlungen, Abmelden.

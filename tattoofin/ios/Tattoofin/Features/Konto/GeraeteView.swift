@@ -107,7 +107,7 @@ struct GeraeteView: View {
             Text([g.plattformText, g.modell.flatMap { $0.range(of: #"^[A-Za-z]+\d+,\d+$"#, options: .regularExpression) == nil ? $0 : nil }]
                     .compactMap { $0 }.joined(separator: " · "))
                 .font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
-            if let e = g.email { Text(Texte.Geraete.angemeldetMit(Umbruch.email(e))).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise) }
+            if let e = g.email { Text(Texte.Geraete.angemeldetMit(Umbruch.email(e, gross: schrift.isAccessibilitySize))).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise) }
             // Der Server schreibt „zuletzt aktiv“ höchstens stündlich; dieses Gerät ist gerade in Benutzung
             if g.diesesGeraet == true {
                 Text(Texte.Geraete.geradeAktiv).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
