@@ -344,7 +344,7 @@ export function publicConfig() {
 //   Gratis ab Annahme der Einladung 1 Kalendermonat, einschließlich des Tages „bisTag“ (gleicher Kalendertag im Folgemonat, bei kürzerem
 //   Monat dessen letzter Tag). Ende = 00:00 Uhr deutscher Zeit am Tag danach. Beispiel: Annahme 03.12.2026 → gratis bis einschließlich 03.01.2027.
 //   7 Tage vor dem Ende: Mail mit dem Angebot „weiter zum normalen Preis“ (Paket Monatlich, 49,90 € inkl. MwSt., Karte im Stripe-Checkout,
-//   ohne Testwoche). Ab dem Ende: das Studio verkauft nichts mehr (Zahlungslinks, Zahlseite/QR, Gutschein-Shop: domain.darfKassieren).
+//   ohne Testwoche; wer im Gratismonat bestellt, zahlt erst nach dessen Ende, Domenic 03.12.2026). Keine Mail am Ende (nur Einladung + Erinnerung). Ab dem Ende: das Studio verkauft nichts mehr (Zahlungslinks, Zahlseite/QR, Gutschein-Shop: domain.darfKassieren).
 //   Anmelden, Auszahlungen, Erstattungen und das Einlösen verkaufter Gutscheine bleiben. Das ist KEINE Abo-Sperre (aboPflichtig ist falsch).
 //   Bestellt das Studio, wird es ein normales Monatlich-Studio (zahlart abo) und ab dann gilt die normale Abo-Sperre.
 //   s.gratismonat = { code, seit, bisTag, ende, sondervereinbarung, erinnertAm, abgelaufenAm, weiterAm }
@@ -367,10 +367,14 @@ const tagText = (tag) => { const [j, m, d] = String(tag).split("-"); return `${d
 // Wortlaut der Sondervereinbarung (Entscheidung Ultron 03.12.2026: in der Einladung, keine neue allgemeine Vertragsfassung, keine Haftungsklausel).
 // Wird bei der Anmeldung angezeigt, mit dem Vertrag gespeichert (s.vertrag.sondervereinbarung) und in der Anmelde-Mail genannt.
 // Bei inhaltlicher Änderung Version hochzählen.
-export const SONDERVEREINBARUNG_VERSION = "gratismonat-v1";
+export const SONDERVEREINBARUNG_VERSION = "gratismonat-v2";
+// bisTag null = Fassung ohne Datum für die Einladungs-Mail (das Datum steht erst bei der Annahme fest)
 export const sondervereinbarungText = (bisTag) =>
-  `Sondervereinbarung zu deiner Einladung (gilt vor § 5 des Vertrags): Tattoofin ist für dein Studio kostenlos bis einschließlich ${tagText(bisTag)}. ` +
-  "Du hinterlegst kein Zahlungsmittel. Die kostenlose Nutzung endet an diesem Tag automatisch, ohne dass du kündigen musst, und es entstehen keine Kosten. " +
+  "Sondervereinbarung zu deiner Einladung (gilt vor § 5 des Vertrags): " +
+  (bisTag ? `Tattoofin ist für dein Studio kostenlos bis einschließlich ${tagText(bisTag)}. ` : "Tattoofin ist für dein Studio 1 Monat kostenlos, ab dem Tag, an dem du die Einladung annimmst (das genaue Datum siehst du bei der Anmeldung). ") +
+  "Du hinterlegst dafür kein Zahlungsmittel. Die Gebühren von Stripe für die Zahlungen deiner Kunden zahlst du auch im Gratismonat selbst, direkt an Stripe. " +
+  "Die kostenlose Nutzung endet automatisch, ohne dass du kündigen musst, und Tattoofin berechnet dir dafür nichts. " +
   "Danach kannst du keine neuen Zahlungen mehr annehmen (Zahlungslinks, Zahlseite, QR-Code und Gutschein-Verkauf). Einloggen, Auszahlungen, Erstattungen " +
   "und das Einlösen schon verkaufter Gutscheine bleiben möglich. Weiter geht es nur, wenn du selbst bestellst: Paket Monatlich zu " +
-  `${(Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100) / 100).toFixed(2).replace(".", ",")} € im Monat inkl. MwSt., monatlich kündbar.`;
+  `${(Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100) / 100).toFixed(2).replace(".", ",")} € im Monat inkl. MwSt., monatlich kündbar. ` +
+  "Bestellst du schon im Gratismonat, zahlst du den ersten Monat erst nach dem Gratismonat.";

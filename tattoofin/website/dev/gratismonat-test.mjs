@@ -44,8 +44,11 @@ const ein = await admin("einladen", { art: "gratismonat", email: EMAIL.toUpperCa
 const einMail = mailsAn(EMAIL, /Einladung zu Tattoofin/);
 check(ein.status === 200 && ein.data.gesendet === true && einMail.length === 1, "Einladung gesendet (E-Mail klein geschrieben)", ein.data);
 check([].concat(einMail[0]?.bcc || []).includes(ADMIN), "Einladung: Kopie (Bcc) an den Admin", einMail[0]?.bcc);
-check(/Sondervereinbarung/.test(einMail[0]?.html || "") && /49,90/.test(einMail[0]?.html || "") && /ohne Kündigung/.test(einMail[0]?.html || "") && !/Klarna|Raten/i.test(einMail[0]?.html.replace(/kein Kreditgeber/, "") || ""),
-  "Einladungs-Mail: Sondervereinbarung, Preis danach, endet ohne Kündigung, kein Raten-/Klarna-Versprechen");
+const eh = einMail[0]?.html || "";
+check(eh.includes(config.sondervereinbarungText(null).replace(/^Sondervereinbarung zu deiner Einladung \(gilt vor § 5 des Vertrags\): /, "")) && /49,90/.test(eh) && /ohne dass du kündigen musst/.test(eh) && /auch im Gratismonat selbst/.test(eh),
+  "Einladungs-Mail: Sondervereinbarung vollständig (Preis danach, endet ohne Kündigung, Stripe-Gebühren immer selbst)");
+check(["Ratenzahlung mit Klarna*", "Anzahlungen", "Zahlungslinks per WhatsApp", "QR-Code", "Gutschein-Shop", "iPhone-App"].every((x) => eh.includes(x)) && eh.includes("Achtung! Kreditaufnahme kostet Geld.") && eh.includes("Vertragspartner der Raten ist Klarna"),
+  "Einladungs-Mail: alle Funktionen (Klarna*, Anzahlung, Links, QR, Gutscheine, App) + Klarna-Fußnote mit Warnsatz");
 const code = ein.data.code;
 const liste = await admin("einladungen");
 check(liste.status === 200 && liste.data.some((x) => x.email === EMAIL && x.gesendet && !x.benutzt), "Admin-Liste der Einladungen");
@@ -72,7 +75,7 @@ check(s.vertrag.bestaetigung?.version === "v2-einladung" && s.vertrag.bestaetigu
 const startJs = fs.readFileSync(new URL("../public/js/start.js", import.meta.url), "utf8");
 check(startJs.includes(JSON.stringify(config.ZUSTIMMUNG_KNOPF_EINLADUNG.text)), "start.js zeigt genau den gespeicherten Zustimmungssatz");
 const willkommen = mailsAn(EMAIL, /Willkommen/);
-check(willkommen.length === 1 && willkommen[0].html.includes("Deine Sondervereinbarung") && [].concat(willkommen[0].bcc || []).includes(ADMIN), "Anmelde-Mail nennt die Sondervereinbarung, Kopie an den Admin");
+check(willkommen.length === 1 && /Gratismonat: kostenlos bis einschließlich/.test(willkommen[0].html) && !willkommen[0].bcc, "Anmelde-Mail: Standard-Mail, Paket-Zeile nennt den Gratismonat (keine Extra-Kopie)");
 check(mailsAn(ADMIN, /Gratismonat/).length === 1, "Admin-Mail „Neuer Abschluss (Einladung mit Gratismonat)“");
 check((await post("/api/signup", { ...basis, einladung: code, email: "x2@example.com" })).status === 400, "Code nur einmal nutzbar");
 check(!config.aboPflichtig(s) && !config.aboGesperrt(s) && config.paketVon(s).id === "gratismonat" && /Gratismonat/.test(config.aboNichtBetroffenGrund(s)), "Abo-Sperre trifft das Studio nicht, Paket „Gratismonat“");
@@ -129,10 +132,9 @@ check(!shop.data?.aktiv, "Gutschein-Verkauf: aus", shop.status);
 const einl = await post(`/api/portal/gutschein/${gz.id}/einloesen`, { notiz: "nach Ablauf" }, cookie);
 check(einl.status === 200 && einl.data.gutschein?.status === "eingeloest", "Verkaufter Gutschein lässt sich nach dem Ende einlösen", einl);
 await admin("jobs", {});
-const vorbei = mailsAn(EMAIL, /ist vorbei/);
-check(vorbei.length === 1 && [].concat(vorbei[0].bcc || []).includes(ADMIN) && /\/api\/weiter\?/.test(vorbei[0].html), "Ablauf-Mail (mit Weiter-Knopf), Kopie an den Admin");
+check(!mailsAn(EMAIL, /vorbei/).length && (await getStudio(s.id)).gratismonat.abgelaufenAm, "Am Ende keine Mail (nur Einladung + Erinnerung), Ablauf vermerkt");
 await admin("jobs", {});
-check(mailsAn(EMAIL, /ist vorbei/).length === 1 && (await getStudio(s.id)).status === "live", "Ablauf-Mail nur einmal, Status bleibt (keine Kündigung nötig)");
+check((await getStudio(s.id)).status === "live", "Status bleibt (keine Kündigung nötig)");
 const abos = await admin("abos-abgleichen", { ausfuehren: false });
 check(abos.status === 200 && !(abos.data.zeilen || []).some((z) => z.studioId === s.id && z.urteil === "sperren"), "Abo-Abgleich: Gratismonat-Studio wird nie gesperrt");
 
@@ -158,7 +160,7 @@ const portal4 = await req("/api/portal", {}, cookie);
 check(portal4.data.studio.gratismonat === null && portal4.data.studio.kannKassieren === true, "Dashboard: keine Gratismonat-Karte mehr");
 check((await post("/api/portal/weiter", {}, cookie)).status === 409, "Zweites „Weiter“ → 409 (kein zweites Abo)");
 await admin("jobs", {});
-check(mailsAn(EMAIL, /Gratismonat/).length === 2, "Keine weiteren Gratismonat-Mails nach der Bestellung");
+check(mailsAn(EMAIL, /Gratismonat/).length === 1, "Nur eine Gratismonat-Mail an das Studio (die Erinnerung)");
 
 console.log("Unverändert: Testwoche für normale Anmeldungen");
 delete process.env.TF_JETZT;
@@ -167,6 +169,28 @@ const csN = Object.values((await mockState()).sessions).at(-1);
 check(normal.status === 200 && Number(csN.subscription_data?.trial_period_days) === config.CFG.testTage && !csN.metadata?.gratismonat, "Paket Monatlich ohne Einladung: weiter mit Testwoche (7 Tage)", csN?.subscription_data);
 const fremd = await post("/api/signup", { ...basis, email: "fremd@example.com", einladung: ansehen.data.code });
 check(fremd.status === 400, "Einladung gilt nur für ihre E-Mail-Adresse (auch nicht gesendete)");
+
+console.log("Bestellung IM Gratismonat: erste Abbuchung erst nach dem Gratismonat");
+const ein3 = await admin("einladen", { art: "gratismonat", email: "frueh@example.com", firma: "Früh Besteller", senden: false });
+const an3 = await post("/api/signup", { ...basis, email: "frueh@example.com", firma: "Früh Besteller", einladung: ein3.data.code });
+const s3id = new URL(BASE + an3.data.url).searchParams.get("id");
+const w3 = await post("/api/portal/weiter", {}, an3.cookie);
+const cs3 = Object.values((await mockState()).sessions).at(-1);
+let s3 = await getStudio(s3id);
+check(w3.status === 200 && Number(cs3.subscription_data?.trial_end) === Math.floor(Date.parse(s3.gratismonat.ende) / 1000) && !cs3.subscription_data?.trial_period_days && cs3.payment_method_collection === "always",
+  "Checkout im Gratismonat: Abo startet erst am Gratisende (trial_end = Ende), keine Testwoche, Karte wird hinterlegt", cs3?.subscription_data);
+check(/heute 0 €, die erste Monatszahlung am /.test(cs3.custom_text?.submit?.message || ""), "Checkout-Text: heute 0 €, erste Zahlung nach dem Gratismonat", cs3.custom_text?.submit?.message);
+await fetch(w3.data.url, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ pm: "card" }) });
+await wait(400);
+s3 = await getStudio(s3id);
+check(s3.zahlart === "abo" && s3.stripe.subscriptionId && s3.testBis === s3.gratismonat.ende && !s3.bezahltAm && s3.testErinnert, "Bestellt: Abo läuft ab Gratisende, noch nichts bezahlt, keine Testwochen-Erinnerung", { testBis: s3.testBis, ende: s3.gratismonat.ende });
+check(!mailsAn("frueh@example.com", /Paket Monatlich läuft/).length && domain.darfKassieren({ ...s3, stripe: { ...s3.stripe, accountId: "a", chargesEnabled: true }, strasse: "x", ort: "y", status: "live" }), "Noch keine „läuft“-Mail; Kassieren geht weiter");
+const jobs3 = await admin("jobs", {});
+check(!mailsAn("frueh@example.com", /Testwoche/).length, "Keine Testwochen-Mails", jobs3.data);
+await fetch(`${STRIPE}/mock/abo-rechnung/${s3.stripe.subscriptionId}?ergebnis=bezahlt&betrag=4990`, { method: "POST" });
+await wait(400);
+s3 = await getStudio(s3id);
+check(s3.bezahltAm && mailsAn("frueh@example.com", /Paket Monatlich läuft/).length === 1, "Erste Zahlung nach dem Gratismonat → „Paket Monatlich läuft“", { bezahltAm: s3.bezahltAm });
 
 console.log("Kündigung im Gratismonat");
 const ein2 = await admin("einladen", { art: "gratismonat", email: "kuendiger@example.com", firma: "Kündiger", senden: false });

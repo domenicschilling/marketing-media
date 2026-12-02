@@ -806,8 +806,8 @@ export async function geplanteInfoMails(jetztD = new Date()) {
   return out;
 }
 
-// Einladung mit Gratismonat (03.12.2026, config.mjs): 7 Tage vor dem Ende einmal das Angebot „weiter zum normalen Preis“, am Ende einmal
-// „Gratismonat vorbei“. Beide Mails an das Studio mit Kopie (Bcc) an den Admin. Nur Studios, die noch im Gratismonat sind (nach „weiter“
+// Einladung mit Gratismonat (03.12.2026, config.mjs): 7 Tage vor dem Ende einmal das Angebot „weiter zum normalen Preis“ an das Studio mit
+// Kopie (Bcc) an den Admin. Am Ende keine Mail (Domenic 03.12.: nur Einladung + Erinnerung), nur Vermerk und Protokoll. Nur Studios, die noch im Gratismonat sind (nach „weiter“
 // ist zahlart abo), nie Demo-Studios. Merker in s.gratismonat (erinnertAm, abgelaufenAm), damit jede Mail nur einmal rausgeht.
 export async function gratismonatJobs(heute = jetzt()) {
   const out = [];
@@ -817,7 +817,6 @@ export async function gratismonatJobs(heute = jetzt()) {
     if (tageBis <= 0) {
       if (s.gratismonat.abgelaufenAm) continue;
       s.gratismonat.abgelaufenAm = now(); await saveStudio(s);
-      await notifyKopie(s, mails.gratismonatVorbei(s, { weiterUrl: gratisWeiterUrl(s) }));
       await log("gratismonat-abgelaufen", { studioId: s.id, ende: s.gratismonat.ende });
       out.push(["gratismonat-abgelaufen", s.firma]);
     } else if (tageBis <= GRATIS_ERINNERUNG_TAGE && !s.gratismonat.erinnertAm) {
@@ -837,7 +836,10 @@ export async function notifyKopie(s, mail) {
 // Knopf „Weiter für 49,90 €“ in den Mails: signierter Link (60 Tage), legt den Stripe-Checkout an (netlify/functions/weiter.mjs)
 export const gratisWeiterUrl = (s) => `${CFG.siteUrl}/api/weiter?id=${s.id}&t=${zweckToken(s.id, "weiter", 60 * 24)}`;
 const PAKET_MONATLICH = "Tattoofin Paket Monatlich";
-// Weitermachen nach (oder im) Gratismonat: Abo Paket Monatlich auf dem DSX-Konto, OHNE Testwoche, erste Monatszahlung sofort.
+// Weitermachen nach (oder im) Gratismonat: Abo Paket Monatlich auf dem DSX-Konto, OHNE Testwoche. Bestellung im Gratismonat: erste Abbuchung
+// erst am Ende des Gratismonats (Domenic 03.12.2026: „erst nach gratis“), technisch Stripe-Abo mit trial_end = Gratisende. Stripe verlangt
+// dafür mindestens 48 Stunden Vorlauf → in den letzten 2 Tagen beginnt die Bezahlung 49 Stunden nach der Bestellung (nie früher als das Ende).
+// Nach dem Gratismonat: erste Monatszahlung sofort.
 // Das Stripe-Konto des Studios (Connect) bleibt unverändert. Abschluss im Webhook (gratismonatWeiterAbschliessen).
 export async function gratisWeiterCheckout(s) {
   if (!istGratismonat(s) || !LAUFENDE_STATUS.includes(s.status)) throw new HttpError(409, "Für dein Studio gibt es kein offenes Angebot.");
@@ -845,6 +847,9 @@ export async function gratisWeiterCheckout(s) {
   if (s.stripe.customerId !== kunde.id) { s.stripe.customerId = kunde.id; await saveStudio(s); }
   await stripe("POST", `/customers/${s.stripe.customerId}`, { invoice_settings: { footer: `${CFG.firma} · ${CFG.adresse} · USt-IdNr. ${CFG.ustid}` } });
   const preis = `${euro(Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100))} im Monat inkl. MwSt.`;
+  const ende = Date.parse(s.gratismonat?.ende || "");
+  const start = ende > jetzt().getTime() ? Math.max(ende, jetzt().getTime() + 49 * 3600e3) : 0;
+  const startTag = start ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(start)) : "";
   const session = await stripe("POST", "/checkout/sessions", {
     // Klarna ist für B2B-Käufe laut Klarna-Regeln nicht erlaubt (Studios kaufen als Unternehmer).
     excluded_payment_method_types: ["klarna"],
@@ -857,13 +862,15 @@ export async function gratisWeiterCheckout(s) {
         product_data: { name: PAKET_MONATLICH, description: "Zahlungsstruktur, Studio-Portal, Studio Kit und Betreuung. Keine Provision, monatlich kündbar." },
       },
     }],
-    subscription_data: { description: PAKET_MONATLICH, metadata: { studioId: s.id, typ: "abo", paket: "monatlich", gratismonat: "1" } },
+    subscription_data: { description: PAKET_MONATLICH, metadata: { studioId: s.id, typ: "abo", paket: "monatlich", gratismonat: "1" },
+      ...(start ? { trial_end: Math.floor(start / 1000), trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}) },
+    ...(start ? { payment_method_collection: "always" } : {}),
     customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true },
-    custom_text: { submit: { message: `Du bestellst Tattoofin Paket Monatlich: ${preis}, die erste Monatszahlung heute. Monatlich kündbar. Es gilt der Vertrag auf ${CFG.siteUrl.replace(/^https?:\/\//, "")}/vertrag.html. Dein Zahlungskonto bei Stripe bleibt, wie es ist.` } },
+    custom_text: { submit: { message: `Du bestellst Tattoofin Paket Monatlich: ${preis}, ${start ? `heute 0 €, die erste Monatszahlung am ${startTag} nach deinem Gratismonat` : "die erste Monatszahlung heute"}. Monatlich kündbar. Die Gebühren von Stripe für Kundenzahlungen zahlst du direkt an Stripe. Es gilt der Vertrag auf ${CFG.siteUrl.replace(/^https?:\/\//, "")}/vertrag.html. Dein Zahlungskonto bei Stripe bleibt, wie es ist.` } },
     metadata: { studioId: s.id, typ: "abo", paket: "monatlich", gratismonat: "1" },
     success_url: `${CFG.siteUrl}/app.html?weiter=1#start`,
     cancel_url: `${CFG.siteUrl}/app.html#start`,
-  }, { idempotencyKey: `cs-gratis-weiter-${s.id}-${new Date().toISOString().slice(0, 13)}` });
+  }, { idempotencyKey: `cs-gratis-weiter-${s.id}-${new Date().toISOString().slice(0, 13)}${start ? "-t" : ""}` });
   await log("gratismonat-weiter-checkout", { studioId: s.id, sessionId: session.id });
   return session.url;
 }
@@ -877,7 +884,16 @@ export async function gratismonatWeiterAbschliessen(s, session) {
     version: CFG.vertragVersion, akzeptiertAm: now(), name: vorher?.name || s.inhaber || "", art: "checkout-weiter", vertrag: true, avv: true, unternehmer: true, kmu: true,
     modell: "kauf", paket: "monatlich", preisNetto: null, monatNetto: CFG.monatNetto, testTage: null, provisionProzent: null, checkoutSessionId: session.id || null,
   };
-  s.paket = "monatlich"; s.zahlart = "abo"; s.monatNetto = CFG.monatNetto; s.testTage = null; s.bezahltAm = now();
+  s.paket = "monatlich"; s.zahlart = "abo"; s.monatNetto = CFG.monatNetto; s.testTage = null;
+  // Bestellt im Gratismonat: Abo startet „trialing“ bis zum Gratisende (0 € heute). Wie die Testwoche als testBis ohne bezahltAm vermerkt, damit
+  // invoice.paid die erste echte Zahlung erkennt (Mail „Paket Monatlich läuft“). testErinnert sofort gesetzt: keine Testwochen-Erinnerung.
+  let zahltAb = null;
+  if (subId && !(session.amount_total > 0)) {
+    try { const sub = await stripe("GET", "/subscriptions/" + subId); if (sub.status === "trialing" && sub.trial_end) zahltAb = new Date(sub.trial_end * 1000).toISOString(); }
+    catch (e) { await log("gratismonat-weiter-abo-lesen-fehler", { studioId: s.id, fehler: e.message }); }
+    if (!zahltAb && s.gratismonat?.ende) zahltAb = s.gratismonat.ende;
+  }
+  if (zahltAb) { s.testBis = zahltAb; s.testErinnert = now(); delete s.bezahltAm; } else s.bezahltAm = now();
   // Im Gratismonat gekündigt und dann doch bestellt: Die Bestellung gilt, die alte Kündigung ist damit erledigt
   if (s.status === "gekuendigt" && s.kuendigung && !s.kuendigung.durchAnbieter) { s.kuendigungAlt = [...(s.kuendigungAlt || []), s.kuendigung]; s.status = s.kuendigung.vorherStatus || "einrichtung"; delete s.kuendigung; }
   s.stripe = { ...(s.stripe || {}), subscriptionId: subId || null };
@@ -887,8 +903,9 @@ export async function gratismonatWeiterAbschliessen(s, session) {
     try { const inv = await stripe("GET", "/invoices/" + (typeof session.invoice === "string" ? session.invoice : session.invoice.id)); s.stripe.invoiceId = inv.id; rechnungUrl = inv.hosted_invoice_url || ""; } catch { /* Rechnung optional */ }
   }
   await saveStudio(s);
-  await notify(s, mails.aboGestartet(s, { betragCent: session.amount_total ?? Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100), rechnungUrl }));
-  await notifyAdmin("Gratismonat → Paket Monatlich bestellt 🎉", s, { Preis: euro(CFG.monatNetto) + " netto im Monat", Abo: s.stripe.subscriptionId, Gratis_war_bis: s.gratismonat.bisTag });
+  // Sofort bezahlt: Standard-Mail „Paket Monatlich läuft“. Bezahlung erst nach dem Gratismonat: die Mail kommt mit der ersten Zahlung (invoice.paid).
+  if (!zahltAb) await notify(s, mails.aboGestartet(s, { betragCent: session.amount_total ?? Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100), rechnungUrl }));
+  await notifyAdmin("Gratismonat → Paket Monatlich bestellt 🎉", s, { Preis: euro(CFG.monatNetto) + " netto im Monat", Abo: s.stripe.subscriptionId, Gratis_bis: s.gratismonat.bisTag, Erste_Abbuchung: zahltAb ? zahltAb.slice(0, 10) : "sofort" });
   await log("gratismonat-weiter", { studioId: s.id, subscriptionId: s.stripe.subscriptionId });
   return true;
 }

@@ -111,7 +111,7 @@
     $("gratis-text").textContent = g.abgelaufen
       ? "Er ging bis " + gratisTag(g.bisTag) + ". Neue Zahlungen kannst du gerade nicht annehmen (Zahlungslinks, Zahlseite, QR-Code und Gutschein-Verkauf). Einloggen, Auszahlungen, Erstattungen und das Einlösen schon verkaufter Gutscheine gehen weiter. Weitermachen kannst du zum normalen Preis von " + gratisPreis() + " im Monat inkl. MwSt., monatlich kündbar."
       : "Tattoofin ist für dich kostenlos bis einschließlich " + gratisTag(g.bisTag) + ". Danach endet der Gratismonat automatisch, ohne Kündigung und ohne Kosten." +
-        (g.bald ? " Willst du weitermachen? Dann bestell zum normalen Preis von " + gratisPreis() + " im Monat inkl. MwSt., monatlich kündbar. Die erste Monatszahlung ist am Tag der Bestellung fällig." : " Eine Woche vorher erinnern wir dich per E-Mail.");
+        (g.bald ? " Willst du weitermachen? Dann bestell zum normalen Preis von " + gratisPreis() + " im Monat inkl. MwSt., monatlich kündbar. Bezahlt wird erst nach dem Gratismonat." : " Eine Woche vorher erinnern wir dich per E-Mail.");
     var b = $("gratis-weiter");
     b.textContent = "Weiter für " + gratisPreis() + " im Monat";
     b.classList.toggle("hidden", !(g.abgelaufen || g.bald) || Boolean(D.adminAnsicht));

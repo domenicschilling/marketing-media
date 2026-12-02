@@ -111,8 +111,8 @@
     var p = paket(), z = zahlart(), kurz;
     if (einladung) {
       kurz = ["1 Monat kostenlos ab heute. Du hinterlegst kein Zahlungsmittel.", "Danach endet der Gratismonat automatisch, ohne Kündigung und ohne Kosten.",
-        "Weiter nur, wenn du selbst bestellst: " + (C.monatNetto ? TF.monatPreis(C.monatNetto, C.ustProzent) : "49,90 € im Monat inkl. MwSt.") + ", monatlich kündbar. Eine Woche vor dem Ende erinnern wir dich per E-Mail.",
-        "Die Zahlungen deiner Kunden laufen auf das Konto deines Studios bei Stripe. Die Gebühren von Stripe zahlst du direkt an Stripe."];
+        "Weiter nur, wenn du selbst bestellst: " + (C.monatNetto ? TF.monatPreis(C.monatNetto, C.ustProzent) : "49,90 € im Monat inkl. MwSt.") + ", monatlich kündbar. Bezahlt wird erst nach dem Gratismonat. Eine Woche vor dem Ende erinnern wir dich per E-Mail.",
+        "Die Zahlungen deiner Kunden laufen auf das Konto deines Studios bei Stripe. Die Gebühren von Stripe zahlst du immer selbst, auch im Gratismonat, direkt an Stripe."];
     } else if (geschenk) {
       kurz = ["Keine Einrichtungsgebühr, keine Grundgebühr, keine Provision.", "Du zahlst nur die normalen Gebühren von Stripe bzw. Klarna, direkt an Stripe.", "Die Zahlungen deiner Kunden laufen auf das Konto deines Studios.", "Wir richten alles mit dir ein."];
     } else if (p === "einmal") {
@@ -271,7 +271,7 @@
     TF.api("/api/signup?einladung=" + encodeURIComponent(einladung)).then(function (d) {
       var bis = String(d.bisTag || "").split("-").reverse().join(".");
       var box = document.getElementById("anm-sonder");
-      box.innerHTML = "<p><b>Sondervereinbarung:</b> gratis bis einschließlich <b>" + TF.esc(bis) + "</b>, endet automatisch ohne Kosten. " +
+      box.innerHTML = "<p><b>Sondervereinbarung:</b> gratis bis einschließlich <b>" + TF.esc(bis) + "</b>, endet automatisch ohne Kosten. Stripe-Gebühren für Kundenzahlungen zahlst du selbst. " +
         '<button type="button" class="anm-sonder-mehr" aria-expanded="false" aria-controls="anm-sonder-text">Ganzer Wortlaut</button></p>' +
         '<p id="anm-sonder-text" class="anm-sonder-text" hidden>' + TF.esc(d.sondervereinbarung || "") + "</p>";
       box.hidden = false;

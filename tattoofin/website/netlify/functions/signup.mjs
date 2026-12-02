@@ -18,7 +18,7 @@ import { json, fail, body, clean, id, now, handler, clientIp, brutto, addMonths 
 import { studioDatenPruefen } from "./_lib/anmeldung-daten.mjs";
 import { getStudio, saveStudio, studioBy, store, log, normEmail, studiosPerEmail, AKTIV } from "./_lib/store.mjs";
 import { stripe, ensureCustomer, taxRateId, TATTOOFIN_BRANDING } from "./_lib/stripe.mjs";
-import { notify, notifyAdmin, slugify, einrichtungUrl, paketDetails, resumeUrl, notifyKopie } from "./_lib/domain.mjs";
+import { notify, notifyAdmin, slugify, einrichtungUrl, paketDetails, resumeUrl } from "./_lib/domain.mjs";
 import { mails } from "./_lib/emails.mjs";
 import { loginLink, sessionCookie, currentStudio, zweckOk } from "./_lib/auth.mjs";
 
@@ -152,8 +152,8 @@ export default handler(async (req, context) => {
     s.status = "einrichtung";
     await saveStudio(s);
     await store.set(`einladung/${einladung.code}`, { ...einladung, benutzt: now(), studioId: s.id });
-    // Anmelde-Mail mit der Sondervereinbarung, Kopie (Bcc) an den Admin
-    await notifyKopie(s, mails.anmeldung(s, { loginUrl: loginLink(s.id), connectUrl: einrichtungUrl(s) }));
+    // Standard-Anmelde-Mail (Paket-Zeile nennt den Gratismonat); Admin bekommt die Abschluss-Meldung
+    await notify(s, mails.anmeldung(s, { loginUrl: loginLink(s.id), connectUrl: einrichtungUrl(s) }));
     await notifyAdmin("Neuer Abschluss (Einladung mit Gratismonat) 🎁", s, { Einladung: einladung.firma, Gratis_bis: gratis.bisTag, Danach: "endet automatisch; Mail 7 Tage vorher mit Angebot Paket Monatlich" });
     await log("signup-gratismonat", { studioId: s.id, bisTag: gratis.bisTag });
     return eingeloggt(s, { url: weiter(s) });
