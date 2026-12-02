@@ -63,15 +63,15 @@ async function sendeEinmal({ to, subject, html, text, bcc, replyTo, attachments 
   if (CFG.vorschau) {
     // Vorschau: nie echte E-Mails verschicken. Die Mail landet nur im Vorschau-Postfach (/vorschau.html).
     console.log(`[mail/vorschau] an ${to}: ${subject}`);
-    return protokolliere({ to, subject, html, weg: "vorschau", anhaenge });
+    return protokolliere({ to, bcc, subject, html, weg: "vorschau", anhaenge });
   }
   const wege = versandwege();
-  if (!wege.length) { console.log(`[mail] an ${to}: ${subject}`); return protokolliere({ to, subject, html, weg: "log", anhaenge }); }
+  if (!wege.length) { console.log(`[mail] an ${to}: ${subject}`); return protokolliere({ to, bcc, subject, html, weg: "log", anhaenge }); }
   const fehler = [];
   for (const weg of wege) {
     try {
       await (weg === "resend" ? perResend(msg) : perSmtp(msg));
-      return protokolliere({ to, subject, html, weg, anhaenge, ...(fehler.length ? { rueckfall: fehler.join(" | ").slice(0, 300) } : {}) });
+      return protokolliere({ to, bcc, subject, html, weg, anhaenge, ...(fehler.length ? { rueckfall: fehler.join(" | ").slice(0, 300) } : {}) });
     } catch (e) {
       console.error(`[mail/${weg}] Fehler`, e.message);
       fehler.push(`${weg}: ${e.message}`);
@@ -82,9 +82,9 @@ async function sendeEinmal({ to, subject, html, text, bcc, replyTo, attachments 
   return text2 || "Fehler";
 }
 
-async function protokolliere({ to, subject, html, weg, rueckfall, anhaenge }) {
+async function protokolliere({ to, bcc, subject, html, weg, rueckfall, anhaenge }) {
   // Anhänge nur mit Dateinamen protokollieren (Inhalt nicht speichern)
-  await store.set(`mail/${new Date().toISOString()}-${Math.random().toString(36).slice(2, 6)}`, { to, subject, html, weg, rueckfall, anhaenge, at: new Date().toISOString() });
+  await store.set(`mail/${new Date().toISOString()}-${Math.random().toString(36).slice(2, 6)}`, { to, ...(bcc ? { bcc } : {}), subject, html, weg, rueckfall, anhaenge, at: new Date().toISOString() });
   return true;
 }
 

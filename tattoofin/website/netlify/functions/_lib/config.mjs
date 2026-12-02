@@ -97,6 +97,9 @@ export const HAEKCHEN = { version: "v1", text: "Ich melde mein Studio als Untern
 // Seit 28.11.2026 ohne Häkchen (Domenic 27.11.2026: Zustimmung per Klick auf den Knopf). Wortlaut des Satzes direkt über dem Knopf auf /start
 // (#anm-zustimmung), wird beim Abschluss in s.vertrag.bestaetigung gespeichert. Muss mit public/start.html übereinstimmen (Prüfung in dev/e2e.mjs).
 export const ZUSTIMMUNG_KNOPF = { version: "v2", text: "Mit Klick auf den Knopf meldest du dein Studio als Unternehmer an (weniger als 250 Mitarbeitende) und akzeptierst den Vertrag und den AVV." };
+// Bei der Einladung mit Gratismonat (start.html?einladung=…, 03.12.2026) zusätzlich die Sondervereinbarung direkt darüber. Muss mit public/js/start.js
+// (EINLADUNG_ZUSTIMMUNG) übereinstimmen (Prüfung in dev/gratismonat-test.mjs).
+export const ZUSTIMMUNG_KNOPF_EINLADUNG = { version: "v2-einladung", text: "Mit Klick auf den Knopf meldest du dein Studio als Unternehmer an (weniger als 250 Mitarbeitende) und akzeptierst den Vertrag, den AVV und die Sondervereinbarung oben." };
 
 export const SECRETS = {
   stripeKey: STRIPE_KEY,
@@ -161,7 +164,7 @@ export const BAUSTEINE_SIMULIERT = SIMULATION || LOKALER_NACHBAU;
 //   provision = Tattoofin kassiert als Plattform (Express-Verhalten, Destination Charge, Provision wird einbehalten)
 //   kauf      = eigenes Stripe-Konto des Studios (Standard, Direct Charge), 0 % Provision, Gebühren zahlt das Studio an Stripe
 // „zahlart“ beim Abschluss: provision (nichts zu zahlen) | abo (Monatlich, Stripe-Billing-Abo auf dem DSX-Konto) |
-//   sofort/rechnung (Einmalzahlung) | geschenk (Admin-Einladung, eigenes Konto, 0 €)
+//   sofort/rechnung (Einmalzahlung) | geschenk (Admin-Einladung, eigenes Konto, 0 €, alt) | gratismonat (Einladung mit Gratismonat, siehe unten)
 export const PAKETE = {
   risikofrei: { id: "risikofrei", name: "Risikofrei", modell: "provision", einrichtungNetto: 0, einmalNetto: 0, monatNetto: 0, provisionProzent: CFG.provisionProzent },
   monatlich: { id: "monatlich", name: "Monatlich", modell: "kauf", einrichtungNetto: 0, einmalNetto: 0, monatNetto: CFG.monatNetto, provisionProzent: 0, empfohlen: true },
@@ -214,7 +217,7 @@ export const testKasse = (s) => Boolean(s?.demo) || sandboxKasse(s);
 export const ZUGANG_GESPERRT_TEXT = `Dein Zugang ist gesperrt. Bitte melde dich bei Tattoofin: ${CFG.email}`;
 export const LAUFENDE_STATUS = ["einrichtung", "live", "gekuendigt"];
 export function aboPflichtig(s) {
-  return Boolean(s && !istApple(s) && !s.demo && !testKasse(s) && s.zahlart !== "geschenk" && s.stripe?.subscriptionId
+  return Boolean(s && !istApple(s) && !s.demo && !testKasse(s) && s.zahlart !== "geschenk" && s.zahlart !== "gratismonat" && s.stripe?.subscriptionId
     && (s.paket === "monatlich" || s.zahlart === "abo"));
 }
 // Ankündigungsfrist je Studio nach seiner Vertragsfassung (s.vertrag.version):
@@ -260,6 +263,7 @@ export function aboNichtBetroffenGrund(s) {
   if (s.demo) return "Demo-/Prüf-Studio";
   if (testKasse(s)) return "Testkasse (Apple-Sandbox)";
   if (s.zahlart === "geschenk") return "Einladung/Geschenk (kein Abo)";
+  if (s.zahlart === "gratismonat") return "Einladung Gratismonat (kein Abo)";
   if (!(s.paket === "monatlich" || s.zahlart === "abo")) return `kein Abo (Paket ${s.paket || s.modell || "?"})`;
   if (!s.stripe?.subscriptionId) return "Paket Monatlich ohne Stripe-Abo";
   return "";
@@ -284,6 +288,7 @@ export const PAKETE_NEU_TEXT = "Dieses Paket gibt es für neue Anmeldungen nicht
 export const PAKET_ALIAS = { provision: "risikofrei", kauf: "einmal", risikofrei: "risikofrei", monatlich: "monatlich", einmal: "einmal", einmalzahlung: "einmal", start: "risikofrei", profi: "einmal" };
 // Paket eines Studios. Ältere Datensätze ohne „paket“: provision → Risikofrei, kauf → Einmalzahlung (Altvertrag „Kauf“).
 export function paketVon(s) {
+  if (s?.zahlart === "gratismonat") return { id: "gratismonat", name: "Gratismonat (Einladung)", modell: "kauf", einrichtungNetto: 0, einmalNetto: 0, monatNetto: 0, provisionProzent: 0 };
   if (s?.zahlart === "geschenk") return { id: "geschenk", name: s.sonderkondition || "Geschenk (eigenes Konto)", modell: "kauf", einrichtungNetto: 0, einmalNetto: 0, monatNetto: 0, provisionProzent: 0 };
   return PAKETE[s?.paket] || (s?.modell === "kauf" ? PAKETE.einmal : PAKETE.risikofrei);
 }
@@ -332,3 +337,40 @@ export function publicConfig() {
     klarnaPlattformAus: klarnaPlattformAus(),
   };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Einladung mit Gratismonat (Entscheidung Domenic 03.12.2026, zuerst für Tattoo Fashion Itzehoe). Der Admin lädt ein (POST /api/admin/einladen
+// { art: "gratismonat" }), das Studio meldet sich mit dem Code an (start.html?einladung=CODE, zahlart "gratismonat", ohne Zahlungsdaten).
+//   Gratis ab Annahme der Einladung 1 Kalendermonat, einschließlich des Tages „bisTag“ (gleicher Kalendertag im Folgemonat, bei kürzerem
+//   Monat dessen letzter Tag). Ende = 00:00 Uhr deutscher Zeit am Tag danach. Beispiel: Annahme 03.12.2026 → gratis bis einschließlich 03.01.2027.
+//   7 Tage vor dem Ende: Mail mit dem Angebot „weiter zum normalen Preis“ (Paket Monatlich, 49,90 € inkl. MwSt., Karte im Stripe-Checkout,
+//   ohne Testwoche). Ab dem Ende: das Studio verkauft nichts mehr (Zahlungslinks, Zahlseite/QR, Gutschein-Shop: domain.darfKassieren).
+//   Anmelden, Auszahlungen, Erstattungen und das Einlösen verkaufter Gutscheine bleiben. Das ist KEINE Abo-Sperre (aboPflichtig ist falsch).
+//   Bestellt das Studio, wird es ein normales Monatlich-Studio (zahlart abo) und ab dann gilt die normale Abo-Sperre.
+//   s.gratismonat = { code, seit, bisTag, ende, sondervereinbarung, erinnertAm, abgelaufenAm, weiterAm }
+export const GRATIS_MONATE = 1;
+export const GRATIS_ERINNERUNG_TAGE = 7;
+export const istGratismonat = (s) => s?.zahlart === "gratismonat";
+// Kalendertag „JJJJ-MM-TT“ in deutscher Zeit
+export const berlinTag = (zeit = jetzt()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(zeit));
+// Annahme → { bisTag, ende } (siehe oben)
+export function gratisZeitraum(annahme = jetzt(), monate = GRATIS_MONATE) {
+  const [j, m, d] = berlinTag(annahme).split("-").map(Number);
+  const letzter = new Date(Date.UTC(j, m - 1 + monate + 1, 0)).getUTCDate();
+  const bis = new Date(Date.UTC(j, m - 1 + monate, Math.min(d, letzter)));
+  const bisTag = bis.toISOString().slice(0, 10);
+  const danach = new Date(bis.getTime() + 864e5).toISOString().slice(0, 10);
+  return { bisTag, ende: new Date(berlinMitternacht(danach)).toISOString() };
+}
+export const gratisAbgelaufen = (s, zeit = jetzt()) => istGratismonat(s) && Boolean(s.gratismonat?.ende) && new Date(zeit).getTime() >= Date.parse(s.gratismonat.ende);
+const tagText = (tag) => { const [j, m, d] = String(tag).split("-"); return `${d}.${m}.${j}`; };
+// Wortlaut der Sondervereinbarung (Entscheidung Ultron 03.12.2026: in der Einladung, keine neue allgemeine Vertragsfassung, keine Haftungsklausel).
+// Wird bei der Anmeldung angezeigt, mit dem Vertrag gespeichert (s.vertrag.sondervereinbarung) und in der Anmelde-Mail genannt.
+// Bei inhaltlicher Änderung Version hochzählen.
+export const SONDERVEREINBARUNG_VERSION = "gratismonat-v1";
+export const sondervereinbarungText = (bisTag) =>
+  `Sondervereinbarung zu deiner Einladung (gilt vor § 5 des Vertrags): Tattoofin ist für dein Studio kostenlos bis einschließlich ${tagText(bisTag)}. ` +
+  "Du hinterlegst kein Zahlungsmittel. Die kostenlose Nutzung endet an diesem Tag automatisch, ohne dass du kündigen musst, und es entstehen keine Kosten. " +
+  "Danach kannst du keine neuen Zahlungen mehr annehmen (Zahlungslinks, Zahlseite, QR-Code und Gutschein-Verkauf). Einloggen, Auszahlungen, Erstattungen " +
+  "und das Einlösen schon verkaufter Gutscheine bleiben möglich. Weiter geht es nur, wenn du selbst bestellst: Paket Monatlich zu " +
+  `${(Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100) / 100).toFixed(2).replace(".", ",")} € im Monat inkl. MwSt., monatlich kündbar.`;

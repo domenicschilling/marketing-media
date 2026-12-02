@@ -9,7 +9,7 @@
 //   demo         Demo-Studios (App-Prüfung bei Apple), getrennt und NIE in den Kennzahlen
 // Test-Studios aus Apple-Sandbox/TestFlight (s.sandbox) stehen in der Liste (Karte test: true), zählen aber nicht in den Kennzahlen.
 // Jede Karte trägt zahlend (gleiche Regel wie kennzahlen.zahlend), damit Kachel und Filter dieselbe Zahl zeigen.
-import { CFG, paketVon, provisionSatz, istApple, berlinMitternacht, netto, aboGesperrt } from "./config.mjs";
+import { CFG, paketVon, provisionSatz, istApple, berlinMitternacht, netto, aboGesperrt, gratisAbgelaufen } from "./config.mjs";
 import { allStudios, zahlungenVon, store, normEmail, AKTIV } from "./store.mjs";
 import { STATUS, provisionVerdient } from "./domain.mjs";
 import { stripe } from "./stripe.mjs";
@@ -22,7 +22,8 @@ const GRUPPE = { live: "aktiv", einrichtung: "einrichtung", zahlung_offen: "einr
 export const istTest = (s) => Boolean(s?.demo || s?.sandbox);
 // Apple-Studio in der kostenlosen Probezeit: läuft, hat aber noch nie gezahlt
 // Probezeit: Apple-Probezeit oder Testwoche im Web (17.11.2026: Karte hinterlegt, erste Abbuchung nach der Testwoche, s.testBis ohne s.bezahltAm)
-const inProbe = (s) => (istApple(s) && Boolean(s.apple?.probe)) || (!istApple(s) && Boolean(s.testBis) && !s.bezahltAm);
+// Einladung mit Gratismonat (03.12.2026) zählt wie eine Probezeit (zahlt nichts, bis es selbst bestellt)
+const inProbe = (s) => (istApple(s) && Boolean(s.apple?.probe)) || (!istApple(s) && Boolean(s.testBis) && !s.bezahltAm) || s.zahlart === "gratismonat";
 // Zahlendes Studio: echt (kein Demo/Test), läuft (auch gekündigt bis Vertragsende), keine Einladung, nicht in der Probezeit
 export const istZahlend = (s) => !istTest(s) && LAUFEND.includes(s.status) && s.zahlart !== "geschenk" && !inProbe(s);
 // Fester Zeitpunkt der Anmeldung (nicht updatedAt: das ändern auch Erinnerungs-Mail und Ablauf der Kasse)
@@ -30,7 +31,7 @@ const anmeldungAm = (s) => s.anmeldungFehler?.am || s.vertrag?.akzeptiertAm || s
 const eur = (c) => (c / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 // Apple-Preis (Tausendstel) in Euro wie alle anderen Preise; andere Währungen mit Kürzel
 const applePreis = (a) => !(Number.isFinite(a?.preisMilli) && a.preisMilli !== null) ? "" : (!a.waehrung || a.waehrung === "EUR") ? eur(Math.round(a.preisMilli / 10)) : `${(a.preisMilli / 1000).toFixed(2).replace(".", ",")} ${a.waehrung}`;
-const ZAHLART = { abo: "Monatsabo", provision: "Provision", geschenk: "Einladung", sofort: "Einmalzahlung, sofort bezahlt", rechnung: "Einmalzahlung auf Rechnung" };
+const ZAHLART = { abo: "Monatsabo", provision: "Provision", geschenk: "Einladung", gratismonat: "Einladung Gratismonat", sofort: "Einmalzahlung, sofort bezahlt", rechnung: "Einmalzahlung auf Rechnung" };
 
 // Monat „JJJJ-MM“ in deutscher Zeit (Standard: jetzt) → Beginn/Ende als ms
 export function monatsGrenzen(monat) {
@@ -51,6 +52,10 @@ export function paketInfo(s) {
     const a = s.apple || {};
     const preis = a.probe ? "Probezeit" : applePreis(a) ? applePreis(a) + "/Monat" : "";
     return mit({ name: "Monatlich (App Store)", preis, abrechnung: "apple" }, "normal");
+  }
+  if (s.zahlart === "gratismonat") {
+    const tag = (x) => (x ? x.split("-").reverse().join(".") : "?");
+    return mit({ name: "Gratismonat", preis: gratisAbgelaufen(s) ? `abgelaufen (gratis bis ${tag(s.gratismonat?.bisTag)})` : `gratis bis ${tag(s.gratismonat?.bisTag)}`, abrechnung: "web" }, "einladung");
   }
   if (s.zahlart === "geschenk") return mit({ name: "Einladung", preis: s.sonderkondition || "0 € Einrichtung, keine Provision", abrechnung: "web" }, "einladung");
   if (s.paket === "monatlich" || s.zahlart === "abo") {
@@ -93,6 +98,7 @@ function karte(s, zahlungen, g) {
     // Abo-Sperre (30.11.2026): gesperrt = wirkt gerade; sperre bleibt auch bei Hand-Freischaltung sichtbar
     aboGesperrt: aboGesperrt(s), aboSperre: s.aboSperre ? { seit: s.aboSperre.seit, grund: s.aboSperre.grund, quelle: s.aboSperre.quelle || "", ...(s.aboSperre.ab ? { ab: s.aboSperre.ab } : {}) } : null,
     aboAusnahme: s.aboAusnahme ? { am: s.aboAusnahme.am, durch: s.aboAusnahme.durch || "", grund: s.aboAusnahme.grund || "" } : null,
+    gratismonat: s.gratismonat ? { bisTag: s.gratismonat.bisTag || null, abgelaufen: gratisAbgelaufen(s), erinnertAm: s.gratismonat.erinnertAm || null, weiterAm: s.gratismonat.weiterAm || null } : null,
   };
 }
 

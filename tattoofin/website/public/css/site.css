@@ -370,6 +370,12 @@ details .raten-fn{margin-top:-6px;margin-bottom:12px}
   .anm-form input[type=text],.anm-form input[type=email],.anm-form input[type=tel]{padding:9px 12px}
   .anm-check{font-size:13.5px;margin:2px 0 10px;line-height:1.4}.anm-knopf{padding:11px 12px}}
 /* /start ohne Häkchen (28.11.2026, Domenic 27.11.: Zustimmung per Klick auf den Knopf): Satz direkt über dem Knopf */
+/* Einladung mit Gratismonat (03.12.2026): Sondervereinbarung direkt über dem Zustimmungssatz */
+.anm-sonder{margin:6px 0 8px;padding:8px 11px;border:1px solid #e0b84b;background:#fff8e1;border-radius:10px;font-size:14px;line-height:1.45;color:var(--ink)}
+.anm-sonder p{margin:0}
+.anm-sonder-mehr{all:unset;font-weight:700;text-decoration:underline;cursor:pointer;color:var(--ink)}
+.anm-sonder-mehr:focus-visible{outline:3px solid var(--ink);outline-offset:2px;border-radius:4px}
+.anm-sonder .anm-sonder-text{margin:6px 0 0;font-size:13px}
 .anm-zustimmung{margin:6px 0 12px;font-size:14px;line-height:1.45;color:var(--ink)}
 .anm-zustimmung a{font-weight:700}
 .anm-zust-hervor{outline:3px solid var(--orange-t);outline-offset:4px;background:#fff7e6;border-radius:10px}

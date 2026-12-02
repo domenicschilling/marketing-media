@@ -72,6 +72,15 @@
         <button class="k rot" id="abr-los" style="width:100%;margin-top:18px">Abrechnung wirklich erstellen</button>
         <p class="klein" style="margin:8px 0 0">Erstellt echte Rechnungen und zieht das Geld ein. Vorher testen.</p>
       </div>
+      <div class="block">
+        <h3>Einladung mit Gratismonat</h3>
+        <p class="klein" style="margin:0 0 10px">1 Monat kostenlos ab Annahme, endet automatisch. 7 Tage vorher bekommt das Studio eine Mail mit dem Angebot, zum normalen Preis weiterzumachen. Kopie jeder Mail an dich.</p>
+        <div class="field"><label for="ein-firma">Studio</label><input type="text" id="ein-firma" autocomplete="organization"></div>
+        <div class="field"><label for="ein-email">E-Mail des Studios</label><input type="email" id="ein-email" autocomplete="email" inputmode="email"></div>
+        <button class="k dunkel" id="ein-test" style="width:100%">Link und Mailtext ansehen (verschickt nichts)</button>
+        <button class="k rot" id="ein-los" style="width:100%;margin-top:18px">Einladung wirklich senden</button>
+        <ul class="posten" id="einladungen" style="margin-top:12px"></ul>
+      </div>
       <div class="knopfgitter">
         <button class="k" id="jobs">Tägliche Aufgaben jetzt starten</button>
         <button class="k" id="konten">Stripe bei allen Studios prüfen</button>
@@ -86,5 +95,5 @@
   </div>
 </main>
 <script src="/js/common.js"></script>
-<script src="/js/admin.js?v=3"></script>
+<script src="/js/admin.js?v=4"></script>
 </body></html>

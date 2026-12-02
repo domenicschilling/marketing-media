@@ -34,8 +34,8 @@
     var s = D.studio;
     $("top-firma").textContent = s.firma;
     var st = $("top-status");
-    var adrFehlt = adresseFehlt(s), bereit = s.stripe.freigegeben && !adrFehlt;
-    st.textContent = bereit ? "✓ Bereit" : s.stripe.freigegeben ? "Adresse fehlt noch" : s.stripe.angabenGemacht ? "Stripe prüft" : "Einrichtung offen";
+    var adrFehlt = adresseFehlt(s), gVorbei = Boolean(s.gratismonat && s.gratismonat.abgelaufen), bereit = s.stripe.freigegeben && !adrFehlt && !gVorbei;
+    st.textContent = bereit ? "✓ Bereit" : gVorbei ? "Gratismonat vorbei" : s.stripe.freigegeben ? "Adresse fehlt noch" : s.stripe.angabenGemacht ? "Stripe prüft" : "Einrichtung offen";
     st.className = "app-top-r" + (bereit ? "" : " warn");
     $("sim-hinweis").classList.toggle("hidden", !s.simulation);
   }
@@ -100,12 +100,31 @@
     stripeSitzung().then(function (s) { if (s.modus !== "weiterleitung" && s.modus !== "ansicht") TFStripe.zeige($("stripe-banner"), "notification-banner", { offen: !D.studio.stripe.freigegeben && D.studio.stripe.angabenGemacht }); }).catch(function () {});
   }
 
+  // Einladung mit Gratismonat (03.12.2026): „gratis bis …“, ab 7 Tage vorher und nach dem Ende mit Knopf „Weiter für 49,90 € im Monat“
+  function gratisPreis() { var g = D.studio.gratismonat; return TF.euro(Math.round(((g && g.monatNetto) || 4193) * 1.19), true); }
+  function gratisTag(t) { return String(t || "").split("-").reverse().join("."); }
+  function gratisKarte(s) {
+    var g = s.gratismonat, k = $("gratis-karte");
+    k.classList.toggle("hidden", !g);
+    if (!g) return;
+    $("gratis-titel").textContent = g.abgelaufen ? "Dein Gratismonat ist vorbei" : "Dein Gratismonat";
+    $("gratis-text").textContent = g.abgelaufen
+      ? "Er ging bis " + gratisTag(g.bisTag) + ". Neue Zahlungen kannst du gerade nicht annehmen (Zahlungslinks, Zahlseite, QR-Code und Gutschein-Verkauf). Einloggen, Auszahlungen, Erstattungen und das Einlösen schon verkaufter Gutscheine gehen weiter. Weitermachen kannst du zum normalen Preis von " + gratisPreis() + " im Monat inkl. MwSt., monatlich kündbar."
+      : "Tattoofin ist für dich kostenlos bis einschließlich " + gratisTag(g.bisTag) + ". Danach endet der Gratismonat automatisch, ohne Kündigung und ohne Kosten." +
+        (g.bald ? " Willst du weitermachen? Dann bestell zum normalen Preis von " + gratisPreis() + " im Monat inkl. MwSt., monatlich kündbar. Die erste Monatszahlung ist am Tag der Bestellung fällig." : " Eine Woche vorher erinnern wir dich per E-Mail.");
+    var b = $("gratis-weiter");
+    b.textContent = "Weiter für " + gratisPreis() + " im Monat";
+    b.classList.toggle("hidden", !(g.abgelaufen || g.bald) || Boolean(D.adminAnsicht));
+  }
+  function gratisVorbei(s) { return Boolean(s.gratismonat && s.gratismonat.abgelaufen); }
+  function gratisSperrKarte(was) { return '<div class="card-a"><b>Dein Gratismonat ist vorbei.</b><p class="klein muted">' + TF.esc(was) + " wieder, sobald du weitermachst (" + gratisPreis() + ' im Monat inkl. MwSt., monatlich kündbar).</p><a class="btn gold small" href="#start">Zum Weitermachen</a></div>'; }
   // ---------- Start ----------
   function start() {
     var s = D.studio;
     var vorname = (s.inhaber || "").split(" ")[0];
     $("hallo").textContent = "Hey" + (vorname ? " " + vorname : "") + " 👋";
     $("klarna-eigen").classList.toggle("hidden", !(s.modell === "kauf" && s.stripe.freigegeben && s.stripe.klarnaAktiv === false));
+    gratisKarte(s);
     var ua = s.umstellungAngebot;
     $("umst-karte").classList.toggle("hidden", !ua);
     if (ua) {
@@ -124,7 +143,7 @@
     else { var so = $("so-gehts"); if (so) app.insertBefore($("checkliste"), so); }
     document.querySelectorAll('[data-view="start"] .big-cta').forEach(function (a) {
       a.style.opacity = vorFreigabe ? ".55" : ""; a.setAttribute("aria-disabled", vorFreigabe ? "true" : "false");
-      var sm = a.querySelector("small"); if (sm) { if (!sm.dataset.txt) sm.dataset.txt = sm.textContent; sm.textContent = vorFreigabe ? "Ab Freigabe deines Zahlungskontos" : sm.dataset.txt; }
+      var sm = a.querySelector("small"); if (sm) { if (!sm.dataset.txt) sm.dataset.txt = sm.textContent; sm.textContent = vorFreigabe ? (gratisVorbei(s) ? "Erst wieder, wenn du weitermachst" : "Ab Freigabe deines Zahlungskontos") : sm.dataset.txt; }
     });
     var gesehen = false; try { gesehen = localStorage.getItem("tf-werbevideo-gesehen") === "1"; } catch (x) {}
     $("wv-neu").classList.toggle("hidden", gesehen);
@@ -223,7 +242,7 @@
   // ---------- Zahlungslink ----------
   function linkForm() {
     var s = D.studio, g = $("link-gesperrt");
-    g.innerHTML = s.kannKassieren ? "" : s.stripe.freigegeben && adresseFehlt(s) ? '<div class="card-a"><b>Adresse fehlt noch.</b><p class="klein muted">Trag kurz die Adresse deiner Zahlseite ein, dann kannst du Zahlungslinks erstellen.</p><a class="btn gold small" href="#start">Adresse eintragen</a></div>'
+    g.innerHTML = s.kannKassieren ? "" : gratisVorbei(s) ? gratisSperrKarte("Neue Zahlungslinks gehen") : s.stripe.freigegeben && adresseFehlt(s) ? '<div class="card-a"><b>Adresse fehlt noch.</b><p class="klein muted">Trag kurz die Adresse deiner Zahlseite ein, dann kannst du Zahlungslinks erstellen.</p><a class="btn gold small" href="#start">Adresse eintragen</a></div>'
       : '<div class="card-a"><b>Erst noch das Zahlungskonto.</b><p class="klein muted">Sobald Stripe dein Konto freigegeben hat, kannst du Zahlungslinks erstellen.</p>' + (s.stripe.angabenGemacht ? "" : '<a class="btn gold small" href="#einrichtung">Jetzt einrichten</a>') + "</div>";
     $("l-btn").disabled = !s.kannKassieren;
     feeHinweis(); artHinweis();
@@ -358,7 +377,7 @@
   ["l-beschreibung", "l-sitzungen"].forEach(function (id) { $(id).addEventListener("input", gutscheinWortHinweis); });
   function gutscheinForm() {
     var s = D.studio, g = $("gs-gesperrt");
-    g.innerHTML = s.kannKassieren ? "" : '<div class="card-a"><b>Erst noch das Zahlungskonto.</b><p class="klein muted">Sobald Stripe dein Konto freigegeben hat, kannst du Gutscheine verkaufen.</p></div>';
+    g.innerHTML = s.kannKassieren ? "" : gratisVorbei(s) ? gratisSperrKarte("Gutscheine verkaufen geht") : '<div class="card-a"><b>Erst noch das Zahlungskonto.</b><p class="klein muted">Sobald Stripe dein Konto freigegeben hat, kannst du Gutscheine verkaufen.</p></div>';
     $("g-btn").disabled = !s.kannKassieren;
     gsFee();
   }
@@ -574,6 +593,10 @@
     $("k-zh-an").checked = Boolean(D.studio.zahlartenHinweis);
   }
   $("k-aw-save").onclick = async function () { try { D.studio = await TF.api("/api/portal/kontakt", { method: "PATCH", body: { ausweichAnzahlung: { an: $("k-aw-an").checked, prozent: $("k-aw-pr").value } } }); einstellungen(); toast("Gespeichert."); } catch (err) { toast(err.message, true); } };
+  $("gratis-weiter").onclick = async function () {
+    var b = this; b.disabled = true;
+    try { var r = await TF.api("/api/portal/weiter", { body: {} }); location.href = r.url; } catch (err) { b.disabled = false; toast(err.message, true); }
+  };
   $("umst-los").onclick = async function () {
     var ua = D && D.studio && D.studio.umstellungAngebot;
     if (ua && ua.zugestimmtAm) {

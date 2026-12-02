@@ -9,6 +9,10 @@
   var C = {}, resumeId = null, sendet = false;
   var q = new URLSearchParams(location.search);
   var geschenk = q.get("geschenk") || "";
+  // Einladung mit Gratismonat (03.12.2026): ?einladung=CODE. Firmendaten trägt das Studio selbst ein (nichts vorausgefüllt), keine Adresse,
+  // kein Zahlungsmittel. Die Sondervereinbarung (mit Datum) kommt vom Server und steht direkt über dem Zustimmungssatz.
+  var einladung = geschenk ? "" : (q.get("einladung") || "");
+  var EINLADUNG_ZUSTIMMUNG = "Mit Klick auf den Knopf meldest du dein Studio als Unternehmer an (weniger als 250 Mitarbeitende) und akzeptierst den Vertrag, den AVV und die Sondervereinbarung oben.";
 
   function show(msg, type) { alertBox.innerHTML = msg ? '<div class="alert ' + (type || "err") + '">' + TF.esc(msg) + "</div>" : ""; }
   function val(n) { var el = f.elements[n]; return el ? (el.type === "checkbox" ? el.checked : (el.value || "").trim()) : ""; }
@@ -74,7 +78,11 @@
     ADRESSE.forEach(function (k) { f.elements[k].required = adr; });
     var k1 = document.querySelector("#submit .k1"), k2 = document.querySelector("#submit .k2"), sep = document.querySelector("#submit .k-sep");
     var preis = document.getElementById("anm-preis"), h1 = document.getElementById("anm-titel"), sicher = document.getElementById("anm-sicher");
-    if (geschenk) {
+    if (einladung) {
+      h1.textContent = "1 Monat gratis."; preis.textContent = "Deine Einladung · ohne Zahlungsmittel · endet von selbst";
+      k1.textContent = "Einladung annehmen"; k2.textContent = ""; sep.textContent = "";
+      sicher.textContent = "🔒 Jetzt wird nichts bezahlt. Danach richtest du das Zahlungskonto deines Studios bei Stripe ein.";
+    } else if (geschenk) {
       h1.textContent = "Deine Einladung."; preis.textContent = "0 € Einrichtung, keine Grundgebühr, keine Provision";
       k1.textContent = "Einladung annehmen"; k2.textContent = ""; sep.textContent = "";
       sicher.textContent = "🔒 Jetzt wird nichts bezahlt. Danach richtest du das Zahlungskonto deines Studios bei Stripe ein.";
@@ -91,7 +99,7 @@
       h1.textContent = testTage() + " Tage testen."; k1.textContent = testTage() + " Tage testen";
     }
     var kt = document.getElementById("kurz-test"), ko = document.getElementById("kurz-ohne-test");
-    if (kt && ko) { var mitTest = p === "monatlich" && !geschenk && testTage() > 0; kt.hidden = !mitTest; ko.hidden = mitTest; if (mitTest && testTage() !== 7) kt.textContent = testTage() + " Tage testen, heute 0 €. Danach kostet "; }
+    if (kt && ko) { var mitTest = p === "monatlich" && !geschenk && !einladung && testTage() > 0; kt.hidden = !mitTest; ko.hidden = mitTest; if (einladung) ko.textContent = "1 Monat gratis. Danach nur, wenn du selbst bestellst: "; if (mitTest && testTage() !== 7) kt.textContent = testTage() + " Tage testen, heute 0 €. Danach kostet "; }
     kurzListe();
   }
 
@@ -101,7 +109,11 @@
 
   function kurzListe() {
     var p = paket(), z = zahlart(), kurz;
-    if (geschenk) {
+    if (einladung) {
+      kurz = ["1 Monat kostenlos ab heute. Du hinterlegst kein Zahlungsmittel.", "Danach endet der Gratismonat automatisch, ohne Kündigung und ohne Kosten.",
+        "Weiter nur, wenn du selbst bestellst: " + (C.monatNetto ? TF.monatPreis(C.monatNetto, C.ustProzent) : "49,90 € im Monat inkl. MwSt.") + ", monatlich kündbar. Eine Woche vor dem Ende erinnern wir dich per E-Mail.",
+        "Die Zahlungen deiner Kunden laufen auf das Konto deines Studios bei Stripe. Die Gebühren von Stripe zahlst du direkt an Stripe."];
+    } else if (geschenk) {
       kurz = ["Keine Einrichtungsgebühr, keine Grundgebühr, keine Provision.", "Du zahlst nur die normalen Gebühren von Stripe bzw. Klarna, direkt an Stripe.", "Die Zahlungen deiner Kunden laufen auf das Konto deines Studios.", "Wir richten alles mit dir ein."];
     } else if (p === "einmal") {
       kurz = [
@@ -127,7 +139,7 @@
     kurz.push("Unser Team richtet alles mit dir ein und ist per WhatsApp und E-Mail für dich da.");
     kurz.push("Für die Daten deiner Kunden schließen wir mit dir einen Auftragsverarbeitungsvertrag (AVV) nach Art. 28 DSGVO.");
     kurz.push("Nur für Unternehmer (§ 14 BGB), deshalb kein Widerrufsrecht wie für Verbraucher.");
-    var oben = p === "monatlich" && !geschenk ? [
+    var oben = p === "monatlich" && !geschenk && !einladung ? [
       testTage() ? testText() + " testen, heute 0 €. Danach monatlich kündbar." : "Monatlich kündbar, keine Mindestlaufzeit.",
       "0 % Provision, nur die Zahlungsgebühren von Stripe.",
       "Unser Team richtet alles mit dir ein, per WhatsApp.",
@@ -147,14 +159,14 @@
   function daten() {
     var adr = mitAdresse();
     return {
-      paket: paket(), modell: modell(), zahlart: zahlart(), geschenk: geschenk || undefined, firma: val("firma"), inhaber: val("inhaber"),
+      paket: paket(), modell: modell(), zahlart: zahlart(), geschenk: geschenk || undefined, einladung: einladung || undefined, firma: val("firma"), inhaber: val("inhaber"),
       ustid: adr ? val("ustid") : "", strasse: adr ? val("strasse") : "", plz: adr ? val("plz") : "", ort: adr ? val("ort") : "",
       email: val("email"), telefon: val("telefon"),
       // Studio-Telefon leer = Handynummer (Server), Unterzeichner/in = Inhaber/in
       studioTelefon: "", unterzeichner: val("inhaber"),
     };
   }
-  function merken() { try { var d = daten(); delete d.geschenk; sessionStorage.setItem("tf-start", JSON.stringify(d)); } catch (e) {} }
+  function merken() { try { var d = daten(); delete d.geschenk; delete d.einladung; sessionStorage.setItem("tf-start", JSON.stringify(d)); } catch (e) {} }
 
   function setze(d) {
     Object.keys(d || {}).forEach(function (k) {
@@ -191,8 +203,8 @@
     var btn = document.getElementById("submit");
     sendet = true; btn.disabled = true; var html = btn.innerHTML; btn.textContent = "Einen Moment …";
     // Messung genau 1× beim Absenden (vorher beim Schrittwechsel): Meta InitiateCheckout + Umami „checkout-weiter“
-    if (window.TFTrack) TFTrack.track("InitiateCheckout", { content_name: "Paket " + (geschenk ? "Geschenk" : NAMEN[paket()] || "Monatlich") }, "ic-" + new Date().toISOString().slice(0, 10));
-    try { if (window.umami) window.umami.track("checkout-weiter", { paket: geschenk ? "geschenk" : paket() }); } catch (x) {}
+    if (window.TFTrack) TFTrack.track("InitiateCheckout", { content_name: "Paket " + (einladung ? "Einladung Gratismonat" : geschenk ? "Geschenk" : NAMEN[paket()] || "Monatlich") }, "ic-" + new Date().toISOString().slice(0, 10));
+    try { if (window.umami) window.umami.track("checkout-weiter", { paket: einladung ? "gratismonat" : geschenk ? "geschenk" : paket() }); } catch (x) {}
     try {
       var d = daten();
       // Der Klick auf den Knopf deckt Vertrag, AVV, Unternehmer und KMU ab (Server speichert Version, Zeit, IP, Browser, Name und den Wortlaut des Satzes am Knopf)
@@ -253,6 +265,24 @@
   if (q.get("modell")) setzePaket(q.get("modell"));
   if (q.get("paket")) setzePaket(q.get("paket"));
   if (geschenk) show("Du bist eingeladen: keine Einrichtung, keine Provision – du zahlst nur die Zahlungsgebühren.", "info");
+  if (einladung) {
+    var zu = document.getElementById("anm-zustimmung");
+    zu.innerHTML = TF.esc(EINLADUNG_ZUSTIMMUNG).replace("den Vertrag", 'den <a href="/vertrag.html" target="_blank">Vertrag</a>').replace("den AVV", 'den <a href="/avv.html" target="_blank">AVV</a>');
+    TF.api("/api/signup?einladung=" + encodeURIComponent(einladung)).then(function (d) {
+      var bis = String(d.bisTag || "").split("-").reverse().join(".");
+      var box = document.getElementById("anm-sonder");
+      box.innerHTML = "<p><b>Sondervereinbarung:</b> gratis bis einschließlich <b>" + TF.esc(bis) + "</b>, endet automatisch ohne Kosten. " +
+        '<button type="button" class="anm-sonder-mehr" aria-expanded="false" aria-controls="anm-sonder-text">Ganzer Wortlaut</button></p>' +
+        '<p id="anm-sonder-text" class="anm-sonder-text" hidden>' + TF.esc(d.sondervereinbarung || "") + "</p>";
+      box.hidden = false;
+      box.querySelector(".anm-sonder-mehr").addEventListener("click", function () {
+        var t = document.getElementById("anm-sonder-text"); t.hidden = !t.hidden; this.setAttribute("aria-expanded", String(!t.hidden));
+      });
+    }).catch(function (err) {
+      show(err.message || "Diese Einladung ist ungültig oder wurde schon angenommen.");
+      document.getElementById("submit").disabled = true;
+    });
+  }
   if (q.get("resume")) {
     resumeId = q.get("resume");
     TF.api("/api/signup?id=" + encodeURIComponent(resumeId) + (q.get("t") ? "&t=" + encodeURIComponent(q.get("t")) : "")).then(function (d) {

@@ -51,7 +51,7 @@ import { saveStudio, zahlungenVon, getZahlung, saveZahlung, abrechnungenVon, get
 import { currentStudio, clearCookie } from "./_lib/auth.mjs";
 import { geraeteWiderrufen } from "./_lib/app-geraete.mjs";
 import { stripe, dashboardLink, accountSession, ensureConnectedAccount } from "./_lib/stripe.mjs";
-import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen } from "./_lib/domain.mjs";
+import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, gratisWeiterCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen } from "./_lib/domain.mjs";
 import { fuerStudio, oeffentlich, zahlungsLink } from "./_lib/studio-ansicht.mjs";
 import { randomBytes } from "node:crypto";
 import { KLARNA_NAME, PFLICHTSATZ_STUDIO, gutscheinWort, GUTSCHEIN_HINWEIS } from "./_lib/klarna-texte.mjs";
@@ -104,7 +104,7 @@ const CHECK_MANUELL = ["app", "werbung", "theke"];
 import { mails } from "./_lib/emails.mjs";
 
 // Mit App-Token gesperrte Bereiche (nur im Dashboard)
-const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "erstattung", "extra"];
+const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "erstattung", "extra", "weiter"];
 // Mit App-Token einer Team-Adresse gesperrt (nur der Inhaber darf das; im Web gilt das Cookie wie bisher)
 const NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "recht", "fragebogen", "adresse"];
 
@@ -231,6 +231,12 @@ export default handler(async (req, context) => {
       await notifyAdmin(erstes ? "Fragebogen eingegangen" : "Fragebogen geändert", s, daten);
       return json({ ok: true });
     }
+  }
+
+  // Einladung mit Gratismonat (03.12.2026): Paket Monatlich zum normalen Preis bestellen (Stripe-Checkout, ohne Testwoche). Nur Web.
+  if (bereich === "weiter" && req.method === "POST") {
+    if (s._ansicht) return fail("In der Admin-Ansicht nicht möglich.", 403);
+    return json({ url: await gratisWeiterCheckout(s) });
   }
 
   // Altstudio stimmt dem neuen Vertrag und dem festen Monatspreis zu (nur mit Angebot, nur aktiv: § 7 und § 12 Altvertrag)

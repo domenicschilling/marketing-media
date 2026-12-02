@@ -15,6 +15,13 @@ const testDauer = (tage) => (Number(tage) === 7 ? "1 Woche" : `${tage} Tage`);
 const monatPreisText = (nettoCent) => `${euro(brutto(nettoCent))} im Monat inkl. MwSt. (${euro(nettoCent)} netto)`;
 
 const gelb = "#ffbd16", navy = "#13243d";
+// Kalendertag „JJJJ-MM-TT“ → „TT.MM.JJJJ“ (Gratismonat: bisTag)
+const tagDatum = (tag) => (/^\d{4}-\d{2}-\d{2}$/.test(String(tag || "")) ? datum(tag + "T12:00:00Z") : "");
+const tagDanach = (tag) => (/^\d{4}-\d{2}-\d{2}$/.test(String(tag || "")) ? datum(new Date(Date.parse(tag + "T12:00:00Z") + 864e5).toISOString()) : "");
+// Was nach dem Gratismonat gesperrt ist und was bleibt (gleicher Wortlaut wie config.sondervereinbarungText und Dashboard)
+const GRATIS_ZU = "Zahlungslinks, Zahlseite, QR-Code und Gutschein-Verkauf";
+const GRATIS_BLEIBT = "Einloggen, Auszahlungen, Erstattungen und das Einlösen schon verkaufter Gutscheine";
+const gruss = () => p("Viele Grüße<br>Dein Tattoofin-Team");
 
 // marke (optional, Gutschein-Shop): Kopf, Logo und Knopf im Look des Studios statt Tattoofin
 function layout({ preheader = "", title, body, cta, ctaUrl, footerNote = "", marke = null }) {
@@ -53,6 +60,7 @@ const APPLE_KUENDIGEN = "Wichtig: Dein Abo läuft über Apple. Kündige es zusä
 const modellText = (s) => {
   const p = paketVon(s);
   if (istAppAbo(s)) return "Tattoofin über die App: Abo über deinen Apple-Account zum Preis aus dem App Store. Verkäufer des Abos ist Apple, den Beleg mit ausgewiesener Umsatzsteuer bekommst du von Apple (Kaufhistorie deines Apple-Accounts), von Tattoofin kommt dafür keine eigene Rechnung. Keine Tattoofin-Provision. Die Gebühren für Kundenzahlungen zahlst du direkt an Stripe. Kündigen kannst du in den Einstellungen deines Apple-Accounts.";
+  if (p.id === "gratismonat") return `Einladung mit Gratismonat: kostenlos bis einschließlich ${tagDatum(s.gratismonat?.bisTag)}, danach endet die kostenlose Nutzung automatisch, ohne Kündigung. Weiter nur, wenn du selbst bestellst: Paket Monatlich zu ${monatPreisText(CFG.monatNetto)}. Die Gebühren für Kundenzahlungen zahlst du direkt an Stripe.`;
   if (p.id === "geschenk" && s.sonderkondition) return `${s.sonderkondition}: keine Einrichtungsgebühr, keine Grundgebühr, keine Provision. Du zahlst nur die normalen Zahlungsgebühren von Stripe (bzw. Klarna) direkt an Stripe, Tattoofin verdient nichts daran.`;
   if (p.id === "geschenk") return "Geschenk: keine Einrichtungsgebühr, keine Grundgebühr, keine Provision. Du zahlst nur die normalen Gebühren von Stripe (bzw. Klarna) direkt an Stripe, Tattoofin verdient nichts daran.";
   // Seit 15.11.2026 ohne QR-Aufsteller aus Holz (eingestellt): in allen Paketen nur noch der digitale QR-Code
@@ -106,6 +114,49 @@ export const mails = {
     cta: "Einladung annehmen", ctaUrl: link,
   }),
 
+  // Einladung mit Gratismonat (03.12.2026, POST /api/admin/einladen { art: "gratismonat" }). Geht an das Studio, Kopie (Bcc) an den Admin.
+  // Das genaue Enddatum steht erst bei der Annahme fest (1 Monat ab Annahme), darum hier ohne Datum.
+  gratismonatEinladung: ({ firma, link, email }) => mk(`Einladung zu Tattoofin: 1 Monat kostenlos für ${firma}`, {
+    preheader: "Den ersten Monat zahlst du nichts. Danach endet er automatisch, ohne Kündigung.",
+    title: "Du bist eingeladen",
+    body: p("Hey,") + p(`wir laden <b>${esc(firma)}</b> zu Tattoofin ein. Den ersten Monat bekommst du kostenlos.`) +
+      p("Mit Tattoofin schickst du deinen Kunden Zahlungslinks per WhatsApp, hast eine eigene Zahlseite mit QR-Code für die Theke, nimmst Anzahlungen an und verkaufst Gutscheine. Das Geld deiner Kunden landet direkt auf dem Konto deines Studios.") + rows([
+      ["Kosten im Gratismonat", "0 €"],
+      ["Gratis ab", "dem Tag, an dem du die Einladung annimmst, 1 Monat lang"],
+      ["Zahlungsmittel", "musst du nicht hinterlegen"],
+      ["Nach dem Gratismonat", "endet er automatisch, ohne Kündigung und ohne Kosten"],
+      ["Weitermachen", `nur, wenn du willst, zum normalen Preis von ${monatPreisText(CFG.monatNetto)}, monatlich kündbar`],
+      ["Gebühren für Kundenzahlungen", "die normalen Gebühren von Stripe, die du direkt an Stripe zahlst"],
+    ]) + p("Eine Woche vor dem Ende schicken wir dir eine E-Mail. Darin steht, wie du weitermachen kannst, wenn du möchtest.") +
+      box(`<b>Sondervereinbarung zu deiner Einladung</b> (gilt vor § 5 des Vertrags):<br>Tattoofin ist für dein Studio 1 Monat kostenlos, ab dem Tag, an dem du die Einladung annimmst. Das genaue Datum siehst du bei der Anmeldung. Du hinterlegst kein Zahlungsmittel. Die kostenlose Nutzung endet automatisch, ohne dass du kündigen musst, und es entstehen keine Kosten. Danach kannst du keine neuen Zahlungen mehr annehmen (${GRATIS_ZU}). ${GRATIS_BLEIBT} bleiben möglich. Weiter geht es nur, wenn du selbst bestellst: Paket Monatlich zu ${monatPreisText(CFG.monatNetto)}, monatlich kündbar.`) +
+      p(`<b>So geht's:</b> Knopf unten drücken, Studio-Daten eintragen, fertig. Danach verbindest du das Zahlungskonto deines Studios bei Stripe (ca. 10 Minuten, Ausweis und Bankverbindung bereithalten). Bitte nimm für die Anmeldung genau diese E-Mail-Adresse: <b>${esc(email)}</b>. Den Rest richten wir mit dir ein.`) +
+      gruss(),
+    cta: "Einladung annehmen", ctaUrl: link,
+  }),
+
+  // Gratismonat: 7 Tage vor dem Ende (täglicher Job, einmal je Studio). Kopie (Bcc) an den Admin.
+  gratismonatEndetBald: (s, { weiterUrl }) => mk(`Dein Gratismonat bei Tattoofin endet am ${tagDatum(s.gratismonat?.bisTag)}`, {
+    preheader: `Danach endet er automatisch. Weitermachen geht zum normalen Preis von ${euro(brutto(CFG.monatNetto))} im Monat.`,
+    title: "Dein Gratismonat endet bald",
+    body: hallo(s) + p(`dein Gratismonat bei Tattoofin geht bis einschließlich <b>${tagDatum(s.gratismonat?.bisTag)}</b>. Bis dahin läuft alles wie bisher.`) +
+      p("Danach endet er automatisch. Du musst nichts kündigen, und es kostet dich nichts.") +
+      box(`<b>Du willst weitermachen?</b><br>Dann bestell Tattoofin zum normalen Preis: ${monatPreisText(CFG.monatNetto)}, monatlich kündbar. Du hinterlegst deine Karte bei Stripe, die erste Monatszahlung ist am Tag der Bestellung fällig. Du kannst also ruhig bis zum letzten Gratistag warten. Dein Zahlungskonto und alles, was du eingerichtet hast, bleiben, wie sie sind.`) +
+      p(`<b>Wenn du nicht weitermachst:</b> Ab dem ${tagDanach(s.gratismonat?.bisTag)} kannst du keine neuen Zahlungen mehr annehmen (${GRATIS_ZU}). ${GRATIS_BLEIBT} gehen weiter.`) +
+      gruss(),
+    cta: `Weiter für ${euro(brutto(CFG.monatNetto))} im Monat`, ctaUrl: weiterUrl,
+  }),
+
+  // Gratismonat vorbei (täglicher Job am ersten Tag danach, einmal je Studio). Kopie (Bcc) an den Admin.
+  gratismonatVorbei: (s, { weiterUrl }) => mk("Dein Gratismonat bei Tattoofin ist vorbei", {
+    preheader: "Es entstehen keine Kosten. Weitermachen geht jederzeit zum normalen Preis.",
+    title: "Dein Gratismonat ist vorbei",
+    body: hallo(s) + p(`dein Gratismonat bei Tattoofin ist am ${tagDatum(s.gratismonat?.bisTag)} zu Ende gegangen. Es entstehen keine Kosten, und du musst nichts kündigen.`) +
+      p(`Ab jetzt kannst du keine neuen Zahlungen mehr annehmen (${GRATIS_ZU}). ${GRATIS_BLEIBT} gehen weiter.`) +
+      box(`<b>Du willst weitermachen?</b><br>Bestell Tattoofin zum normalen Preis: ${monatPreisText(CFG.monatNetto)}, monatlich kündbar. Du hinterlegst deine Karte bei Stripe. Danach geht alles sofort wieder, mit deinem Zahlungskonto und allem, was du eingerichtet hast.`) +
+      gruss(),
+    cta: `Weiter für ${euro(brutto(CFG.monatNetto))} im Monat`, ctaUrl: weiterUrl,
+  }),
+
   // 1) direkt nach dem Online-Abschluss
   anmeldung: (s, { loginUrl, connectUrl }) => mk(`Willkommen bei Tattoofin, ${s.firma}`, {
     preheader: "Dein Vertrag ist abgeschlossen. Jetzt das Stripe-Konto deines Studios verbinden.",
@@ -114,7 +165,8 @@ export const mails = {
       ["Studio", esc(s.firma)], ["Paket", esc(modellText(s))],
       ["Vertrag / AVV", `Version ${esc(s.vertrag.version)}, akzeptiert am ${datum(s.vertrag.akzeptiertAm)} von ${esc(s.vertrag.name)}`],
       ["Vertragstext", vertragLinks(s)],
-    ]) + p("<b>So geht's weiter:</b>") +
+    ]) + (s.vertrag?.sondervereinbarung?.text ? box(`<b>Deine Sondervereinbarung</b> (gehört zu deinem Vertrag):<br>${esc(s.vertrag.sondervereinbarung.text)}`) : "") +
+      p("<b>So geht's weiter:</b>") +
       `<ol style="margin:0 0 14px;padding-left:20px">
       <li><b>Stripe-Konto verbinden</b> (ca. 10 Minuten): ${s.modell === "provision" ? "Über dieses Konto zahlt Stripe dir automatisch " + (100 - provisionSatz(s)) + " % jeder Kundenzahlung auf das Bankkonto deines Studios aus." : "Das Konto gehört deinem Studio."} Stripe prüft Identität und Bankverbindung, das dauert meist 1 bis 3 Werktage.</li>
       <li><b>Fragebogen ausfüllen</b>, damit wir Branding und Zahlungsarten passend einrichten.</li>
@@ -280,6 +332,7 @@ export const mails = {
       // Druckvorlagen haben eine Raten-Aussage: nur bei Klarna dauerhaft sichtbar (wie portal.mjs materialLinks)
       ["Studio Kit", klarnaDauerhaft(s) ? "Fensteraufkleber, Flyer und Social-Vorlagen im Portal unter „Studio Kit“" : null],
       s.zahlart === "geschenk" ? ["Abrechnung", "Keine Tattoofin-Gebühr. Zahlungsgebühren zahlst du direkt an Stripe."] :
+      s.zahlart === "gratismonat" ? ["Abrechnung", `Gratismonat bis einschließlich ${tagDatum(s.gratismonat?.bisTag)}, danach endet er automatisch. Zahlungsgebühren zahlst du direkt an Stripe.`] :
       istAppAbo(s) ? ["Abrechnung", "Abo über deinen Apple-Account, kündbar in den Einstellungen deines Apple-Accounts. Zahlungsgebühren zahlst du direkt an Stripe."] :
       s.paket === "monatlich" ? ["Abrechnung", `${monatPreisText(s.monatNetto || CFG.monatNettoAlt)}, die Rechnung kommt automatisch per E-Mail. Zahlungsgebühren zahlst du direkt an Stripe.`] :
       [s.modell === "kauf" && s.zahlart !== "geschenk" && s.paket !== "monatlich" ? "Geld-zurück-Garantie" : "Abrechnung", s.modell === "kauf" && s.zahlart !== "geschenk" && s.paket !== "monatlich" ? `bis ${datum(new Date(Date.now() + CFG.garantieTage * 864e5).toISOString())}` : `Stripe zahlt dir automatisch ${100 - provisionSatz(s)} % jeder Zahlung aus, die Rechnung über die ${provisionSatz(s)} % kommt einmal im Monat`],

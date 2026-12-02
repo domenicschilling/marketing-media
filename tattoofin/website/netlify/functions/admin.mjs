@@ -10,7 +10,10 @@
 //   POST  /api/admin/jobs                     tägliche Jobs sofort ausführen
 //   GET   /api/admin/mails[?an=<email>]       letzte E-Mails (mit an: nur an diese Adresse)
 //   POST  /api/admin/anleitung                { email, firma } → Einrichtungs-Anleitung per E-Mail
-//   POST  /api/admin/einladen   (ABGESCHALTET, 410)  { email, firma, bezeichnung?, senden? } → Einladung mit Sonderkondition „eigenes Konto, 0 € Einrichtung,
+//   POST  /api/admin/einladen                 { art: "gratismonat", email, firma, senden? } → Einladung mit Gratismonat (03.12.2026): 1 Monat kostenlos
+//                                             ab Annahme, endet automatisch, Mail 7 Tage vorher „weiter für 49,90 €“. → { link, code, gesendet, mail }
+//   GET   /api/admin/einladungen              ausgestellte Gratismonat-Einladungen (neueste zuerst)
+//   POST  /api/admin/einladen ohne art (ABGESCHALTET, 410)  { email, firma, bezeichnung?, senden? } → Einladung mit Sonderkondition „eigenes Konto, 0 € Einrichtung,
 //                                             0 % Provision, nur Zahlungsgebühren“ per E-Mail. bezeichnung (z. B. „Partner – nur Zahlungsgebühren“)
 //                                             wird beim Studio als sonderkondition gespeichert und in Mails/Admin statt „Geschenk“ angezeigt.
 //   GET   /api/admin/anfragen                 Kurz-Anfragen von /studios (neueste zuerst)
@@ -41,7 +44,7 @@
 //                                                 (nie „zweifel“) und entsperrt „frei“.
 //   POST   /api/admin/studio/:id/abo-pruefen      { ausfuehren? } ein Studio bei Stripe prüfen (ausfuehren:true: sperren bzw. entsperren)
 //   POST   /api/admin/studio/:id/abo-freischalten { grund } von Hand freischalten (gilt, bis sie aufgehoben wird); DELETE hebt sie auf
-import { CFG, netto, paketVon, provisionSatz, aboGesperrt } from "./_lib/config.mjs";
+import { CFG, netto, paketVon, provisionSatz, aboGesperrt, GRATIS_MONATE, gratisAbgelaufen } from "./_lib/config.mjs";
 import { aboUrteil, abosAbgleichen, aboSperren, aboEntsperren } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, now, handler } from "./_lib/util.mjs";
 import { allStudios, getStudio, saveStudio, zahlungenVon, abrechnungenVon, store, log, normEmail } from "./_lib/store.mjs";
@@ -73,8 +76,31 @@ export default handler(async (req) => {
 
   // Neue 0-€-Einladungen sind abgeschaltet (Entscheidung Domenic 02.11.2026). Nur Tattoo Fashion Munich (st_nqoyv1Q2wj7F) und Elite Tattoo
   // (st_fJZzFDQBg3hR) bleiben bei 0 Kosten; deren Abrechnung und bereits ausgegebene Codes (geschenk/<code>) laufen unverändert weiter.
+  // Einladung mit Gratismonat (Domenic 03.12.2026, zuerst Tattoo Fashion Itzehoe): nur mit art "gratismonat". Code im Blob einladung/<code>,
+  // an die E-Mail-Adresse gebunden, einmal nutzbar. Mail an das Studio mit Kopie (Bcc) an ADMIN_EMAIL. senden:false → nur Link + Mailtext
+  // (zum Prüfen vor dem Versand). Die alte 0-€-Dauer-Einladung (ohne art) bleibt abgeschaltet (410, unten).
   if (bereich === "einladen" && req.method === "POST") {
+    const b = await body(req);
+    if (b.art === "gratismonat") {
+      const email = clean(b.email, 160).toLowerCase(), firma = clean(b.firma, 120);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !firma) return fail("E-Mail und Studio-Name angeben.");
+      if ((await allStudios()).some((x) => normEmail(x.email) === normEmail(email) && !["entwurf", "abgebrochen"].includes(x.status))) return fail("Für diese E-Mail gibt es schon ein Studio bei Tattoofin.", 409);
+      const code = randomBytes(9).toString("base64url");
+      const link = `${CFG.siteUrl}/start.html?einladung=${code}`;
+      const m = mails.gratismonatEinladung({ firma, link, email });
+      const senden = b.senden !== false;
+      await store.set(`einladung/${code}`, { code, art: "gratismonat", monate: GRATIS_MONATE, email, firma, erstellt: now(), durch: adminName(req) || "admin", gesendet: senden ? now() : null, benutzt: null });
+      if (senden) await sendMail({ to: email, bcc: CFG.adminEmail || undefined, subject: m.subject, html: m.html, text: m.text });
+      await log("einladung-gratismonat", { email, firma, code, gesendet: senden });
+      return json({ ok: true, art: "gratismonat", code, link, gesendet: senden, mail: { betreff: m.subject, text: m.text } });
+    }
     return fail("Neue Einladungen mit 0 € Einrichtung und ohne Provision gibt es nicht mehr. Neue Studios melden sich im Paket Monatlich an (49,90 € im Monat inkl. MwSt.). Bereits ausgestellte Einladungs-Codes funktionieren weiter.", 410);
+  }
+
+  if (bereich === "einladungen" && req.method === "GET") {
+    const liste = [];
+    for (const k of await store.list("einladung/")) { const e = await store.get(k); if (e) liste.push({ email: e.email, firma: e.firma, art: e.art, erstellt: e.erstellt, gesendet: e.gesendet || null, benutzt: e.benutzt || null, studioId: e.studioId || null, link: e.benutzt ? null : `${CFG.siteUrl}/start.html?einladung=${e.code}` }); }
+    return json(liste.sort((a, b) => (b.erstellt || "").localeCompare(a.erstellt || "")), 200, { "cache-control": "no-store" });
   }
 
   if (bereich === "uebersicht" && req.method === "GET") {
@@ -101,6 +127,7 @@ export default handler(async (req) => {
         recht: s.recht ? `${s.recht.version} (${s.recht.am.slice(0, 10)})` : "", extras: Object.keys(s.extras || {}).join(", "),
         quelle: s.quelle || null, testBis: s.testBis || null, nachgefasstAm: s.nachgefasstAm || null,
         aboGesperrt: aboGesperrt(s), aboSperre: s.aboSperre || null, aboAusnahme: s.aboAusnahme || null,
+        gratismonat: s.gratismonat ? { bisTag: s.gratismonat.bisTag, ende: s.gratismonat.ende, abgelaufen: gratisAbgelaufen(s), erinnertAm: s.gratismonat.erinnertAm || null, weiterAm: s.gratismonat.weiterAm || null } : null,
       });
     }
     return json(out.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "")));

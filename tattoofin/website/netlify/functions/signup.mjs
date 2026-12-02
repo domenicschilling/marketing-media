@@ -10,13 +10,15 @@
 // POST /api/signup   → { url } (Stripe Checkout bzw. Danke-Seite → Dashboard) oder { next } (Einmalzahlung auf Rechnung)
 // GET  /api/signup?id=…  → Status für Danke-Seite bzw. Fortsetzen
 // GET  /api/signup?pakete=1 → die Pakete, die neu gewählt werden können (öffentlich; ohne Risikofrei)
+// GET  /api/signup?einladung=CODE → Einladung mit Gratismonat prüfen: { gueltig, art, bisTag, sondervereinbarung } (Datum, wenn heute angenommen)
+//      Keine Studio-Daten (Firmendaten trägt das Studio selbst ein, Domenic 03.12.2026). Ungültig/benutzt → 404.
 // Alte Links: ?modell=provision → Risikofrei, ?modell=kauf → Einmalzahlung. Der Aktionscode (RATENJA) ist abgeschaltet.
-import { CFG, PAKETE, PAKET_ALIAS, paketNeuWaehlbar, PAKETE_NEU_TEXT, istApple, HAEKCHEN, ZUSTIMMUNG_KNOPF } from "./_lib/config.mjs";
+import { CFG, PAKETE, PAKET_ALIAS, paketNeuWaehlbar, PAKETE_NEU_TEXT, istApple, HAEKCHEN, ZUSTIMMUNG_KNOPF, ZUSTIMMUNG_KNOPF_EINLADUNG, gratisZeitraum, sondervereinbarungText, SONDERVEREINBARUNG_VERSION } from "./_lib/config.mjs";
 import { json, fail, body, clean, id, now, handler, clientIp, brutto, addMonths } from "./_lib/util.mjs";
 import { studioDatenPruefen } from "./_lib/anmeldung-daten.mjs";
 import { getStudio, saveStudio, studioBy, store, log, normEmail, studiosPerEmail, AKTIV } from "./_lib/store.mjs";
 import { stripe, ensureCustomer, taxRateId, TATTOOFIN_BRANDING } from "./_lib/stripe.mjs";
-import { notify, notifyAdmin, slugify, einrichtungUrl, paketDetails, resumeUrl } from "./_lib/domain.mjs";
+import { notify, notifyAdmin, slugify, einrichtungUrl, paketDetails, resumeUrl, notifyKopie } from "./_lib/domain.mjs";
 import { mails } from "./_lib/emails.mjs";
 import { loginLink, sessionCookie, currentStudio, zweckOk } from "./_lib/auth.mjs";
 
@@ -30,6 +32,13 @@ const RECHNUNG_FUSS = `${CFG.firma} · ${CFG.adresse} · USt-IdNr. ${CFG.ustid}`
 export default handler(async (req, context) => {
   if (req.method === "GET") {
     if (new URL(req.url).searchParams.get("pakete")) return json({ pakete: Object.values(PAKETE).filter((x) => paketNeuWaehlbar(x.id)) }, 200, { "cache-control": "no-store" });
+    const eCode = new URL(req.url).searchParams.get("einladung");
+    if (eCode) {
+      const e = await store.get(`einladung/${clean(eCode, 40)}`);
+      if (!e || e.benutzt || e.art !== "gratismonat") return json({ gueltig: false, error: "Diese Einladung ist ungültig oder wurde schon angenommen. Bitte melde dich bei uns: " + CFG.email }, 404, { "cache-control": "no-store" });
+      const { bisTag } = gratisZeitraum();
+      return json({ gueltig: true, art: e.art, monate: e.monate || 1, bisTag, sondervereinbarung: sondervereinbarungText(bisTag), monatNetto: CFG.monatNetto }, 200, { "cache-control": "no-store" });
+    }
     const u = new URL(req.url);
     const s = await getStudio(u.searchParams.get("id"));
     if (!s) return fail("Nicht gefunden", 404);
@@ -48,21 +57,24 @@ export default handler(async (req, context) => {
   // Geschenk-Einladung (Admin): eigenes Stripe-Konto wie beim Kauf, aber 0 € Einrichtung und keine Provision
   const geschenk = b.geschenk ? await store.get(`geschenk/${clean(b.geschenk, 40)}`) : null;
   if (b.geschenk && (!geschenk || geschenk.benutzt)) return fail("Diese Einladung ist ungültig oder wurde schon benutzt. Bitte melde dich bei uns.");
-  const paketId = geschenk ? null : PAKET_ALIAS[clean(b.paket, 20).toLowerCase()] || PAKET_ALIAS[clean(b.modell, 20).toLowerCase()] || null;
+  // Einladung mit Gratismonat (03.12.2026): eigenes Stripe-Konto wie Monatlich, 1 Monat kostenlos ab jetzt, ohne Zahlungsdaten, endet automatisch
+  const einladung = b.einladung && !geschenk ? await store.get(`einladung/${clean(b.einladung, 40)}`) : null;
+  if (b.einladung && !geschenk && (!einladung || einladung.benutzt || einladung.art !== "gratismonat")) return fail("Diese Einladung ist ungültig oder wurde schon angenommen. Bitte melde dich bei uns: " + CFG.email);
+  const paketId = geschenk || einladung ? null : PAKET_ALIAS[clean(b.paket, 20).toLowerCase()] || PAKET_ALIAS[clean(b.modell, 20).toLowerCase()] || null;
   // Risikofrei: für Neukunden geschlossen (auch bei alten Links ?paket=risikofrei / ?modell=provision und bei alten Entwürfen), klare Meldung statt Anmeldung
   if (paketId && !paketNeuWaehlbar(paketId)) {
     await log("signup-gesperrt", { paket: paketId, ip: clientIp(req, context) });
     return json({ error: PAKETE_NEU_TEXT, gesperrt: true, weiter: "/start.html" }, 410, { "cache-control": "no-store" });
   }
   const paket = PAKETE[paketId];
-  const modell = geschenk ? "kauf" : paket ? paket.modell : null;
-  const zahlart = geschenk ? "geschenk" : paketId === "risikofrei" ? "provision" : paketId === "monatlich" ? "abo" : (b.zahlart === "rechnung" ? "rechnung" : "sofort");
+  const modell = geschenk || einladung ? "kauf" : paket ? paket.modell : null;
+  const zahlart = einladung ? "gratismonat" : geschenk ? "geschenk" : paketId === "risikofrei" ? "provision" : paketId === "monatlich" ? "abo" : (b.zahlart === "rechnung" ? "rechnung" : "sofort");
   // Gleiche Prüfung wie in der App (_lib/anmeldung-daten.mjs). Paket „app“ gibt es im Web nicht (kein Alias) → „Paket“ fehlt.
   // Web (Runde 2, 16.11.2026): Studio-Telefon ist optional, leer → Handynummer (in der App bleibt es Pflicht)
   // Einfache Anmeldung (16.11.2026): Unterzeichner/in = Inhaber/in, wenn nicht eigens angegeben. Paket Monatlich ohne Einladung braucht
   // keine Adresse (kommt aus dem Stripe-Konto bzw. der Karte „Adresse deiner Zahlseite“). Einladung und Einmalzahlung bleiben mit Adresse.
   const studioTelefonLeer = !clean(b.studioTelefon, 40);
-  const ohneAdresse = paketId === "monatlich" && !geschenk;
+  const ohneAdresse = (paketId === "monatlich" && !geschenk) || Boolean(einladung);
   const { d, fehlt: fehltAlle } = studioDatenPruefen({ ...b, studioTelefon: studioTelefonLeer ? b.telefon : b.studioTelefon, unterzeichner: clean(b.unterzeichner, 120) || clean(b.inhaber, 120) }, { ohneAdresse });
   // Leeres Studio-Telefon ist kein Fehler: fehlt die Handynummer, meldet nur „Mobilnummer“ (nicht zusätzlich das optionale Feld)
   const fehltDaten = studioTelefonLeer ? fehltAlle.filter((t) => !t.startsWith("Studio-Telefonnummer")) : fehltAlle;
@@ -87,8 +99,12 @@ export default handler(async (req, context) => {
   const appEntwurf = s && istApple(s) ? s.appEntwurf : null;
 
   if (geschenk && normEmail(geschenk.email) !== normEmail(d.email)) return fail(`Diese Einladung gilt für ${geschenk.email}. Bitte nutze diese E-Mail-Adresse.`);
+  if (einladung && normEmail(einladung.email) !== normEmail(d.email)) return fail(`Diese Einladung gilt für ${einladung.email}. Bitte nutze diese E-Mail-Adresse.`);
+  // Gratismonat: Zeitraum ab Annahme (jetzt), Sondervereinbarung mit Datum wird mit dem Vertrag gespeichert
+  const gratis = einladung ? gratisZeitraum() : null;
+  const sonder = gratis ? { version: SONDERVEREINBARUNG_VERSION, text: sondervereinbarungText(gratis.bisTag), bisTag: gratis.bisTag } : null;
   // preisNetto = einmaliger Betrag (Einmalzahlung), monatNetto = Monatsbetrag (Monatlich)
-  const preisNetto = geschenk ? 0 : paketId === "einmal" ? CFG.kaufNetto : null;
+  const preisNetto = geschenk || einladung ? 0 : paketId === "einmal" ? CFG.kaufNetto : null;
   const monatNetto = paketId === "monatlich" ? CFG.monatNetto : null;
   // Testwoche (Entscheidung Domenic 17.11.2026): nur Paket Monatlich im Web, je E-Mail-Adresse nur einmal (wer schon ein Abo bei uns hatte, testet nicht erneut)
   const testTage = paketId === "monatlich" && CFG.testTage > 0 &&
@@ -99,6 +115,7 @@ export default handler(async (req, context) => {
     ...d, modell, paket: paketId, zahlart, preisNetto, monatNetto, testTage: testTage || null, aktion: false, status: "entwurf",
     // Sonderkondition aus der Admin-Einladung (z. B. „Partner – nur Zahlungsgebühren“), nur Anzeige – Abwicklung = Geschenk
     sonderkondition: geschenk ? (geschenk.bezeichnung || null) : null,
+    ...(gratis ? { gratismonat: { code: einladung.code, seit: now(), bisTag: gratis.bisTag, ende: gratis.ende, sondervereinbarung: sonder.version } } : {}),
     // Herkunft der Anmeldung (UTM aus Anzeige/Instagram), für die Auswertung der Werbung
     quelle: b.quelle && typeof b.quelle === "object" ? Object.fromEntries(["source", "medium", "campaign", "content"].map((k) => [k, clean(b.quelle[k], 60)]).filter(([, v]) => v)) : (s?.quelle || null),
     vertrag: {
@@ -107,8 +124,9 @@ export default handler(async (req, context) => {
       modell, paket: paketId, preisNetto, monatNetto, testTage: testTage || null, provisionProzent: modell === "provision" ? CFG.provisionProzent : null,
       // Einfache Anmeldung: ein gemeinsames Häkchen für Vertrag, AVV, Unternehmer und KMU, mit Wortlaut (Nachweis)
       // Seit 28.11.2026: Zustimmung per Klick auf den Knopf (Satz am Knopf); „ein-haekchen“ bleibt für ältere, noch offene Seiten im Browser
-      bestaetigung: b.akzeptiert?.art === "knopf" ? { art: "knopf", version: ZUSTIMMUNG_KNOPF.version, text: ZUSTIMMUNG_KNOPF.text }
+      bestaetigung: b.akzeptiert?.art === "knopf" ? { art: "knopf", ...(einladung ? ZUSTIMMUNG_KNOPF_EINLADUNG : ZUSTIMMUNG_KNOPF) }
         : b.akzeptiert?.art === "ein-haekchen" ? { art: "ein-haekchen", version: HAEKCHEN.version, text: HAEKCHEN.text } : null,
+      ...(sonder ? { sondervereinbarung: sonder } : {}),
     },
     stripe: s?.stripe || {},
   };
@@ -130,6 +148,16 @@ export default handler(async (req, context) => {
   await saveStudio(s);
 
   const base = CFG.siteUrl;
+  if (einladung) {
+    s.status = "einrichtung";
+    await saveStudio(s);
+    await store.set(`einladung/${einladung.code}`, { ...einladung, benutzt: now(), studioId: s.id });
+    // Anmelde-Mail mit der Sondervereinbarung, Kopie (Bcc) an den Admin
+    await notifyKopie(s, mails.anmeldung(s, { loginUrl: loginLink(s.id), connectUrl: einrichtungUrl(s) }));
+    await notifyAdmin("Neuer Abschluss (Einladung mit Gratismonat) 🎁", s, { Einladung: einladung.firma, Gratis_bis: gratis.bisTag, Danach: "endet automatisch; Mail 7 Tage vorher mit Angebot Paket Monatlich" });
+    await log("signup-gratismonat", { studioId: s.id, bisTag: gratis.bisTag });
+    return eingeloggt(s, { url: weiter(s) });
+  }
   if (geschenk) {
     s.status = "einrichtung";
     await saveStudio(s);

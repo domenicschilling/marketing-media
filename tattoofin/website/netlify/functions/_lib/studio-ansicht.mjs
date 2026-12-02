@@ -1,5 +1,5 @@
 // Ausgabe von Studio und Zahlungen an das Studio selbst (Dashboard /api/portal und App /api/app). Ohne interne Werte.
-import { CFG, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, istApple, appleCfg, sandboxKasse, testKasse } from "./config.mjs";
+import { CFG, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, istApple, appleCfg, sandboxKasse, testKasse, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, jetzt } from "./config.mjs";
 import { anzahlungAus, hatUmstellungsangebot, connectUrl, darfKassieren, studioAdresseDa, anzahlungsbedingungen, eingebettet, klarnaFuer, klarnaDauerhaft, STATUS, hatGarantie } from "./domain.mjs";
 import { gutscheinStatus, gutscheinUrl, gutscheinWertCent, aktuellerWertCent } from "./gutschein.mjs";
 
@@ -31,7 +31,7 @@ export const appleAboAusgabe = (s) => (istApple(s) && s.apple ? {
   sandbox: s.apple.umgebung !== "Production" && !appleCfg().sandboxStripe, produktId: s.apple.produktId, appAccountToken: String(s.apple.appAccountToken || "").toLowerCase(),
 } : null);
 // Wie zahlt das Studio sein Tattoofin-Paket? apple = App Store, keine = Geschenk/Demo, sonst stripe (Abo, Einmalzahlung, Provision)
-export const abrechnungVon = (s) => (istApple(s) ? "apple" : s.demo || s.zahlart === "geschenk" ? "keine" : "stripe");
+export const abrechnungVon = (s) => (istApple(s) ? "apple" : s.demo || s.zahlart === "geschenk" || s.zahlart === "gratismonat" ? "keine" : "stripe");
 const DEMO_STRIPE = { klarnaAktiv: false, verbunden: true, freigegeben: true, auszahlungen: true, express: false, angabenGemacht: true, kontoTyp: "standard" };
 export const oeffentlich = (s) => ({
   id: s.id, firma: s.firma, inhaber: s.inhaber, email: s.email, telefon: s.telefon, studioTelefon: s.studioTelefon,
@@ -61,4 +61,7 @@ export const oeffentlich = (s) => ({
     zugestimmtAm: s.umstellung.zustimmung?.monatNetto === s.umstellung.monatNetto ? s.umstellung.zustimmung.am || null : null } : null,
   altKonto: s.stripe?.altKonto ? { bis: s.stripe.altKonto.bis } : null,
   kannKassieren: Boolean(darfKassieren(s)), zahlseite: zahlseite(s), connectUrl: testKasse(s) ? null : connectUrl(s),
+  // Einladung mit Gratismonat (03.12.2026): bis wann gratis, schon vorbei? „bald“ = Erinnerungszeit (7 Tage vorher). Preis für den Weiter-Knopf.
+  gratismonat: istGratismonat(s) && s.gratismonat ? { bisTag: s.gratismonat.bisTag, ende: s.gratismonat.ende, abgelaufen: gratisAbgelaufen(s),
+    bald: !gratisAbgelaufen(s) && Date.parse(s.gratismonat.ende) - jetzt().getTime() <= GRATIS_ERINNERUNG_TAGE * 864e5, monatNetto: CFG.monatNetto } : null,
 });

@@ -46,7 +46,7 @@
     var v = ANSICHTEN.indexOf(h) >= 0 && h !== "detail" ? h : "uebersicht";
     zuletzt = v;
     zeigeAnsicht(v);
-    if (v === "mehr") mailsLaden();
+    if (v === "mehr") { mailsLaden(); einladungen(); }
     window.scrollTo(0, 0);
   }
   // Wechsel durch Tippen: alte Meldung weg (start() nach einer Aktion ruft route() direkt auf und behält sie)
@@ -169,7 +169,7 @@
       (filter === "umsatz" ? '<div class="zeile">Diesen Monat: <b>' + euro(s.umsatzMonatCent) + "</b></div>" : "") +
       '<div class="fuss"><span class="pille ' + (s.stripeFrei ? "gruen" : "gelb") + '">Stripe ' + (s.stripeFrei ? "frei ✓" : e(s.stripe)) + "</span>" +
       (s.paket && s.paket.abrechnung === "apple" ? '<span class="pille blau">Apple</span>' : "") +
-      preisPille(s.paket) + (s.probe ? '<span class="pille blau">Probezeit</span>' : "") +
+      preisPille(s.paket) + (s.gratismonat && !s.gratismonat.weiterAm ? '<span class="pille ' + (s.gratismonat.abgelaufen ? "rot" : "blau") + '">' + (s.gratismonat.abgelaufen ? "Gratismonat vorbei, verkauft nichts" : "Gratis bis " + e(s.gratismonat.bisTag.split("-").reverse().join("."))) + "</span>" : s.probe ? '<span class="pille blau">Probezeit</span>' : "") +
       (s.aboGesperrt ? '<span class="pille rot">Gesperrt: Abo nicht bezahlt</span>' : s.aboSperre && s.aboSperre.ab && !s.aboAusnahme ? '<span class="pille gelb">Sperre angekündigt ab ' + e(TF.datum(s.aboSperre.ab)) + "</span>" : s.aboAusnahme ? '<span class="pille gelb">Von Hand freigeschaltet</span>' : "") +
       (s.test ? '<span class="pille grau">Test (Sandbox)</span>' : "") + "</div></a>";
   }
@@ -217,6 +217,18 @@
   function anzahl(r) { return Array.isArray(r) ? r.length : r && Array.isArray(r.ergebnis) ? r.ergebnis.length : null; }
   $("abr-test").onclick = async function () { try { var r = await api("abrechnung", { body: { monat: $("monat").value, dryRun: true } }); var n = anzahl(r); zeig(r, "Test für " + monatText($("monat").value) + (n !== null ? ": " + mz(n, "Studio", "Studios") + " betroffen" : "") + ". Es wurde nichts verschickt."); msg("Test fertig, Ergebnis unten."); } catch (err) { msg(err.message, "err"); } };
   $("abr-los").onclick = async function () { if (!confirm("Abrechnung für " + monatText($("monat").value) + " wirklich erstellen? Rechnungen werden erzeugt und das Geld wird eingezogen.")) return; try { zeig(await api("abrechnung", { body: { monat: $("monat").value, dryRun: false } }), "Abrechnung für " + monatText($("monat").value) + " erstellt."); msg("Abrechnung erstellt."); } catch (err) { msg(err.message, "err"); } };
+  // Einladung mit Gratismonat (03.12.2026): erst ansehen (senden:false legt einen Code an, schickt aber nichts), dann nach Rückfrage senden
+  function einDaten(senden) { return { art: "gratismonat", firma: $("ein-firma").value.trim(), email: $("ein-email").value.trim(), senden: senden }; }
+  async function einladungen() {
+    try {
+      var l = await api("einladungen");
+      $("einladungen").innerHTML = l.length ? l.slice(0, 10).map(function (x) {
+        return "<li><b>" + e(x.firma) + "</b> · " + e(x.email) + "<br><span class=\"klein\">" + (x.benutzt ? "angenommen am " + e(TF.datum(x.benutzt)) : x.gesendet ? "gesendet am " + e(TF.datum(x.gesendet)) + ", noch nicht angenommen" : "nur angesehen, nicht gesendet") + "</span></li>";
+      }).join("") : '<li class="leer">Noch keine Einladung.</li>';
+    } catch (err) { $("einladungen").innerHTML = ""; }
+  }
+  $("ein-test").onclick = async function () { try { var r = await api("einladen", { body: einDaten(false) }); zeig(r, "Nicht gesendet. Link: " + r.link + " – Betreff: " + r.mail.betreff); msg("Mailtext unten unter „Technische Einzelheiten“."); einladungen(); } catch (err) { msg(err.message, "err"); } };
+  $("ein-los").onclick = async function () { var d = einDaten(true); if (!confirm("Einladung mit Gratismonat jetzt an " + d.email + " (" + d.firma + ") senden? Du bekommst eine Kopie.")) return; try { var r = await api("einladen", { body: d }); zeig(r, "Einladung an " + d.email + " gesendet."); msg("Einladung gesendet."); einladungen(); } catch (err) { msg(err.message, "err"); } };
   $("jobs").onclick = async function () { try { zeig(await api("jobs", { body: {} }), "Tägliche Aufgaben sind gelaufen."); msg("Tägliche Aufgaben gelaufen, Ergebnis unten."); } catch (err) { msg(err.message, "err"); } };
   // Abo-Sperre (30.11.2026): Liste aller Monatsabos mit Stand bei Stripe; „sperren“ nur nach Rückfrage, Zweifelsfälle nie
   function abosText(r) {
