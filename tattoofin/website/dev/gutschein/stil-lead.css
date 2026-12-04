@@ -1,0 +1,27 @@
+/* Stil „lead“ (Itzehoe, 04.12.2026, Domenic: „vorbild ist die bestehende lead seite damit alles gleich aussieht“):
+   Look der Anfrageseite tattoo-fashion-itzehoe-gluecksrad.netlify.app – Logo und Pille oben von Anfang an sichtbar,
+   großes Logo als Wasserzeichen im Hero, goldener Puls-Punkt, keine Tannenzweige und Flocken, am Desktop Text links und Gutschein rechts. */
+.dot{background:var(--gold);box-shadow:0 0 0 0 rgba(200,163,90,.7);animation:puls 1.8s infinite}
+@keyframes puls{70%{box-shadow:0 0 0 9px rgba(200,163,90,0)}100%{box-shadow:0 0 0 0 rgba(200,163,90,0)}}
+.top{background:linear-gradient(180deg,rgba(11,11,11,.85),rgba(11,11,11,0))}
+.top.solid{background:rgba(11,11,11,.93);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.top:not(.solid) img,.top:not(.solid) .eyebrow{opacity:1}
+.top img{height:42px}
+.hero{background:radial-gradient(90% 60% at 50% 20%,#2a2112 0%,#120f0a 55%,var(--ink) 100%)}
+.hero:before{content:"";position:absolute;left:50%;top:13%;width:min(78vw,620px);aspect-ratio:1400/755;transform:translateX(-50%);background:url(/assets/gs-shop/{{kuerzel}}/logo-gold-960.webp) center/contain no-repeat;opacity:.06;pointer-events:none}
+#hero-pille:before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--gold);animation:puls 1.8s infinite}
+.ort{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin-top:12px;font-size:13px;color:#d9d1c1}
+.ort a{text-decoration:none}
+@media(prefers-reduced-motion:reduce){.dot,#hero-pille:before{animation:none}}
+@media(max-height:620px){.ort{display:none}}
+@media(min-width:1000px) and (min-height:640px){
+  .hero:before{left:36%;top:9%;width:640px}
+  .hero .in{flex-direction:row-reverse;align-items:center;gap:56px;max-width:1160px;padding-left:48px;padding-right:48px;text-align:left}
+  .logo-box{flex:0 0 46%;height:64%;width:auto;margin:0}
+  .logo-box img{object-position:50% 50%}
+  .hero .text{flex:1 1 0}
+  .hero p.lead,.hero p.fuss{margin-left:0;margin-right:0}
+  .cd{margin-left:0}
+  .hero .btn.full{max-width:460px}
+  .hero .mini,.ort{text-align:left;justify-content:flex-start}
+}

@@ -440,9 +440,13 @@ console.log("Itzehoe: gleiches Angebot wie MU/LA, Verkäufer J&M Itzehoe GmbH, W
   await post({ abbruch: i5b.zahlung });
   // Seite roh vom Server
   const si = await seiteHole("/gutschein-kaufen/tattoo-fashion-itzehoe");
+  const mu0 = await seiteHole("/gutschein-kaufen/tattoo-fashion-munich");
   check(si.status === 200 && metaVon(si.html, "og:url") === "https://tattoofin.de/gutschein-kaufen/tattoo-fashion-itzehoe" && /^https:\/\/tattoofin\.de\/assets\/gs-shop\/tfiz\/og-weihnachten\.jpg\?v=[0-9a-f]{8}$/.test(metaVon(si.html, "og:image") || "") && /Tattoo Fashion Itzehoe/.test(metaVon(si.html, "og:title") || "") && /noindex/.test(si.kopf["x-robots-tag"] || ""), "Itzehoe-Seite: 200, og-Tags mit Itzehoe-Bild, noindex", { s: si.status, img: metaVon(si.html, "og:image"), t: metaVon(si.html, "og:title") });
   check(/wa\.me\/4915204357732/.test(si.html) && !/wa\.me\/49162/.test(si.html) && /1448914644050611/.test(si.html) && !/2379676156103158|1324284036136356/.test(si.html) && /tel:\+4948219499356/.test(si.html) && /tattoo_fashion_itzehoe/.test(si.html), "Itzehoe-Seite: WhatsApp-Knopf auf +49 1520 4357732, Pixel Itzehoe, Telefon und Instagram Itzehoe, nichts aus MU/LA");
   check(!/Google-Bewertungen|class="gbar|class="rate"|id="band1"|4,3/.test(si.html) && /Öffnungszeiten laut Google, Stand 04\.12\.2026/.test(si.html) && !/<!--(google|arbeiten)-->/.test(si.html), "Itzehoe-Seite: keine Google-Sterne/Bewertungen, kein leerer Bildstreifen, Öffnungszeiten-Hinweis ohne Bewertungen");
+  // Look der Itzehoe-Anfrageseite (Domenic 04.12.2026: „vorbild ist die bestehende lead seite“): ohne Tannenzweige/Flocken, Wasserzeichen-Logo, goldene Schleife, Adresse + Instagram unter dem Knopf
+  check(!/class="zweig|id="flocken"|class="trenner/.test(si.html) && /\.hero:before\{[^}]*\/assets\/gs-shop\/tfiz\/logo-gold-960\.webp/.test(si.html) && /mit goldener Schleife/.test(si.html) && /<div class="ort"><span>Feldschmiede 4 · Itzehoe<\/span>/.test(si.html) && !/<!--(deko|ohnegoogle)-->/.test(si.html), "Itzehoe-Seite im Look der Anfrageseite: keine Tannenzweige/Flocken, Logo als Wasserzeichen, goldene Schleife, Adresse + Instagram im Hero");
+  check(/class="zweig/.test(mu0.html) && /id="flocken"/.test(mu0.html) && /mit roter Schleife/.test(mu0.html) && !/class="ort"/.test(mu0.html), "München bleibt im Weihnachts-Look (Tannenzweige, Flocken, rote Schleife)");
   const imp = await seiteHole("/gutschein-kaufen/tattoo-fashion-itzehoe-impressum");
   check(imp.status === 200 && /Tattoo Fashion Itzehoe, J&amp;M Itzehoe GmbH/.test(imp.html) && /GmbH/.test(imp.html) && /Feldschmiede 4/.test(imp.html) && /tattoofashionitzehoe@gmail\.com/.test(imp.html), "Impressum Itzehoe: Verkäufer J&M Itzehoe GmbH, Feldschmiede 4, E-Mail", imp.html.match(/Verkäufer der Gutscheine[\s\S]{0,300}/)?.[0]);
   const mu = await seiteHole("/gutschein-kaufen/tattoo-fashion-munich");
@@ -466,6 +470,15 @@ beobachten(p);
   check(vi.knopf && /375/.test(vi.h1) && /500/.test(vi.h1) && !vi.band && vi.wa.length && vi.wa.every((h) => h === "https://wa.me/4915204357732"), "Itzehoe am Handy: Knopf im ersten Bildschirm, „Für 375 € kaufen, 500 € bekommen*“, kein Bildstreifen, alle WhatsApp-Knöpfe auf Itzehoe", vi);
   await pi.screenshot({ path: path.join(shots, "itzehoe-hero.png") });
   await pi.screenshot({ path: path.join(shots, "itzehoe-ganz.png"), fullPage: true });
+  {
+    // Desktop wie die Anfrageseite: Text links, Gutschein rechts, Knopf sichtbar
+    const cd = await browser.newContext({ viewport: { width: 1440, height: 900 } }); const pd = await cd.newPage(); beobachten(pd);
+    await pd.goto(BASE + "/gutschein-kaufen/tattoo-fashion-itzehoe"); await pd.waitForSelector("html.geladen");
+    const dd = await pd.evaluate(() => { const t = document.querySelector(".hero .text").getBoundingClientRect(), g = document.querySelector(".logo-box").getBoundingClientRect(), k = document.getElementById("hero-kaufen").getBoundingClientRect(); return { links: t.right <= g.left + 2, knopf: k.bottom <= innerHeight && k.top > 0, top: getComputedStyle(document.getElementById("top-logo")).opacity }; });
+    check(dd.links && dd.knopf && dd.top === "1", "Itzehoe am Desktop: Text links, Gutschein rechts, Knopf im ersten Bildschirm, Logo oben sofort sichtbar", dd);
+    await pd.screenshot({ path: path.join(shots, "itzehoe-desktop.png") });
+    await cd.close();
+  }
   await pi.click("#hero-kaufen"); await pi.waitForSelector("#wahl", { state: "visible" }).catch(() => {});
   const wahl = await pi.evaluate(() => [...document.querySelectorAll("#wahl input")].map((i) => i.value).join(","));
   check(/nr1/.test(wahl) && /nr5/.test(wahl) && /frei/.test(wahl), "Itzehoe: Kauf-Fenster mit allen Gutscheinen", wahl);

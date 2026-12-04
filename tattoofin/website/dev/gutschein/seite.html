@@ -358,7 +358,7 @@ textarea{min-height:76px;resize:vertical}
 .panel.eng .grab,.panel.eng .qs,.panel.eng .legal{display:none}.panel.eng .p-kopf{padding-top:4px}.panel.eng .x{min-height:38px}.panel.eng .bar{margin:2px 0 4px}.panel.eng .q{font-size:20px;margin:4px 0 8px}.panel.eng .p-fuss{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}.panel.eng .summe{margin-bottom:6px}.panel.eng .nav .btn{padding:13px 16px;font-size:16px}.panel.eng .back{flex-basis:46px;width:46px;height:46px}.panel.eng .bonus-info{margin-bottom:5px;font-size:12px}.panel.eng label.f{margin:8px 0 4px}.panel.eng input[type=text],.panel.eng input[type=email]{padding:12px 14px}
 /* Kauf-Fenster quer: Fuß kompakt, damit Inhalt Platz hat */
 @media(max-height:500px) and (orientation:landscape){.sheet .panel{max-height:100dvh;border-radius:18px 18px 0 0}.grab{display:none}.p-kopf{padding-top:4px}.bar{margin:2px 0 4px}.q{font-size:20px;margin:4px 0 8px}.qs{display:none}.opts{grid-template-columns:1fr 1fr}.p-fuss{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))}.summe{margin-bottom:6px}.nav .btn{padding:13px 16px;font-size:16px}.back{flex-basis:46px;width:46px;height:46px}.legal{margin-top:4px;font-size:11px}}
-</style>
+{{{stilExtra}}}</style>
 </head>
 <body>
 <div class="meldung" id="meldung" role="status" hidden></div>
@@ -374,8 +374,8 @@ textarea{min-height:76px;resize:vertical}
     {{{zweigLinks}}}{{{zweigRechts}}}
     <div class="in">
       <div class="logo-box">
-        <div class="flocken" aria-hidden="true" id="flocken"></div>
-        <img srcset="{{geschenkSrcset}}" sizes="(min-width:900px) 520px, 92vw" src="/assets/gs-shop/{{kuerzel}}/geschenk-960.png" alt="Gutschein von {{name}} mit roter Schleife" width="{{geschenkB}}" height="{{geschenkH}}" fetchpriority="high">
+        <!--deko--><div class="flocken" aria-hidden="true" id="flocken"></div><!--/deko-->
+        <img srcset="{{geschenkSrcset}}" sizes="(min-width:900px) 520px, 92vw" src="/assets/gs-shop/{{kuerzel}}/geschenk-960.png" alt="Gutschein von {{name}} mit {{schleife}} Schleife" width="{{geschenkB}}" height="{{geschenkH}}" fetchpriority="high">
       </div>
       <div class="text">
       <span class="eyebrow nur-aktion" id="hero-pille">Tattoo-Gutschein</span>
@@ -388,7 +388,7 @@ textarea{min-height:76px;resize:vertical}
       <div class="cd nur-aktion" data-cd role="timer" aria-label="Zeit bis zum Ende der Weihnachts-Aktion"><div><b data-t>{{cdT}}</b><small>Tage</small></div><div><b data-h>{{cdH}}</b><small>Std</small></div><div><b data-m>{{cdM}}</b><small>Min</small></div><div><b data-s>{{cdS}}</b><small>Sek</small></div></div>
       <button type="button" class="btn full" id="hero-kaufen" data-ev="kaufen-start" data-ort="hero" data-hero-pflicht="immer">Gutschein aussuchen →</button>
       <div class="mini" id="hero-klein" hidden></div>
-      <!--google--><div class="rate"><a href="#bewertungen"><span class="stars" style="--p:{{sternProzent}}%" aria-hidden="true">★★★★★</span> <b>{{sterne}}</b> · {{bewertungen}} Google-Bewertungen</a></div><!--/google-->
+      <!--google--><div class="rate"><a href="#bewertungen"><span class="stars" style="--p:{{sternProzent}}%" aria-hidden="true">★★★★★</span> <b>{{sterne}}</b> · {{bewertungen}} Google-Bewertungen</a></div><!--/google--><!--ohnegoogle--><div class="ort"><span>{{strasse}} · {{stadt}}</span><a href="https://www.instagram.com/{{instagram}}/" target="_blank" rel="noopener">@{{instagram}} auf Instagram</a></div><!--/ohnegoogle-->
       </div>
     </div>
   </section>
@@ -471,7 +471,7 @@ textarea{min-height:76px;resize:vertical}
 
   <section id="faq" style="padding-top:20px">
     <div class="wrap">
-      <div class="trenner reveal" aria-hidden="true">{{{zweigTrenner}}}</div>
+      <!--deko--><div class="trenner reveal" aria-hidden="true">{{{zweigTrenner}}}</div><!--/deko-->
       <div class="reveal">
         <span class="eyebrow">Häufige Fragen</span>
         <h2 class="h sec-h">Ehrliche <span class="g">Antworten.</span></h2>
@@ -911,7 +911,7 @@ textarea{min-height:76px;resize:vertical}
     if (!r && D && D.shop.aktionOffen && cdNeu < 6 && Date.now() - (cd.zuletzt || 0) > 8000) { cdNeu++; cd.zuletzt = Date.now(); setTimeout(laden, cdNeu === 1 ? 1500 : 0); }
   }
   cd(); setInterval(cd, 1000);
-  (function () { var h = ""; for (var i = 0; i < 12; i++) h += '<i style="--l:' + (4 + i * 8.3 % 92).toFixed(1) + "%;--s:" + (9 + i % 4 * 2) + "px;--o:" + (.28 + (i % 3) * .08).toFixed(2) + ";--d:" + (11 + i % 5 * 2) + "s;--w:-" + (i * 1.7 % 11).toFixed(1) + "s;--x:" + ((i % 5) - 2) * 14 + 'px"></i>'; $("flocken").innerHTML = h; })();
+  (function () { var h = ""; for (var i = 0; i < 12; i++) h += '<i style="--l:' + (4 + i * 8.3 % 92).toFixed(1) + "%;--s:" + (9 + i % 4 * 2) + "px;--o:" + (.28 + (i % 3) * .08).toFixed(2) + ";--d:" + (11 + i % 5 * 2) + "s;--w:-" + (i * 1.7 % 11).toFixed(1) + "s;--x:" + ((i % 5) - 2) * 14 + 'px"></i>'; if ($("flocken")) $("flocken").innerHTML = h; })();
 
   // Zurück aus der Kasse (Abbrechen in Stripe oder Zurück-Taste): Kasse sofort beenden (Ticket wieder frei), Fenster mit derselben Auswahl wieder auf
   function wiederOeffnen() {

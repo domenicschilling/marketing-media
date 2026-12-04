@@ -51,10 +51,16 @@ const eigeneVorlagen = (c) => Boolean(c.seite?.vorlagen);
 // fällt weg bei seite.google.zeigen === false, <!--arbeiten-->…<!--/arbeiten--> (Bildstreifen „Echte Arbeiten“) ohne Bilder.
 // Sonst werden nur die Marken entfernt (MU/LA bleiben gleich).
 const googleZeigen = (c) => c.seite?.google?.zeigen !== false;
+// Stil „lead“ (seite.stil, Itzehoe): Look der Anfrageseite des Studios (dev/gutschein/stil-lead.css), ohne Tannenzweige und Flocken
+// (<!--deko-->), Schleife und Pille in Gold statt Dunkelrot (Geschenk, Vorschaubild, PDF), unter dem Knopf Adresse + Instagram (<!--ohnegoogle-->)
+const istLead = (c) => c.seite?.stil === "lead";
 const bloecke = (html, c) => {
-  const weg = { google: !googleZeigen(c), arbeiten: !(c.seite?.bilder || []).length };
-  return html.replace(/<!--(google|arbeiten)-->([\s\S]*?)<!--\/\1-->/g, (_, k, innen) => (weg[k] ? "" : innen));
+  const weg = { google: !googleZeigen(c), ohnegoogle: googleZeigen(c), arbeiten: !(c.seite?.bilder || []).length, deko: istLead(c) };
+  return html.replace(/<!--(google|ohnegoogle|arbeiten|deko)-->([\s\S]*?)<!--\/\1-->/g, (_, k, innen) => (weg[k] ? "" : innen));
 };
+const GOLD = { "#4c0b13": "#5e4720", "#8f1825": "#A9843F", "#c0394a": "#E8CD92", "#861622": "#9c7a38", "#c63c4d": "#F6E7C3", "#9a1b29": "#C8A35A",
+  "#560c15": "#6e5424", "#3a060c": "#3d2e14", "#e46a79": "#FFF6DF", "#7a1420": "#8a6a2e", "#a3222f": "#2a2112", "#6d1119": "#141311" };
+const bildStil = (c, html) => (istLead(c) ? html.replace(/#[0-9a-fA-F]{6}\b/g, (h) => GOLD[h.toLowerCase()] || h).replace("</style>", ".aktion{color:#E8CD92}.stern{display:none}</style>") : html);
 // Angebot der Überschrift und des Vorschaubilds ohne ?g= (TF: Nr. 4 = 375 → 500 €; Chic: Nr. 1 = 100 → 150 €)
 const heroIdVon = (c) => c.seite?.heroId || "nr4";
 const ZAHL = (c) => (c / 100).toLocaleString("de-DE", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
@@ -159,6 +165,7 @@ function ogTexte(c, fassung = "angebot") {
     stufenOg: [...c.aktionen].filter((x) => x.id !== nr4.id).sort((x, y) => x.preisCent - y.preisCent).map((x) => `<li><span>${EURO(x.preisCent)}</span><i>→</i><b>${EURO(x.wertCent)}</b></li>`).join(""),
     ogAlt: `${name}: Tattoo-Gutschein für ${EURO(nr4.preisCent)} kaufen, ${EURO(nr4.wertCent)} bekommen, nur bis 24.12., 16 Uhr. ${bedingung}`, ogDatei };
 }
+const ogZweige = (c) => (istLead(c) ? { zweigL: "", zweigR: "" } : { zweigL: zweig("zw l"), zweigR: zweig("zw r", { beeren: false }) });
 const ogBildUrl = (k, datei) => `${BASIS}/assets/gs-shop/${k}/${datei}?v=${hash(path.join(root, `public/assets/gs-shop/${k}/${datei}`))}`;
 // Titel, Beschreibung und Vorschaubild je Fassung (Block zwischen <!--og--> und <!--/og--> der Vorlage)
 const META = (c) => { const n = vorlageFuer(c, "seite"), v = vorlage(n), m = /<!--og-->[\s\S]*?<!--\/og-->/.exec(v); if (!m) throw new Error(`<!--og--> fehlt in ${n}`); return m[0]; };
@@ -192,6 +199,8 @@ function werte(slug, c) {
     telefon: p.telefon, telefonLink: p.telefonLink, whatsapp: p.whatsapp, instagram: p.instagram, pixel: p.pixel,
     sterne: p.google.sterne, sternProzent: Math.round((Number(p.google.sterne.replace(",", ".")) / 5) * 1000) / 10,
     bewertungen: p.google.anzahl, googleStand: p.google.stand,
+    schleife: istLead(c) ? "goldener" : "roter",
+    stilExtra: istLead(c) ? `<style>${fuelle(fs.readFileSync(path.join(root, "dev/gutschein/stil-lead.css"), "utf8"), { kuerzel: p.kuerzel })}</style>` : "",
     googleHinweis: googleZeigen(c) ? `Öffnungszeiten und Bewertungen laut Google, Stand ${p.google.stand}.` : `Öffnungszeiten laut Google, Stand ${p.google.stand}.`, mapsQuery: encodeURIComponent(p.google.suche),
     waText: encodeURIComponent(`Hallo, ich habe eine Frage zu den Tattoo-Gutscheinen bei ${p.name}.`),
     bonusBis: DATUM(bonusBis), gueltigBis: DATUM(gBis), nachBonus: DATUM(nachBonus), bonusKurz: DATUM(bonusBis).slice(0, 5),
@@ -216,7 +225,7 @@ function werte(slug, c) {
     seitenUrl: `${BASIS}/gutschein-kaufen/${slug}`,
     ogBild: ogBildUrl(p.kuerzel, og.ogDatei),
     ogDatei, geschenkSrcset: geschenk,
-    zweigLinks: zweig("zweig l"), zweigRechts: zweig("zweig r", { beeren: false }), zweigPdf: zweig("zweig-pdf", { beeren: false }), zweigTrenner: zweigQuer(), ...ICONS,
+    ...(istLead(c) ? { zweigLinks: "", zweigRechts: "", zweigPdf: "", zweigTrenner: "" } : { zweigLinks: zweig("zweig l"), zweigRechts: zweig("zweig r", { beeren: false }), zweigPdf: zweig("zweig-pdf", { beeren: false }), zweigTrenner: zweigQuer() }), ...ICONS,
     karten: c.aktionen.map(karte).join("") +
       `<button type="button" class="zeile frei" data-wahl="frei"><span class="wert">Eigener Betrag</span><span class="preis">Wertgutschein, ${spanne}</span><span class="pfeil" aria-hidden="true">→</span></button>`,
     zeiten: p.zeiten.map(([t, z]) => `<tr><td>${esc(t)}</td><td>${esc(z)}</td></tr>`).join(""),
@@ -331,13 +340,13 @@ async function bilder(slug, c) {
   if (eigeneVorlagen(c)) return bilderEigen(slug, c, dir, assets);
   // 1. Hero-Geschenk (durchsichtig, doppelte Dichte → 1600 px) in 480/960/1400 WebP + 960 PNG als Ersatz
   const voll = path.join(dir, ".geschenk-voll.png");
-  await rendern(fuelle(vorlage("geschenk.html"), { assets, kuerzel: k }), voll, { breite: 800, hoehe: 540, dpr: 2, durchsichtig: true, element: "#k" });
+  await rendern(bildStil(c, fuelle(vorlage("geschenk.html"), { assets, kuerzel: k })), voll, { breite: 800, hoehe: 540, dpr: 2, durchsichtig: true, element: "#k" });
   await umrechnen(voll, [480, 960, 1400].map((b) => ({ breite: b, typ: "image/webp", q: 0.9, datei: path.join(dir, `geschenk-${b}.webp`) }))
     .concat([{ breite: 960, typ: "image/png", datei: path.join(dir, "geschenk-960.png") }]));
   // 2. Vorschaubild WhatsApp/Facebook 1200×630 (Mitte als Quadrat allein lesbar), zwei Fassungen (siehe ogTexte). Jeder Text wird im
   //    Bild gemessen (og.html: window.passt); passt einer nicht (z. B. Kartentext breiter als die Karte), bricht das Skript ab.
   for (const [fassung, datei] of Object.entries(FASSUNGEN)) {
-    const og = fuelle(vorlage("og.html"), { assets, kuerzel: k, geschenk: pathToFileURL(voll).href, ...ogTexte(c, fassung), zweigL: zweig("zw l"), zweigR: zweig("zw r", { beeren: false }) });
+    const og = bildStil(c, fuelle(vorlage("og.html"), { assets, kuerzel: k, geschenk: pathToFileURL(voll).href, ...ogTexte(c, fassung), ...ogZweige(c) }));
     await rendern(og, path.join(dir, datei), { breite: 1200, hoehe: 630, jpeg: true, element: "#og", pruefen: async (p) => {
       const r = await p.evaluate(() => window.passt);
       if (!r?.ok) throw new Error(`Vorschaubild ${k} ${fassung}: Text passt nicht ${JSON.stringify(r)}`);
@@ -351,7 +360,7 @@ async function bilder(slug, c) {
   fs.rmSync(icon, { force: true });
   // 4. Hintergrund des Gutschein-PDFs (Karte mit Satinband und Schleife, 3-fache Dichte) und das Gutschein-Muster (echtes PDF)
   const grundPng = path.join(dir, ".pdf-grund.png");
-  await rendern(fuelle(vorlage("pdf-grund.html"), { assets, kuerzel: k }), grundPng, { breite: 595, hoehe: 420, dpr: 3, element: "#p" });
+  await rendern(bildStil(c, fuelle(vorlage("pdf-grund.html"), { assets, kuerzel: k })), grundPng, { breite: 595, hoehe: 420, dpr: 3, element: "#p" });
   await umrechnen(grundPng, [{ breite: 1785, typ: "image/jpeg", q: 0.84, datei: path.join(dir, "pdf-grund.jpg") }]);
   fs.rmSync(grundPng, { force: true });
   await pdfMuster(slug, c, dir);
@@ -387,7 +396,7 @@ if (OG_PRUEFEN) {
       const k = c.seite.kuerzel, assets = pathToFileURL(ASSETS).href;
       for (const fassung of Object.keys(FASSUNGEN)) {
         const og = eigeneVorlagen(c) ? fuelle(vorlage(vorlageFuer(c, "og")), { assets, kuerzel: k, name: c.seite.name, fassung, stufenOg: "", ...ogTexte(c, fassung) })
-          : fuelle(vorlage("og.html"), { assets, kuerzel: k, geschenk: pathToFileURL(path.join(ASSETS, k, "geschenk-960.png")).href, ...ogTexte(c, fassung), zweigL: zweig("zw l"), zweigR: zweig("zw r", { beeren: false }) });
+          : bildStil(c, fuelle(vorlage("og.html"), { assets, kuerzel: k, geschenk: pathToFileURL(path.join(ASSETS, k, "geschenk-960.png")).href, ...ogTexte(c, fassung), ...ogZweige(c) }));
         let passt = null;
         await rendern(og, path.join(tmp, `${k}-${fassung}.jpg`), { breite: 1200, hoehe: 630, jpeg: true, element: "#og", pruefen: async (p) => { passt = await p.evaluate(() => window.passt); } });
         erg.push({ slug, fassung, ...passt });
