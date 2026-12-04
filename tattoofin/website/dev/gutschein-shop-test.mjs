@@ -1,4 +1,4 @@
-// Test Gutschein-Shop (Tattoo Fashion München + Landshut): unbegrenzt kaufbar (seit 24.11.2026, auch gleichzeitig und nach vielen
+// Test Gutschein-Shop (Tattoo Fashion München + Landshut, seit 04.12.2026 auch Itzehoe): unbegrenzt kaufbar (seit 24.11.2026, auch gleichzeitig und nach vielen
 // Käufen; nirgends Stückzahl, „ausverkauft“, „vergeben“, „Noch X von“), seit 27.11.2026 keine Grenze je Person (Domenic), Wert/Preis, Bonus-Frist,
 // Mail + PDF im Look der Stadt, Abbruch/Ablauf, Verkaufszeitraum, Freischaltung, Studio-Ansicht, einfache Kasse (2 Schritte, keine
 // Pflicht-Adresse/Telefon), statische Seiten je Stadt mit og-Tags und der Kauf im Browser am Handy (Stripe-Nachbau).
@@ -409,6 +409,46 @@ console.log("Seiten je Stadt (statisch, og-Tags, Rechtliches nur im Fuß)");
   check((await fetch(BASE + "/gutschein-kaufen/tattoo-fashion-berlin")).status === 404, "Unbekannte Stadt /gutschein-kaufen/tattoo-fashion-berlin → 404");
 }
 
+console.log("Itzehoe: gleiches Angebot wie MU/LA, Verkäufer J&M Itzehoe GmbH, WhatsApp, ohne Google-Sterne und ohne Bildstreifen (04.12.2026)");
+{
+  // Test-Studio wie live (Straße mit Zusatz „Tattoo Fashion“ wie in der echten Anmeldung), eigenes Stripe-Testkonto – nie das echte Studio
+  await saveStudio({ id: "st_tfiz_test", firma: "Tattoo Fashion Itzehoe", slug: "tattoo-fashion-itzehoe", email: "tfiz@example.com", inhaber: "Marc Test", strasse: "Feldschmiede 4, Tattoo Fashion", plz: "25524", ort: "Itzehoe",
+    modell: "kauf", zahlart: "gratismonat", gratismonat: { bisTag: "2027-01-03", ende: "2027-01-03T23:00:00.000Z" }, status: "live", createdAt: new Date().toISOString(),
+    stripe: { accountId: "acct_tfiz_test", chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true, kontoTyp: "standard" } });
+  const di = await get("/api/gutschein-shop?s=tattoo-fashion-itzehoe");
+  check(di.shop.aktionen.map((a) => `${a.nr}:${a.wertCent / 100}/${a.preisCent / 100}`).join(" ") === "1:2000/1500 2:1500/1250 3:1000/750 4:500/375 5:300/200" && ohneBestand(di.shop) && di.shop.aktionBis === d.shop.aktionBis && di.shop.bonusBis === d.shop.bonusBis && di.shop.frei.minCent === 5000 && di.shop.frei.maxCent === 200000 && di.shop.aktionJeKaeufer === null, "Itzehoe: Stufen, Frist 24.12. 16 Uhr, Bonus-Frist, Wertgutschein und keine Grenze je Person wie MU/LA", di.shop);
+  check(di.shop.offen && di.studio.aktiv && di.shop.anbieter?.name === "Tattoo Fashion Itzehoe, J&M Itzehoe GmbH" && di.shop.anbieter?.rechtsform === "GmbH" && di.shop.anbieter?.strasse === "Feldschmiede 4", "Itzehoe: Shop offen, Verkäufer J&M Itzehoe GmbH, Feldschmiede 4", di.shop.anbieter);
+  check(di.shop.bedingungen.some((t) => /bei Tattoo Fashion Itzehoe, Feldschmiede 4, 25524 Itzehoe, zum Beispiel/.test(t)) && !JSON.stringify(di.shop.bedingungen).includes("4, Tattoo Fashion") && di.shop.bedingungen.some((t) => /Verkäufer und Aussteller der Gutscheine ist Tattoo Fashion Itzehoe, J&M Itzehoe GmbH/.test(t)), "Itzehoe: Bedingungen mit sauberer Adresse (ohne Zusatz aus der Anmeldung) und Verkäufer GmbH", di.shop.bedingungen.slice(0, 2));
+  const cIz = shop.SHOPS["tattoo-fashion-itzehoe"];
+  check(shop.shopFuer({ id: "st_H6d0Gii7Yn1i", slug: "tattoo-fashion-itzehoe" }, { test: false }) === cIz && shop.shopFuer({ id: "st_nqoyv1Q2wj7F", slug: "tattoo-fashion-itzehoe" }, { test: false }) === null && shop.shopZustand({ id: "st_H6d0Gii7Yn1i" }, cIz, new Date(), { test: false }).offen, "Echte Site: Itzehoe-Shop nur für die Studio-ID st_H6d0Gii7Yn1i, mit Verkäufer-Angaben offen");
+  const kaufIz = (auswahl, email, extra = {}) => post({ s: "tattoo-fashion-itzehoe", auswahl, kunde: "Ida Itzehoe", email, inhaltOk: true, ...extra });
+  const i5 = await kaufIz("nr5", "ida@example.com", { empfaenger: "Ole" });
+  const csi = Object.values((await mockState()).sessions).find((x) => x.client_reference_id === i5.zahlung);
+  check(i5.status === 200 && csi && csi.account === "acct_tfiz_test" && Number(csi.line_items[0].price_data.unit_amount) === 20000 && JSON.stringify(csi.payment_method_types) === '["card"]' && csi.branding_settings?.display_name === "Tattoo Fashion Itzehoe" && /\/assets\/gs-shop\/tfiz\/logo\.png$/.test(csi.branding_settings?.logo?.url || "") && /\/gutschein-kaufen\/tattoo-fashion-itzehoe\?bezahlt=/.test(csi.success_url), "Kasse Itzehoe: 200 € auf dem Konto des Studios, nur Karte, Name und Logo Itzehoe, zurück zur Itzehoe-Seite", csi && { acc: csi.account, a: csi.line_items[0].price_data.unit_amount, b: csi.branding_settings, s: csi.success_url });
+  await bezahlen(i5.url);
+  let zi = null;
+  for (let i = 0; i < 40; i++) { zi = await getZahlung("st_tfiz_test", i5.zahlung); if (zi?.status === "bezahlt" && zi.gutschein?.gesendetAm) break; await wait(150); }
+  check(zi?.status === "bezahlt" && zi.betragCent === 20000 && zi.gutschein.wertCent === 30000 && zi.gutschein.bonusCent === 10000 && zi.gutschein.bonusBis.startsWith("2027-03-31"), "Itzehoe Nr. 5 bezahlt: 200 € bezahlt, Wert 300 €, voller Wert bis 31.03.2027", zi && { b: zi.betragCent, g: zi.gutschein });
+  const mi = mailsAn("ida@example.com").find((x) => /Dein Gutschein von Tattoo Fashion Itzehoe über 300,00 €/.test(x.subject));
+  check(mi && (mi.anhaenge || []).some((a) => a.endsWith(".pdf")) && /\/assets\/gs-shop\/tfiz\/logo\.png/.test(mi.html) && /tattoofashionitzehoe@gmail\.com/.test(mi.html) && /J&amp;M Itzehoe GmbH|J&M Itzehoe GmbH/.test(mi.html) && /Widerrufsbelehrung/.test(mi.html) && !/Andy Neelsen|tattoofashion\.munich|neelsen\.andy/.test(mi.html), "Mail Itzehoe: PDF, Logo Itzehoe, Fragen an Itzehoe, Verkäufer GmbH, Widerrufsbelehrung, nichts aus München/Landshut", mailsAn("ida@example.com").map((x) => x.subject));
+  check(mailsAn("tfiz@example.com").some((x) => /Gutschein verkauft: Wert 300,00 €, bezahlt 200,00 €/.test(x.subject)), "Studio-Mail an Itzehoe");
+  const { buf: pdfI, text: ptI } = await pdfMitText(async () => gs.gutscheinPdf(await (await import("../netlify/functions/_lib/store.mjs")).getStudio("st_tfiz_test"), zi));
+  fs.writeFileSync(path.join(shots, "gutschein-itzehoe-nr5.pdf"), pdfI);
+  check(/300 €/.test(ptI) && /Weihnachts-Gutschein/.test(ptI) && /Itzehoe/.test(ptI) && /VOLLER WERT 300 € BIS 31\.03\.2027/.test(ptI) && !/München|Munich|Landshut/.test(ptI), "PDF Itzehoe: Wert 300 €, voller Wert bis 31.03.2027, Itzehoe, kein München/Landshut", ptI.slice(0, 300));
+  const i5b = await kaufIz("nr5", "ida@example.com");
+  check(i5b.status === 200 && i5b.url, "Itzehoe: zweiter Aktions-Gutschein derselben Person geht (keine Grenze je Person)", i5b);
+  await post({ abbruch: i5b.zahlung });
+  // Seite roh vom Server
+  const si = await seiteHole("/gutschein-kaufen/tattoo-fashion-itzehoe");
+  check(si.status === 200 && metaVon(si.html, "og:url") === "https://tattoofin.de/gutschein-kaufen/tattoo-fashion-itzehoe" && /^https:\/\/tattoofin\.de\/assets\/gs-shop\/tfiz\/og-weihnachten\.jpg\?v=[0-9a-f]{8}$/.test(metaVon(si.html, "og:image") || "") && /Tattoo Fashion Itzehoe/.test(metaVon(si.html, "og:title") || "") && /noindex/.test(si.kopf["x-robots-tag"] || ""), "Itzehoe-Seite: 200, og-Tags mit Itzehoe-Bild, noindex", { s: si.status, img: metaVon(si.html, "og:image"), t: metaVon(si.html, "og:title") });
+  check(/wa\.me\/4915204357732/.test(si.html) && !/wa\.me\/49162/.test(si.html) && /1448914644050611/.test(si.html) && !/2379676156103158|1324284036136356/.test(si.html) && /tel:\+4948219499356/.test(si.html) && /tattoo_fashion_itzehoe/.test(si.html), "Itzehoe-Seite: WhatsApp-Knopf auf +49 1520 4357732, Pixel Itzehoe, Telefon und Instagram Itzehoe, nichts aus MU/LA");
+  check(!/Google-Bewertungen|class="gbar|class="rate"|id="band1"|4,3/.test(si.html) && /Öffnungszeiten laut Google, Stand 04\.12\.2026/.test(si.html) && !/<!--(google|arbeiten)-->/.test(si.html), "Itzehoe-Seite: keine Google-Sterne/Bewertungen, kein leerer Bildstreifen, Öffnungszeiten-Hinweis ohne Bewertungen");
+  const imp = await seiteHole("/gutschein-kaufen/tattoo-fashion-itzehoe-impressum");
+  check(imp.status === 200 && /Tattoo Fashion Itzehoe, J&amp;M Itzehoe GmbH/.test(imp.html) && /GmbH/.test(imp.html) && /Feldschmiede 4/.test(imp.html) && /tattoofashionitzehoe@gmail\.com/.test(imp.html), "Impressum Itzehoe: Verkäufer J&M Itzehoe GmbH, Feldschmiede 4, E-Mail", imp.html.match(/Verkäufer der Gutscheine[\s\S]{0,300}/)?.[0]);
+  const mu = await seiteHole("/gutschein-kaufen/tattoo-fashion-munich");
+  check(/Google-Bewertungen/.test(mu.html) && /id="band1"/.test(mu.html) && !/<!--(google|arbeiten)-->/.test(mu.html), "München unverändert: Google-Sterne und Bildstreifen weiter da");
+}
+
 console.log("Seite im Browser (Handy)");
 let webkit = null;
 try { ({ webkit } = require("playwright")); } catch { try { ({ webkit } = require("/opt/node22/lib/node_modules/playwright")); } catch {} }
@@ -418,6 +458,20 @@ const beobachten = (pg) => { pg.on("pageerror", (e) => errors.push(e.message)); 
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 const p = await ctx.newPage();
 beobachten(p);
+{
+  // Itzehoe am Handy: lädt ohne Fehler, Hero im ersten Bildschirm, Kauf-Fenster öffnet, WhatsApp-Knopf auf Itzehoe, kein Bildstreifen
+  const pi = await ctx.newPage(); beobachten(pi);
+  await pi.goto(BASE + "/gutschein-kaufen/tattoo-fashion-itzehoe"); await pi.waitForSelector("html.geladen");
+  const vi = await pi.evaluate(() => { const k = document.getElementById("hero-kaufen").getBoundingClientRect(); return { knopf: k.bottom <= innerHeight && k.top >= 0, h1: document.querySelector(".hero h1").textContent, band: !!document.getElementById("band1"), wa: [...document.querySelectorAll('a[href*="wa.me"]')].map((a) => a.href.split("?")[0]) }; });
+  check(vi.knopf && /375/.test(vi.h1) && /500/.test(vi.h1) && !vi.band && vi.wa.length && vi.wa.every((h) => h === "https://wa.me/4915204357732"), "Itzehoe am Handy: Knopf im ersten Bildschirm, „Für 375 € kaufen, 500 € bekommen*“, kein Bildstreifen, alle WhatsApp-Knöpfe auf Itzehoe", vi);
+  await pi.screenshot({ path: path.join(shots, "itzehoe-hero.png") });
+  await pi.screenshot({ path: path.join(shots, "itzehoe-ganz.png"), fullPage: true });
+  await pi.click("#hero-kaufen"); await pi.waitForSelector("#wahl", { state: "visible" }).catch(() => {});
+  const wahl = await pi.evaluate(() => [...document.querySelectorAll("#wahl input")].map((i) => i.value).join(","));
+  check(/nr1/.test(wahl) && /nr5/.test(wahl) && /frei/.test(wahl), "Itzehoe: Kauf-Fenster mit allen Gutscheinen", wahl);
+  await pi.screenshot({ path: path.join(shots, "itzehoe-kauf.png") });
+  await pi.close();
+}
 await p.goto(BASE + "/gutschein-kaufen/tattoo-fashion-munich");
 await p.waitForSelector("html.geladen");
 const heroOk = await p.evaluate(() => { const h = document.querySelector(".hero").getBoundingClientRect(), k = document.getElementById("hero-kaufen").getBoundingClientRect(), l = document.querySelector(".logo-box").getBoundingClientRect(), t = document.querySelector(".hero .text").getBoundingClientRect(); return Math.abs(h.height - innerHeight) <= 2 && k.bottom <= innerHeight && l.height >= 60 && l.bottom <= t.top + 1; });
@@ -850,10 +904,10 @@ for (const [eng, name] of [[chromium, "Chromium"], [webkit, "Safari"]]) {
   const { spawnSync } = await import("node:child_process");
   const pr = spawnSync(process.execPath, [path.join(root, "dev/gutschein-seiten.mjs"), "--og-pruefen"], { encoding: "utf8", env: process.env, timeout: 120000 });
   let erg = []; try { erg = JSON.parse((/OG-PRUEFUNG (.*)/.exec(pr.stdout) || [])[1]); } catch {}
-  check(erg.length === 4 && erg.every((x) => x.ok && x.spans.slice(0, 3).every((y) => y.b <= x.innen)), "Vorschaubilder (2 Städte × 2 Fassungen angebot/danach): Kartentext passt mit ≥ 24 px Rand, Überschrift ≤ 540 px", erg.filter((x) => !x.ok).concat(pr.stderr ? [pr.stderr.slice(0, 300)] : []));
+  check(erg.length === 6 && erg.every((x) => x.ok && x.spans.slice(0, 3).every((y) => y.b <= x.innen)), "Vorschaubilder (3 TF-Städte × 2 Fassungen angebot/danach): Kartentext passt mit ≥ 24 px Rand, Überschrift ≤ 540 px", erg.filter((x) => !x.ok).concat(pr.stderr ? [pr.stderr.slice(0, 300)] : []));
   // Prüfung 24.11.2026, Runde 2: Bedingung im Bild „angebot“ ≥ 30 px auf höchstens zwei Zeilen (20 px war in WhatsApp nicht lesbar), Karte „bekommen*“
   const ang = erg.filter((x) => x.fassung === "angebot");
-  check(ang.length === 2 && ang.every((x) => x.fuss && x.fuss.px >= 30 && x.fuss.zeilen <= 2 && x.fuss.abstand >= 14 && x.spans[2] && x.spans[2].t === "bekommen*") && erg.filter((x) => x.fassung !== "angebot").every((x) => x.fuss === null),
+  check(ang.length === 3 && ang.every((x) => x.fuss && x.fuss.px >= 30 && x.fuss.zeilen <= 2 && x.fuss.abstand >= 14 && x.spans[2] && x.spans[2].t === "bekommen*") && erg.filter((x) => x.fassung !== "angebot").every((x) => x.fuss === null),
     "Vorschaubild „angebot“: Bedingung ≥ 30 px, höchstens zwei Zeilen, mit Luft unter der Datums-Pille, Karte „bekommen*“; danach ohne Fußzeile", erg.map((x) => [x.slug, x.fassung, x.fuss, x.spans[2]]));
 }
 // Kleine Handys und quer: Hero passt, Geschenk über/neben dem Text, Knopf ganz sichtbar

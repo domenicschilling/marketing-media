@@ -1,4 +1,5 @@
-// Gutschein-Onlineshop (seit 23.11.2026, nur für Tattoo Fashion München und Landshut – keine Funktion für alle Studios).
+// Gutschein-Onlineshop (seit 23.11.2026, nur für Tattoo Fashion München und Landshut, Chic Augsburg und seit 04.12.2026 Tattoo Fashion
+// Itzehoe – keine Funktion für alle Studios).
 // Sitzt im bestehenden Gutschein-System (_lib/gutschein.mjs): Eine Shop-Bestellung ist eine Zahlung mit art „gutschein“,
 // nach der Zahlung entstehen Code, PDF und Mail wie bei jedem Gutschein. Neu sind:
 //   • Wert ≠ bezahlter Betrag (Aktions-Gutscheine): z.betragCent = bezahlter Betrag (alle Geldflüsse, Gebühren, Erstattungen),
@@ -170,6 +171,34 @@ export const SHOPS = {
     // Wie MU/LA: Live-Gang nur über den Prod-Deploy dieses Branches mit Domenics OK (Entwurf-Deploys zeigen die Seite offen, dort nie bezahlen)
     freigegeben: true,
   },
+  // Tattoo Fashion Itzehoe (Domenic 04.12.2026: „Live + Gutschein-Shop“, über Ultron; Entscheidungen 03.12.: Stufen, Frist, Gültigkeit,
+  // Einlösen wie MU/LA, WhatsApp-Knopf auf die Itzehoe-Nummer, kein Bot). Tattoofin-Studio seit 03.12.2026 (Gratismonat bis 03.01.2027),
+  // Stripe-Standardkonto acct_1UiZvs1QiHfXIPWy (Zahlungen + Auszahlungen an, nur lesend geprüft 04.12.2026).
+  "tattoo-fashion-itzehoe": {
+    studioId: "st_H6d0Gii7Yn1i",
+    ...TF_WEIHNACHTEN,
+    marke: tfMarke("tfiz", "Tattoo Fashion Itzehoe"),
+    // Verkäufer laut Stripe-Konto des Studios (Firma J&M Itzehoe GmbH, Feldschmiede 4, Telefon des Studios) und Tattoofin-Anmeldung (E-Mail).
+    // Geschäftsführer, Handelsregister und USt-IdNr. hat das Studio nicht hinterlegt (Domenic 03.12.: Firmendaten trägt das Studio selbst ein).
+    anbieter: { name: "Tattoo Fashion Itzehoe, J&M Itzehoe GmbH", rechtsform: "GmbH", strasse: "Feldschmiede 4", plz: "25524", ort: "Itzehoe", email: "tattoofashionitzehoe@gmail.com", telefon: "+49 4821 9499356" },
+    seite: {
+      kuerzel: "tfiz", name: "Tattoo Fashion Itzehoe", firma: "Tattoo Fashion Itzehoe", stadt: "Itzehoe",
+      // WhatsApp: Itzehoe-Nummer in Superchat (+49 1520 4357732), kein Bot
+      telefon: "04821 9499356", telefonLink: "+4948219499356", whatsapp: "4915204357732", instagram: "tattoo_fashion_itzehoe",
+      // Google: 4,3 aus 59 Bewertungen, am 04.12.2026 im Google-Maps-Profil nachgesehen. Nicht gezeigt (zeigen: false): die Bewertungen
+      // stammen größtenteils aus der Zeit vor der Wiedereröffnung am 16.11.2026, die sichtbaren Auszüge sind gemischt. Adresse und
+      // Öffnungszeiten (Mo–Fr 10–18, Sa 10–16 Uhr) laut Google am selben Tag.
+      google: { sterne: "4,3", anzahl: 59, stand: "04.12.2026", suche: "Tattoo Fashion Itzehoe, Feldschmiede 4, 25524 Itzehoe", zeigen: false },
+      zeiten: [["Montag bis Freitag", "10–18 Uhr"], ["Samstag", "10–16 Uhr"], ["Sonntag", "geschlossen"]],
+      pixel: "1448914644050611",
+      // Bildstreifen „Echte Arbeiten“: im Studio-Material (Drive-Upload, 5 Studio-Videos) gibt es keine Tattoo-Fotos (04.12.2026) –
+      // ohne Bilder fällt der Streifen weg. Fotos kommen nach Domenics Antwort (public/assets/gs-shop/tfiz/b-<name>.jpg, 600×800).
+      bilder: [],
+      stimmen: null,
+    },
+    // Wie MU/LA: Live-Gang nur über den Prod-Deploy dieses Branches mit Domenics OK (Entwurf-Deploys zeigen die Seite offen, dort nie bezahlen)
+    freigegeben: true,
+  },
 };
 
 const testUmgebung = () => CFG.vorschau || nurLokal();
@@ -319,9 +348,11 @@ export function bonusSatz(g, { kurz = false, geschenk = false } = {}) {
 export function bedingungen(s, c, kaufJahr = jetzt(), { seite = false } = {}) {
   const bis = seite ? `zum 31.12. des dritten Jahres nach dem Kauf (bei Kauf ${kaufJahr.getFullYear()}: ${datum(gueltigBis(kaufJahr))})` : datum(gueltigBis(kaufJahr));
   const verkaeufer = c.anbieter?.name || s.firma;
+  const adr = c.anbieter?.strasse ? c.anbieter : s;
   return [
     `Verkäufer und Aussteller der Gutscheine ist ${verkaeufer}. Tattoofin stellt nur die Technik für Verkauf und Zahlung bereit; bezahlt wird über Stripe.`,
-    `Die Gutscheine gelten für alle Leistungen bei ${s.firma}${s.strasse ? ", " + s.strasse + ", " + [s.plz, s.ort].filter(Boolean).join(" ") : ""}, zum Beispiel Tattoos und Piercings. Das Motiv sucht sich der Beschenkte selbst aus.`,
+    // Adresse des Studios aus den Verkäufer-Angaben (Itzehoe hat in Tattoofin „Feldschmiede 4, Tattoo Fashion“ als Straße), sonst aus dem Studio
+    `Die Gutscheine gelten für alle Leistungen bei ${s.firma}${adr.strasse ? ", " + adr.strasse + ", " + [adr.plz, adr.ort].filter(Boolean).join(" ") : ""}, zum Beispiel Tattoos und Piercings. Das Motiv sucht sich der Beschenkte selbst aus.`,
     // Domenic 23.11.2026: Teil-Einlösung ja, keine Barauszahlung, nicht kombinierbar
     "Du kannst einen Gutschein in Teilen einlösen, der Restwert bleibt auf dem Gutschein. Eine Barauszahlung ist nicht möglich. Die Gutscheine sind nicht mit anderen Aktionen kombinierbar.",
     `Aktions-Gutscheine (Nr. 1 bis ${c.aktionen.length}): Du bekommst mehr, als du zahlst. Der Unterschied ist ein Bonus. Den vollen Wert löst du bis ${datum(bonusBisIso(c))} ein. Was bis dahin eingelöst wird, zählt zuerst gegen den Bonus. Danach verfällt nur der noch nicht genutzte Bonus: Der bezahlte Betrag wird weiter voll angerechnet, bis ${bis}.`,

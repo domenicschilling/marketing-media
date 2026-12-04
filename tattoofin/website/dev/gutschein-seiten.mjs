@@ -47,6 +47,14 @@ const vorlage = (n) => fs.readFileSync(path.join(root, "dev/gutschein", n), "utf
 const STD_VORLAGEN = { seite: "seite.html", recht: "recht.html", og: "og.html", pdfGrund: "pdf-grund.html", icon: null, geschenk: "geschenk.html" };
 const vorlageFuer = (c, art) => { const v = c.seite?.vorlagen; return v ? v[art] ?? null : STD_VORLAGEN[art]; };
 const eigeneVorlagen = (c) => Boolean(c.seite?.vorlagen);
+// Abschaltbare Blöcke der TF-Seite (Itzehoe 04.12.2026): <!--google-->…<!--/google--> (Sterne im Hero, Google-Leiste, Bewertungs-Auszüge)
+// fällt weg bei seite.google.zeigen === false, <!--arbeiten-->…<!--/arbeiten--> (Bildstreifen „Echte Arbeiten“) ohne Bilder.
+// Sonst werden nur die Marken entfernt (MU/LA bleiben gleich).
+const googleZeigen = (c) => c.seite?.google?.zeigen !== false;
+const bloecke = (html, c) => {
+  const weg = { google: !googleZeigen(c), arbeiten: !(c.seite?.bilder || []).length };
+  return html.replace(/<!--(google|arbeiten)-->([\s\S]*?)<!--\/\1-->/g, (_, k, innen) => (weg[k] ? "" : innen));
+};
 // Angebot der Überschrift und des Vorschaubilds ohne ?g= (TF: Nr. 4 = 375 → 500 €; Chic: Nr. 1 = 100 → 150 €)
 const heroIdVon = (c) => c.seite?.heroId || "nr4";
 const ZAHL = (c) => (c / 100).toLocaleString("de-DE", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
@@ -183,7 +191,8 @@ function werte(slug, c) {
     slug, kuerzel: p.kuerzel, name: p.name, firma: p.firma, stadt: p.stadt, strasse: a.strasse, plz: a.plz, ort: a.ort,
     telefon: p.telefon, telefonLink: p.telefonLink, whatsapp: p.whatsapp, instagram: p.instagram, pixel: p.pixel,
     sterne: p.google.sterne, sternProzent: Math.round((Number(p.google.sterne.replace(",", ".")) / 5) * 1000) / 10,
-    bewertungen: p.google.anzahl, googleStand: p.google.stand, mapsQuery: encodeURIComponent(p.google.suche),
+    bewertungen: p.google.anzahl, googleStand: p.google.stand,
+    googleHinweis: googleZeigen(c) ? `Öffnungszeiten und Bewertungen laut Google, Stand ${p.google.stand}.` : `Öffnungszeiten laut Google, Stand ${p.google.stand}.`, mapsQuery: encodeURIComponent(p.google.suche),
     waText: encodeURIComponent(`Hallo, ich habe eine Frage zu den Tattoo-Gutscheinen bei ${p.name}.`),
     bonusBis: DATUM(bonusBis), gueltigBis: DATUM(gBis), nachBonus: DATUM(nachBonus), bonusKurz: DATUM(bonusBis).slice(0, 5),
     zahlwort: ["", "Ein", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben"][c.aktionen.length] || String(c.aktionen.length),
@@ -397,7 +406,7 @@ for (const [slug, c] of Object.entries(SHOPS)) {
   if (MIT_OG && (!arg("--nur") || arg("--nur") === slug)) await bilder(slug, c);
   const w = werte(slug, c);
   // Die Seite selbst liefert die Funktion gutschein-seite.mjs aus (Standard-Fassung „angebot“, dazu die Meta-Blöcke aller Fassungen)
-  SEITEN[slug] = { html: fuelle(vorlage(vorlageFuer(c, "seite")), w), og: Object.fromEntries(Object.keys(FASSUNGEN).map((f) => [f, metaBlock(c, w, f)])), stadt: c.seite.stadt, name: c.seite.name, heroId: heroIdVon(c) };
+  SEITEN[slug] = { html: fuelle(bloecke(vorlage(vorlageFuer(c, "seite")), c), w), og: Object.fromEntries(Object.keys(FASSUNGEN).map((f) => [f, metaBlock(c, w, f)])), stadt: c.seite.stadt, name: c.seite.name, heroId: heroIdVon(c) };
   for (const [art, titel] of RECHT) {
     const fussLinks = RECHT.map(([a2, t2]) => `<a href="/gutschein-kaufen/${slug}-${a2}"${a2 === art ? ' aria-current="page"' : ""}>${esc(t2)}</a>`).join("") + `<a href="/gutschein-kaufen/${slug}">Zu den Gutscheinen</a>`;
     // Lange Wörter mit weichem Trennzeichen (bei 320 px passt „GUTSCHEINBEDINGUNGEN“ sonst nicht in die Zeile)

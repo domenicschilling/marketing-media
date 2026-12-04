@@ -1,0 +1,6 @@
+logo-gold-*.webp/png: TF-Zeichen aus dem Logo-Gold von Landshut (tfla/logo-gold-1400.webp), darunter „ITZEHOE“ aus dem Itzehoe-Logo
+(Marketing-Maschine/brands/tf-itzehoe/logo-itzehoe-transparent.png, 4-fach hochgerechnet mit Real-ESRGAN), im Gold-Verlauf der Seite (04.12.2026).
+logo.png: Itzehoe-Logo des Studios (logo-itzehoe-transparent.png, auf 480 px), nur für Mail, PDF und Stripe-Kasse.
+b-*.jpg: noch keine – im Studio-Material (Drive-Upload, 5 Studio-Videos) gibt es keine Tattoo-Fotos (04.12.2026).
+geschenk-*, og-*.jpg, icon-*.png, pdf-grund.jpg, pdf-muster.*: erzeugt mit dev/gutschein-seiten.mjs --og (nur Grafik, keine Fotos, keine KI-Bilder).
+Schriften: siehe ../schrift/LIZENZ.txt
