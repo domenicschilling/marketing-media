@@ -409,7 +409,7 @@ console.log("Seiten je Stadt (statisch, og-Tags, Rechtliches nur im Fuß)");
   check((await fetch(BASE + "/gutschein-kaufen/tattoo-fashion-berlin")).status === 404, "Unbekannte Stadt /gutschein-kaufen/tattoo-fashion-berlin → 404");
 }
 
-console.log("Itzehoe: gleiches Angebot wie MU/LA, Verkäufer J&M Itzehoe GmbH, WhatsApp, ohne Google-Sterne und ohne Bildstreifen (04.12.2026)");
+console.log("Itzehoe: gleiches Angebot wie MU/LA, Verkäufer J&M Itzehoe GmbH, WhatsApp, ohne Google-Sterne, Bildstreifen mit echten Arbeiten von Instagram (04.12.2026)");
 {
   // Test-Studio wie live (Straße mit Zusatz „Tattoo Fashion“ wie in der echten Anmeldung), eigenes Stripe-Testkonto – nie das echte Studio
   await saveStudio({ id: "st_tfiz_test", firma: "Tattoo Fashion Itzehoe", slug: "tattoo-fashion-itzehoe", email: "tfiz@example.com", inhaber: "Marc Test", strasse: "Feldschmiede 4, Tattoo Fashion", plz: "25524", ort: "Itzehoe",
@@ -443,7 +443,8 @@ console.log("Itzehoe: gleiches Angebot wie MU/LA, Verkäufer J&M Itzehoe GmbH, W
   const mu0 = await seiteHole("/gutschein-kaufen/tattoo-fashion-munich");
   check(si.status === 200 && metaVon(si.html, "og:url") === "https://tattoofin.de/gutschein-kaufen/tattoo-fashion-itzehoe" && /^https:\/\/tattoofin\.de\/assets\/gs-shop\/tfiz\/og-weihnachten\.jpg\?v=[0-9a-f]{8}$/.test(metaVon(si.html, "og:image") || "") && /Tattoo Fashion Itzehoe/.test(metaVon(si.html, "og:title") || "") && /noindex/.test(si.kopf["x-robots-tag"] || ""), "Itzehoe-Seite: 200, og-Tags mit Itzehoe-Bild, noindex", { s: si.status, img: metaVon(si.html, "og:image"), t: metaVon(si.html, "og:title") });
   check(/wa\.me\/4915204357732/.test(si.html) && !/wa\.me\/49162/.test(si.html) && /1448914644050611/.test(si.html) && !/2379676156103158|1324284036136356/.test(si.html) && /tel:\+4948219499356/.test(si.html) && /tattoo_fashion_itzehoe/.test(si.html), "Itzehoe-Seite: WhatsApp-Knopf auf +49 1520 4357732, Pixel Itzehoe, Telefon und Instagram Itzehoe, nichts aus MU/LA");
-  check(!/Google-Bewertungen|class="gbar|class="rate"|id="band1"|4,3/.test(si.html) && /Öffnungszeiten laut Google, Stand 04\.12\.2026/.test(si.html) && !/<!--(google|arbeiten)-->/.test(si.html), "Itzehoe-Seite: keine Google-Sterne/Bewertungen, kein leerer Bildstreifen, Öffnungszeiten-Hinweis ohne Bewertungen");
+  check(!/Google-Bewertungen|class="gbar|class="rate"|4,3/.test(si.html) && /id="band1"/.test(si.html) && /Echte Arbeiten aus <span class="g nb">Itzehoe/.test(si.html) && /Öffnungszeiten laut Google, Stand 04\.12\.2026/.test(si.html) && !/<!--(google|arbeiten)-->/.test(si.html), "Itzehoe-Seite: keine Google-Sterne/Bewertungen, Bildstreifen „Echte Arbeiten aus Itzehoe“, Öffnungszeiten-Hinweis ohne Bewertungen");
+  for (const n of ["rosen", "papa-blumen", "ranke", "voegel", "schrift", "sonne"]) check(fs.existsSync(new URL("../public/assets/gs-shop/tfiz/b-" + n + ".jpg", import.meta.url)), "Itzehoe-Bild b-" + n + ".jpg vorhanden");
   // Look der Itzehoe-Anfrageseite (Domenic 04.12.2026: „vorbild ist die bestehende lead seite“): ohne Tannenzweige/Flocken, Wasserzeichen-Logo, goldene Schleife, Adresse + Instagram unter dem Knopf
   check(!/class="zweig|id="flocken"|class="trenner/.test(si.html) && /\.hero:before\{[^}]*\/assets\/gs-shop\/tfiz\/logo-gold-960\.webp/.test(si.html) && /mit goldener Schleife/.test(si.html) && /<div class="ort"><span>Feldschmiede 4 · Itzehoe<\/span>/.test(si.html) && !/<!--(deko|ohnegoogle)-->/.test(si.html), "Itzehoe-Seite im Look der Anfrageseite: keine Tannenzweige/Flocken, Logo als Wasserzeichen, goldene Schleife, Adresse + Instagram im Hero");
   check(/class="zweig/.test(mu0.html) && /id="flocken"/.test(mu0.html) && /mit roter Schleife/.test(mu0.html) && !/class="ort"/.test(mu0.html), "München bleibt im Weihnachts-Look (Tannenzweige, Flocken, rote Schleife)");
@@ -463,11 +464,11 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, de
 const p = await ctx.newPage();
 beobachten(p);
 {
-  // Itzehoe am Handy: lädt ohne Fehler, Hero im ersten Bildschirm, Kauf-Fenster öffnet, WhatsApp-Knopf auf Itzehoe, kein Bildstreifen
+  // Itzehoe am Handy: lädt ohne Fehler, Hero im ersten Bildschirm, Kauf-Fenster öffnet, WhatsApp-Knopf auf Itzehoe, Bildstreifen lädt
   const pi = await ctx.newPage(); beobachten(pi);
   await pi.goto(BASE + "/gutschein-kaufen/tattoo-fashion-itzehoe"); await pi.waitForSelector("html.geladen");
-  const vi = await pi.evaluate(() => { const k = document.getElementById("hero-kaufen").getBoundingClientRect(); return { knopf: k.bottom <= innerHeight && k.top >= 0, h1: document.querySelector(".hero h1").textContent, band: !!document.getElementById("band1"), wa: [...document.querySelectorAll('a[href*="wa.me"]')].map((a) => a.href.split("?")[0]) }; });
-  check(vi.knopf && /375/.test(vi.h1) && /500/.test(vi.h1) && !vi.band && vi.wa.length && vi.wa.every((h) => h === "https://wa.me/4915204357732"), "Itzehoe am Handy: Knopf im ersten Bildschirm, „Für 375 € kaufen, 500 € bekommen*“, kein Bildstreifen, alle WhatsApp-Knöpfe auf Itzehoe", vi);
+  const vi = await pi.evaluate(() => { const k = document.getElementById("hero-kaufen").getBoundingClientRect(); return { knopf: k.bottom <= innerHeight && k.top >= 0, h1: document.querySelector(".hero h1").textContent, band: [...document.querySelectorAll("#band1 img")].length, wa: [...document.querySelectorAll('a[href*="wa.me"]')].map((a) => a.href.split("?")[0]) }; });
+  check(vi.knopf && /375/.test(vi.h1) && /500/.test(vi.h1) && vi.band === 12 && vi.wa.length && vi.wa.every((h) => h === "https://wa.me/4915204357732"), "Itzehoe am Handy: Knopf im ersten Bildschirm, „Für 375 € kaufen, 500 € bekommen*“, Bildstreifen mit 6 Arbeiten, alle WhatsApp-Knöpfe auf Itzehoe", vi);
   await pi.screenshot({ path: path.join(shots, "itzehoe-hero.png") });
   await pi.screenshot({ path: path.join(shots, "itzehoe-ganz.png"), fullPage: true });
   {

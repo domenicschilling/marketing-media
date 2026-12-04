@@ -196,7 +196,7 @@ export const SHOPS = {
       pixel: "1448914644050611",
       // Bildstreifen „Echte Arbeiten“: im Studio-Material (Drive-Upload, 5 Studio-Videos) gibt es keine Tattoo-Fotos (04.12.2026) –
       // ohne Bilder fällt der Streifen weg. Fotos kommen nach Domenics Antwort (public/assets/gs-shop/tfiz/b-<name>.jpg, 600×800).
-      bilder: [],
+      bilder: ["rosen", "papa-blumen", "ranke", "voegel", "schrift", "sonne"],
       stimmen: null,
     },
     // Wie MU/LA: Live-Gang nur über den Prod-Deploy dieses Branches mit Domenics OK (Entwurf-Deploys zeigen die Seite offen, dort nie bezahlen)

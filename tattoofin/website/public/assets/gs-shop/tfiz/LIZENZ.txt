@@ -1,6 +1,9 @@
 logo-gold-*.webp/png: TF-Zeichen aus dem Logo-Gold von Landshut (tfla/logo-gold-1400.webp), darunter „ITZEHOE“ aus dem Itzehoe-Logo
 (Marketing-Maschine/brands/tf-itzehoe/logo-itzehoe-transparent.png, 4-fach hochgerechnet mit Real-ESRGAN), im Gold-Verlauf der Seite (04.12.2026).
 logo.png: Itzehoe-Logo des Studios (logo-itzehoe-transparent.png, auf 480 px), nur für Mail, PDF und Stripe-Kasse.
-b-*.jpg: noch keine – im Studio-Material (Drive-Upload, 5 Studio-Videos) gibt es keine Tattoo-Fotos (04.12.2026).
+b-*.jpg: echte Arbeiten aus dem Studio vom Instagram-Profil @tattoo_fashion_itzehoe (Domenic 04.12.2026: „Von deren Instagram“),
+unverändert (mit Studio-Einblendung „Gestochen von Stergios, Guest Artist“ und Logo), nur mittig auf 3:4 beschnitten und auf 600×800 verkleinert,
+keine Gesichter: b-rosen (Beitrag Dge8N4yBYkg), b-papa-blumen (DgXIMoiFtIF), b-ranke (DgcnJSCP7Xl), b-voegel (DgcNQsfhs7M),
+b-schrift (DgfRM6yiEY3), b-sonne (DgXrwpTQy9M).
 geschenk-*, og-*.jpg, icon-*.png, pdf-grund.jpg, pdf-muster.*: erzeugt mit dev/gutschein-seiten.mjs --og (nur Grafik, keine Fotos, keine KI-Bilder).
 Schriften: siehe ../schrift/LIZENZ.txt
