@@ -201,6 +201,8 @@ function werte(slug, c) {
     bewertungen: p.google.anzahl, googleStand: p.google.stand,
     schleife: istLead(c) ? "goldener" : "roter",
     stilExtra: istLead(c) ? `<style>${fuelle(fs.readFileSync(path.join(root, "dev/gutschein/stil-lead.css"), "utf8"), { kuerzel: p.kuerzel })}</style>` : "",
+    // Domenic 04.12.2026 (Itzehoe): keine öffentliche Begrenzung, nur „solange der Vorrat reicht“ (seite.vorrat)
+    vorrat: p.vorrat ? " Solange der Vorrat reicht." : "",
     googleHinweis: googleZeigen(c) ? `Öffnungszeiten und Bewertungen laut Google, Stand ${p.google.stand}.` : `Öffnungszeiten laut Google, Stand ${p.google.stand}.`, mapsQuery: encodeURIComponent(p.google.suche),
     waText: encodeURIComponent(`Hallo, ich habe eine Frage zu den Tattoo-Gutscheinen bei ${p.name}.`),
     bonusBis: DATUM(bonusBis), gueltigBis: DATUM(gBis), nachBonus: DATUM(nachBonus), bonusKurz: DATUM(bonusBis).slice(0, 5),

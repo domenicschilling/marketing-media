@@ -382,7 +382,7 @@ textarea{min-height:76px;resize:vertical}
       <span class="eyebrow nur-danach">Tattoo-Gutschein</span>
       <h1 class="h" data-hero-pflicht="immer"><span class="nur-aktion"><span id="h-preis">Für {{heroPreis}} kaufen,</span> <span class="g{{heroWertLang}}" id="h-wert">{{heroWert}} bekommen*</span></span><span class="nur-danach"><span>Tattoo-Gutschein</span> <span class="g">zum Verschenken</span></span></h1>
       <p class="lead nur-aktion" id="hero-lead" data-hero-pflicht="immer">Für Tattoo oder Piercing in {{stadt}}. Auch&nbsp;für&nbsp;{{abPreis}}&nbsp;kaufen, <b class="wb">{{abWert}} bekommen</b>.*</p>
-      <p class="fuss nur-aktion" id="hero-fuss">*Voller Wert bis {{bonusBis}}, danach der Kaufpreis bis {{gueltigBis}}.</p>
+      <p class="fuss nur-aktion" id="hero-fuss">*Voller Wert bis {{bonusBis}}, danach der Kaufpreis bis {{gueltigBis}}.{{vorrat}}</p>
       <p class="lead nur-danach">Mit eigenem Betrag von {{freiSpanne}}, sofort als PDF per E-Mail.</p>
       <p class="cd-titel nur-aktion" data-cd-titel>Aktion endet am 24.12. um 16 Uhr</p>
       <div class="cd nur-aktion" data-cd role="timer" aria-label="Zeit bis zum Ende der Weihnachts-Aktion"><div><b data-t>{{cdT}}</b><small>Tage</small></div><div><b data-h>{{cdH}}</b><small>Std</small></div><div><b data-m>{{cdM}}</b><small>Min</small></div><div><b data-s>{{cdS}}</b><small>Sek</small></div></div>
@@ -400,7 +400,7 @@ textarea{min-height:76px;resize:vertical}
         <span class="eyebrow nur-danach">Tattoo-Gutschein</span>
         <h2 class="h sec-h nur-aktion">{{zahlwort}} Angebote. <span class="g"><span class="nb">Du bekommst mehr,</span> <span class="nb">als du zahlst.*</span></span></h2>
         <p class="sub nur-aktion"><span id="liste-ab">Schon&nbsp;für&nbsp;{{abPreis}}&nbsp;kaufen, <b class="wb">{{abWert}} bekommen</b>.*</span> Tippe auf deinen Gutschein.</p>
-        <p class="sub-fuss nur-aktion" id="liste-fuss">*Voller Wert bis {{bonusBis}}, danach der Kaufpreis bis {{gueltigBis}}.</p>
+        <p class="sub-fuss nur-aktion" id="liste-fuss">*Voller Wert bis {{bonusBis}}, danach der Kaufpreis bis {{gueltigBis}}.{{vorrat}}</p>
         <h2 class="h sec-h nur-danach">Gutschein mit <span class="g">eigenem Betrag.</span></h2>
         <p class="sub nur-danach" id="danach-sub">Von {{freiSpanne}}, sofort als PDF per E-Mail.</p>
       </div>
@@ -759,7 +759,7 @@ textarea{min-height:76px;resize:vertical}
     var b = $("f-bonus"), sh = D && D.shop;
     var an = Boolean(sh && sh.aktionOffen && (schritt === 1 ? !istAus(sh) : schritt === 2 && auswahl && auswahl !== "frei"));
     b.hidden = !an;
-    if (an) b.textContent = "*Voller Wert bis " + DATUM(sh.bonusBis) + ", danach der Kaufpreis bis " + DATUM(sh.gueltigBis) + ".";
+    if (an) b.textContent = "*Voller Wert bis " + DATUM(sh.bonusBis) + ", danach der Kaufpreis bis " + DATUM(sh.gueltigBis) + ".{{vorrat}}";
   }
   // Bezahl-Knopf: unter 375 px kürzer („Zur Zahlung →“), damit er einzeilig bleibt
   function zahlText() { return innerWidth < 375 ? "Zur Zahlung →" : "Weiter zur Zahlung →"; }

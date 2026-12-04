@@ -186,6 +186,7 @@ export const SHOPS = {
       // Look der bestehenden Anfrageseite des Studios (Domenic 04.12.2026: „vorbild ist die bestehende lead seite damit alles gleich aussieht“,
       // tattoo-fashion-itzehoe-gluecksrad.netlify.app): dev/gutschein/stil-lead.css, Schleife in Gold, ohne Tannenzweige
       stil: "lead",
+      vorrat: true,   // Domenic 04.12.2026: keine öffentliche Begrenzung, nur „solange der Vorrat reicht“
       // WhatsApp: Itzehoe-Nummer in Superchat (+49 1520 4357732), kein Bot
       telefon: "04821 9499356", telefonLink: "+4948219499356", whatsapp: "4915204357732", instagram: "tattoo_fashion_itzehoe",
       // Google: 4,3 aus 59 Bewertungen, am 04.12.2026 im Google-Maps-Profil nachgesehen. Nicht gezeigt (zeigen: false): die Bewertungen
