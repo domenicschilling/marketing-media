@@ -1,0 +1,24 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>B1 Angebot-Knaller 4:5</title>
+<link rel="stylesheet" href="boom.css">
+<!-- DS2 · B1 Angebot-Knaller (referenzen/05-bild-formate.md §1). Reihenfolge des Blicks: Anruf → Hauptzeile → Bild → Sticker → Knopf.
+     Beispieltexte = Tattoofin (Raten zuerst, Klarna-Sternchen). Für eine andere Marke: MARKE-Block, Texte, Foto (Klasse .leer entfernen, background-image setzen).
+     Testformel Tattoofin „7 Tage kostenlos testen“ (entschieden 24.11.); Preis WÖRTLICH von der Zielseite übernehmen (Preis Stand 15.11.2026, vor Einsatz prüfen). -->
+<style>
+/* MARKE */ :root { --grund:#0d0d10; --marke:#ff2e88; --signal:#ffe600; --knopf:#ffffff; }
+.anruf { position:absolute; left:52px; top:52px; }
+.zeile { position:absolute; left:52px; right:52px; top:136px; font-size:116px; }
+.foto { left:0; right:0; top:520px; height:600px; }
+.sticker { right:46px; top:470px; width:280px; height:280px; font-size:62px; }
+.knopf { left:52px; right:52px; bottom:96px; }
+.preis-etikett { position:absolute; right:40px; top:770px; background:#0d0d10; color:#fff; font:800 28px/1.2 var(--bf); padding:12px 18px; border-radius:10px; text-align:center; transform:rotate(-4deg); }
+.pflicht { left:52px; right:52px; bottom:34px; }
+</style></head><body>
+<div class="ds" data-w="1080" data-h="1350">
+  <div class="anruf">Für Tätowierer</div>
+  <h1 class="zeile">Rückenstück zu teuer? <span class="mark">Raten*</span> per Link.</h1>
+  <div class="foto leer schleier-unten" data-hinweis="Foto oder echter Bildschirm: Kunde, Projekt, App"></div>
+  <div class="sticker angebot">7 Tage<small>kostenlos testen</small></div>
+  <p class="preis-etikett">danach 49,90 €/Monat<br>monatlich kündbar</p>
+  <div class="knopf cta"><span class="logo" style="color:var(--auf-knopf)">TATTOOFIN</span><span>Jetzt testen <span class="pfeil">→</span></span></div>
+  <p class="pflicht">*Raten über Klarna, nach deren Bonitätsprüfung. Vertragspartner ist Klarna. Kreditaufnahme kostet Geld.</p>
+</div></body></html>

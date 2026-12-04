@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Anton";src:url(Anton-latin.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:100 900;src:url(Inter-latin-1.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:100 900;src:url(Inter-latin-ext-0.woff2) format("woff2");unicode-range:U+0100-024F}
+*{box-sizing:border-box;margin:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#0A0908}
+.bg{position:absolute;inset:-40px;background:url(letztes-bild.jpg) center/1160px auto no-repeat}
+.dunkel{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,9,8,.6) 0%,rgba(10,9,8,.8) 45%,rgba(10,9,8,.92) 100%)}
+.inhalt{position:absolute;left:84px;right:84px;top:250px;display:flex;flex-direction:column;align-items:center;text-align:center;font-family:Inter,sans-serif;color:#F6F1E7}
+.logo{width:230px;height:auto;margin-bottom:56px;filter:drop-shadow(0 8px 24px rgba(0,0,0,.5))}
+.chip{display:inline-flex;font:800 30px/1 Inter;letter-spacing:.12em;text-transform:uppercase;margin-bottom:34px}
+.chip span{padding:14px 20px}
+.chip span:first-child{background:#F5C518;color:#14110E;border-radius:10px 0 0 10px}
+.chip span:last-child{background:#F6F1E7;color:#14110E;border-radius:0 10px 10px 0;border-left:3px dashed #14110E}
+h1{font:400 150px/.94 Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.005em}
+h1 em{font-style:normal;color:#F5C518;white-space:nowrap;display:inline-block}
+.zeile{margin-top:34px;font:500 38px/1.35 Inter;color:#E9E2D4}
+.zeile b{color:#F5C518;font-weight:800}
+.knopf{margin-top:64px;display:inline-flex;align-items:center;gap:22px;background:#F5C518;color:#14110E;font:800 46px/1 Inter;padding:34px 54px;border-radius:999px;box-shadow:0 18px 50px rgba(245,197,24,.28)}
+.klein{margin-top:30px;font:500 30px/1.4 Inter;color:#B9B1A3}
+</style></head>
+<body>
+<div class="bg" id="bg"></div><div class="dunkel" id="dunkel"></div>
+<div class="inhalt">
+  <img class="logo" id="logo" src="logo-512.png" alt="">
+  <p class="chip" id="chip"><span>Gewinnspiel</span><span>bis 31.12.</span></p>
+  <h1 id="h1">Gewinne <em>2 Monate</em> Marketing</h1>
+  <p class="zeile" id="zeile"><b>Platz 2:</b> 1 Monat · <b>Platz 3–5:</b> 50&nbsp;%<br>Für neue Studios und Artists</p>
+  <p class="knopf" id="knopf">Kostenlos teilnehmen <span>→</span></p>
+  <p class="klein" id="klein">Auslosung 02.01.2027<br>Werbebudget zahlt der Gewinner selbst</p>
+</div>
+<script>
+const ani = [];
+const a = (id, kf, o) => ani.push(document.getElementById(id).animate(kf, { fill: "both", easing: "cubic-bezier(.2,.8,.2,1)", ...o }));
+a("bg", [{ filter: "blur(0px)", transform: "scale(1)" }, { filter: "blur(14px)", transform: "scale(1.04)" }], { duration: 500, easing: "ease-out" });
+a("dunkel", [{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: "ease-out" });
+a("logo", [{ opacity: 0, transform: "translateY(30px) scale(.9)" }, { opacity: 1, transform: "none" }], { delay: 250, duration: 450 });
+a("chip", [{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }], { delay: 380, duration: 420 });
+a("h1", [{ opacity: 0, transform: "translateY(40px)" }, { opacity: 1, transform: "none" }], { delay: 480, duration: 480 });
+a("zeile", [{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }], { delay: 640, duration: 420 });
+a("knopf", [{ opacity: 0, transform: "translateY(30px) scale(.94)" }, { opacity: 1, transform: "none" }], { delay: 780, duration: 460, easing: "cubic-bezier(.2,.9,.3,1.25)" });
+a("knopf", [{ transform: "scale(1)" }, { transform: "scale(1.04)" }, { transform: "scale(1)" }], { delay: 1900, duration: 700, easing: "ease-in-out", composite: "add" });
+a("klein", [{ opacity: 0 }, { opacity: 1 }], { delay: 900, duration: 400 });
+ani.forEach((x) => x.pause());
+window.setzeZeit = (ms) => ani.forEach((x) => { x.currentTime = ms; });
+</script>
+</body></html>

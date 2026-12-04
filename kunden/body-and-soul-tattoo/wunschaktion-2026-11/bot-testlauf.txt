@@ -1,0 +1,143 @@
+
+══════ Body & Soul Tattoo (body-and-soul) ══════
+• Bot „Tattoo-Wunsch-Aktion“ – Auslöser template_sent „bs_wunschaktion“, Priorität 10: Prüfung ok
+    Testlauf „Ja, gerne → Zeiten → Bild → Übergabe“: Status handed_over, 4 Bot-Nachrichten, Labels [Wunschaktion, Beratung abstimmen]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Ja, gerne
+      BOT   Super! Wann hast du in den nächsten zwei Wochen Zeit für das kostenlose Beratungsgespräch? Schreib uns einfach ein paar Tage und Uhrzeiten, zum Beispiel „Di ab 16 Uhr oder Sa vormittags“. ⏎ Wir haben Mo–Fr 11–19 Uhr, Sa 10–18 Uhr geöffnet.
+      KUNDE Di ab 16 Uhr oder Sa vormittags
+        ·   Feld „Verfügbarkeit“ = Di ab 16 Uhr oder Sa vormittags
+      BOT   Danke dir! Hast du ein Bild oder eine Vorlage zu deiner Idee? Dann schick es gern direkt hier rein. Wenn nicht, ist das auch kein Problem.  [Ja, schick ich | Hab keins]
+      KUNDE Ja, schick ich
+      BOT   Perfekt, schick es einfach hier in den Chat.
+      KUNDE 📷 Bild
+        ·   Feld „Vorlage“ = Bild (Simulation)
+      BOT   Danke dir, Lisa! Unser Team schaut sich alles an und meldet sich persönlich bei dir, um das Beratungsgespräch mit dir abzustimmen. Bis bald 🖤
+        ·   Label gesetzt: Wunschaktion
+        ·   Notiz: Tattoo-Wunsch-Aktion · Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ Wunschzeit Beratung: Di ab 16 Uhr oder Sa vormittags ⏎ Bild/Vorlage: Bild (Simulation) ⏎ Beschreibung: ⏎ Ergänzung: ⏎ → Bitte Termin fürs kostenlose Beratungsgespräch vorschlagen. Preis erst im Gespräch, nichts per Chat zusagen.
+        ·   An Team übergeben · Label „Beratung abstimmen“
+    Testlauf „Ja, gerne → Zeiten → kein Bild → Übergabe“: Status handed_over, 3 Bot-Nachrichten, Labels [Wunschaktion, Beratung abstimmen]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Ja, gerne
+      BOT   Super! Wann hast du in den nächsten zwei Wochen Zeit für das kostenlose Beratungsgespräch? Schreib uns einfach ein paar Tage und Uhrzeiten, zum Beispiel „Di ab 16 Uhr oder Sa vormittags“. ⏎ Wir haben Mo–Fr 11–19 Uhr, Sa 10–18 Uhr geöffnet.
+      KUNDE Mittwoch oder Freitag nach 17 Uhr
+        ·   Feld „Verfügbarkeit“ = Mittwoch oder Freitag nach 17 Uhr
+      BOT   Danke dir! Hast du ein Bild oder eine Vorlage zu deiner Idee? Dann schick es gern direkt hier rein. Wenn nicht, ist das auch kein Problem.  [Ja, schick ich | Hab keins]
+      KUNDE Hab keins
+      BOT   Danke dir, Lisa! Unser Team schaut sich alles an und meldet sich persönlich bei dir, um das Beratungsgespräch mit dir abzustimmen. Bis bald 🖤
+        ·   Label gesetzt: Wunschaktion
+        ·   Notiz: Tattoo-Wunsch-Aktion · Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ Wunschzeit Beratung: Mittwoch oder Freitag nach 17 Uhr ⏎ Bild/Vorlage: ⏎ Beschreibung: ⏎ Ergänzung: ⏎ → Bitte Termin fürs kostenlose Beratungsgespräch vorschlagen. Preis erst im Gespräch, nichts per Chat zusagen.
+        ·   An Team übergeben · Label „Beratung abstimmen“
+    Testlauf „Preisfrage gleich am Anfang → Hinweis + Übergabe“: Status handed_over, 1 Bot-Nachrichten, Labels [Wunschaktion, Preisfrage]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Geht das wirklich für meinen Wunschpreis?
+      BOT   Gute Frage! Einen Preis können wir dir erst sagen, wenn wir deine Idee im kostenlosen Beratungsgespräch mit dir besprochen haben. Da schauen wir uns alles in Ruhe an. ⏎ Schreib uns gern schon, wann du Zeit hast. Unser Team meldet sich dann persönlich bei dir.
+        ·   Label gesetzt: Wunschaktion, Preisfrage
+        ·   Notiz: Tattoo-Wunsch-Aktion · Kunde fragt nach dem Preis: „Geht das wirklich für meinen Wunschpreis?“ ⏎ Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ Wunschzeit Beratung: ⏎ → Bitte keinen Preis per Chat zusagen, kostenloses Beratungsgespräch vorschlagen.
+        ·   An Team übergeben · Label „Preisfrage“
+    Testlauf „„Was kostet das?“ → Hinweis + Übergabe“: Status handed_over, 1 Bot-Nachrichten, Labels [Wunschaktion, Preisfrage]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Was kostet das ungefähr?
+      BOT   Gute Frage! Einen Preis können wir dir erst sagen, wenn wir deine Idee im kostenlosen Beratungsgespräch mit dir besprochen haben. Da schauen wir uns alles in Ruhe an. ⏎ Schreib uns gern schon, wann du Zeit hast. Unser Team meldet sich dann persönlich bei dir.
+        ·   Label gesetzt: Wunschaktion, Preisfrage
+        ·   Notiz: Tattoo-Wunsch-Aktion · Kunde fragt nach dem Preis: „Was kostet das ungefähr?“ ⏎ Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ Wunschzeit Beratung: ⏎ → Bitte keinen Preis per Chat zusagen, kostenloses Beratungsgespräch vorschlagen.
+        ·   An Team übergeben · Label „Preisfrage“
+    Testlauf „Terminfrage → Hinweis + Übergabe“: Status handed_over, 1 Bot-Nachrichten, Labels [Wunschaktion, Terminfrage]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Kann ich nächste Woche einen Termin haben?
+      BOT   Den Tattoo-Termin macht unser Team immer erst nach dem kostenlosen Beratungsgespräch mit dir aus. Schreib uns gern schon, wann du für das Gespräch Zeit hast. Unser Team meldet sich dann persönlich bei dir.
+        ·   Label gesetzt: Wunschaktion, Terminfrage
+        ·   Notiz: Tattoo-Wunsch-Aktion · Kunde fragt nach einem Termin: „Kann ich nächste Woche einen Termin haben?“ ⏎ Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ → Bitte keinen festen Tattoo-Termin zusagen, zuerst kostenloses Beratungsgespräch vorschlagen.
+        ·   An Team übergeben · Label „Terminfrage“
+    Testlauf „Preisfrage in der Zeit-Antwort → Hinweis + Übergabe“: Status handed_over, 2 Bot-Nachrichten, Labels [Wunschaktion, Preisfrage]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Ja, gerne
+      BOT   Super! Wann hast du in den nächsten zwei Wochen Zeit für das kostenlose Beratungsgespräch? Schreib uns einfach ein paar Tage und Uhrzeiten, zum Beispiel „Di ab 16 Uhr oder Sa vormittags“. ⏎ Wir haben Mo–Fr 11–19 Uhr, Sa 10–18 Uhr geöffnet.
+      KUNDE Samstag, aber was kostet es denn?
+        ·   Feld „Verfügbarkeit“ = Samstag, aber was kostet es denn?
+      BOT   Gute Frage! Einen Preis können wir dir erst sagen, wenn wir deine Idee im kostenlosen Beratungsgespräch mit dir besprochen haben. Deine Zeiten haben wir notiert. Unser Team meldet sich persönlich bei dir.
+        ·   Label gesetzt: Wunschaktion, Preisfrage
+        ·   Notiz: Tattoo-Wunsch-Aktion · Kunde fragt nach dem Preis: „Samstag, aber was kostet es denn?“ ⏎ Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ Wunschzeit Beratung: Samstag, aber was kostet es denn? ⏎ → Bitte keinen Preis per Chat zusagen, kostenloses Beratungsgespräch vorschlagen.
+        ·   An Team übergeben · Label „Preisfrage“
+    Testlauf „Ich hab eine Frage → sofort ans Team“: Status handed_over, 1 Bot-Nachrichten, Labels [Wunschaktion, Frage, Frage beantworten]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Ich hab eine Frage
+      BOT   Klar, schreib deine Frage einfach hier rein. Unser Team antwortet dir persönlich (Mo–Fr 11–19 Uhr, Sa 10–18 Uhr).
+        ·   Label gesetzt: Wunschaktion, Frage
+        ·   Notiz: Tattoo-Wunsch-Aktion · Kunde hat eine Frage. ⏎ Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ → Bitte Frage beantworten und kostenloses Beratungsgespräch anbieten (kein Preis, kein fester Termin per Chat).
+        ·   An Team übergeben · Label „Frage beantworten“
+    Testlauf „Ohne Antwort → Erinnerung → Ja → Zeiten → kein Bild“: Status handed_over, 4 Bot-Nachrichten, Labels [Wunschaktion, Beratung abstimmen]
+        ·   Feld „Anrede“ = Lisa
+        ·   Feld „Tattoo-Idee“ = Mond mit Sternen
+      BOT   Hey Lisa, kurze Erinnerung von Body & Soul Tattoo: Deine Anfrage „Mond mit Sternen“ ist noch offen. ⏎ Hast du noch Lust auf ein kostenloses Beratungsgespräch bei uns im Studio? Dann klären wir kurz, wann es dir passt.  [Ja, gerne | Kein Interesse mehr]
+      KUNDE Ja, gerne
+      BOT   Super! Wann hast du in den nächsten zwei Wochen Zeit für das kostenlose Beratungsgespräch? Schreib uns einfach ein paar Tage und Uhrzeiten, zum Beispiel „Di ab 16 Uhr oder Sa vormittags“. ⏎ Wir haben Mo–Fr 11–19 Uhr, Sa 10–18 Uhr geöffnet.
+      KUNDE Do ab 15 Uhr
+        ·   Feld „Verfügbarkeit“ = Do ab 15 Uhr
+      BOT   Danke dir! Hast du ein Bild oder eine Vorlage zu deiner Idee? Dann schick es gern direkt hier rein. Wenn nicht, ist das auch kein Problem.  [Ja, schick ich | Hab keins]
+      KUNDE Hab keins
+      BOT   Danke dir, Lisa! Unser Team schaut sich alles an und meldet sich persönlich bei dir, um das Beratungsgespräch mit dir abzustimmen. Bis bald 🖤
+        ·   Label gesetzt: Wunschaktion
+        ·   Notiz: Tattoo-Wunsch-Aktion · Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ Wunschzeit Beratung: Do ab 15 Uhr ⏎ Bild/Vorlage: ⏎ Beschreibung: ⏎ Ergänzung: ⏎ → Bitte Termin fürs kostenlose Beratungsgespräch vorschlagen. Preis erst im Gespräch, nichts per Chat zusagen.
+        ·   An Team übergeben · Label „Beratung abstimmen“
+    Testlauf „Ohne Antwort → Erinnerung → Kein Interesse“: Status done, 2 Bot-Nachrichten, Labels [Kein Interesse]
+        ·   Feld „Anrede“ = Lisa
+        ·   Feld „Tattoo-Idee“ = Mond mit Sternen
+      BOT   Hey Lisa, kurze Erinnerung von Body & Soul Tattoo: Deine Anfrage „Mond mit Sternen“ ist noch offen. ⏎ Hast du noch Lust auf ein kostenloses Beratungsgespräch bei uns im Studio? Dann klären wir kurz, wann es dir passt.  [Ja, gerne | Kein Interesse mehr]
+      KUNDE Kein Interesse mehr
+      BOT   Alles klar, danke für deine Rückmeldung! Wenn du es dir anders überlegst, schreib uns einfach hier.
+        ·   Label gesetzt: Kein Interesse
+        ·   Unterhaltung als erledigt markiert
+        ·   Bot fertig
+    Testlauf „Ja, aber keine Zeit genannt → Nachfass-Vorlage → Zeiten → kein Bild“: Status handed_over, 4 Bot-Nachrichten, Labels [Wunschaktion, Beratung abstimmen]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Ja, gerne
+      BOT   Super! Wann hast du in den nächsten zwei Wochen Zeit für das kostenlose Beratungsgespräch? Schreib uns einfach ein paar Tage und Uhrzeiten, zum Beispiel „Di ab 16 Uhr oder Sa vormittags“. ⏎ Wir haben Mo–Fr 11–19 Uhr, Sa 10–18 Uhr geöffnet.
+        ·   Feld „Tattoo-Idee“ = Mond mit Sternen
+      BOT   Hey Lisa, hier ist nochmal Body & Soul Tattoo. Für dein kostenloses Beratungsgespräch zu „Mond mit Sternen“ fehlt uns nur noch, wann du Zeit hast. ⏎ Schreib uns einfach ein paar Tage und Uhrzeiten, zum Beispiel „Dienstag ab 16 Uhr“. Unser Team meldet sich dann persönlich bei dir.  [Kein Interesse mehr]
+      KUNDE Montag ab 18 Uhr
+        ·   Feld „Verfügbarkeit“ = Montag ab 18 Uhr
+      BOT   Danke dir! Hast du ein Bild oder eine Vorlage zu deiner Idee? Dann schick es gern direkt hier rein. Wenn nicht, ist das auch kein Problem.  [Ja, schick ich | Hab keins]
+      KUNDE Hab keins
+      BOT   Danke dir, Lisa! Unser Team schaut sich alles an und meldet sich persönlich bei dir, um das Beratungsgespräch mit dir abzustimmen. Bis bald 🖤
+        ·   Label gesetzt: Wunschaktion
+        ·   Notiz: Tattoo-Wunsch-Aktion · Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ Wunschzeit Beratung: Montag ab 18 Uhr ⏎ Bild/Vorlage: ⏎ Beschreibung: ⏎ Ergänzung: ⏎ → Bitte Termin fürs kostenlose Beratungsgespräch vorschlagen. Preis erst im Gespräch, nichts per Chat zusagen.
+        ·   An Team übergeben · Label „Beratung abstimmen“
+    Testlauf „Freitext statt Knopf → wird gemerkt → Zeiten → Bild direkt“: Status handed_over, 3 Bot-Nachrichten, Labels [Wunschaktion, Beratung abstimmen]
+        ·   Feld „Anrede“ = Lisa
+      KUNDE Klingt gut, am liebsten mit feinen Linien
+        ·   Feld „Ergänzung“ = Klingt gut, am liebsten mit feinen Linien
+      BOT   Super! Wann hast du in den nächsten zwei Wochen Zeit für das kostenlose Beratungsgespräch? Schreib uns einfach ein paar Tage und Uhrzeiten, zum Beispiel „Di ab 16 Uhr oder Sa vormittags“. ⏎ Wir haben Mo–Fr 11–19 Uhr, Sa 10–18 Uhr geöffnet.
+      KUNDE Dienstag 14 Uhr
+        ·   Feld „Verfügbarkeit“ = Dienstag 14 Uhr
+      BOT   Danke dir! Hast du ein Bild oder eine Vorlage zu deiner Idee? Dann schick es gern direkt hier rein. Wenn nicht, ist das auch kein Problem.  [Ja, schick ich | Hab keins]
+      KUNDE 📷 Bild
+        ·   Feld „Vorlage“ = Bild im Chat
+      BOT   Danke dir, Lisa! Unser Team schaut sich alles an und meldet sich persönlich bei dir, um das Beratungsgespräch mit dir abzustimmen. Bis bald 🖤
+        ·   Label gesetzt: Wunschaktion
+        ·   Notiz: Tattoo-Wunsch-Aktion · Motiv: Mond mit Sternen · Stelle: Unterarm · Größe: Mittel (5–10 cm) · Wunschpreis (aus dem Formular): 250 € ⏎ Wunschzeit Beratung: Dienstag 14 Uhr ⏎ Bild/Vorlage: Bild im Chat ⏎ Beschreibung: ⏎ Ergänzung: Klingt gut, am liebsten mit feinen Linien ⏎ → Bitte Termin fürs kostenlose Beratungsgespräch vorschlagen. Preis erst im Gespräch, nichts per Chat zusagen.
+        ·   An Team übergeben · Label „Beratung abstimmen“
+• Bot „Preis- oder Terminfrage“ – Auslöser keyword, Priorität 50: Prüfung ok
+    Testlauf „„Was kostet ein kleines Tattoo?““: Status handed_over, 1 Bot-Nachrichten, Labels [Preisfrage]
+      KUNDE Was kostet ein kleines Tattoo?
+      BOT   Gute Frage! Einen Preis können wir dir erst sagen, wenn wir deine Idee im kostenlosen Beratungsgespräch mit dir besprochen haben. Da schauen wir uns alles in Ruhe an. ⏎ Schreib uns gern schon, wann du Zeit hast. Unser Team meldet sich dann persönlich bei dir.
+        ·   Label gesetzt: Preisfrage
+        ·   Notiz: Kunde fragt nach dem Preis: „Was kostet ein kleines Tattoo?“ ⏎ → Bitte keinen Preis per Chat zusagen, kostenloses Beratungsgespräch vorschlagen.
+        ·   An Team übergeben · Label „Preisfrage“
+    Testlauf „„Habt ihr diese Woche einen Termin frei?““: Status handed_over, 1 Bot-Nachrichten, Labels [Terminfrage]
+      KUNDE Habt ihr diese Woche einen Termin frei?
+      BOT   Den Tattoo-Termin macht unser Team immer erst nach dem kostenlosen Beratungsgespräch mit dir aus. Schreib uns gern schon, wann du für das Gespräch Zeit hast. Unser Team meldet sich dann persönlich bei dir.
+        ·   Label gesetzt: Terminfrage
+        ·   Notiz: Kunde fragt nach einem Termin: „Habt ihr diese Woche einen Termin frei?“ ⏎ → Bitte keinen festen Tattoo-Termin zusagen, zuerst kostenloses Beratungsgespräch vorschlagen.
+        ·   An Team übergeben · Label „Terminfrage“
+    Testlauf „Chat aus der Aktion (Label Wunschaktion): Bot bleibt still“: Status done, 0 Bot-Nachrichten, Labels [Wunschaktion]
+      KUNDE Und was kostet das dann?
+        ·   Bot fertig
+• Bot „Außerhalb der Öffnungszeiten“ – Auslöser inbound_any, Priorität 900: Prüfung ok
+    Testlauf „Sonntag 20 Uhr: Antwort + Label“: Status done, 1 Bot-Nachrichten, Labels [Außerhalb Öffnungszeiten]
+      KUNDE Hallo, habt ihr morgen offen?
+      BOT   Hi, danke für deine Nachricht! Wir sind gerade nicht im Studio. Unsere Öffnungszeiten: Mo–Fr 11–19 Uhr, Sa 10–18 Uhr. ⏎ Schreib uns gern schon dein Anliegen oder schick ein Bild deiner Idee. Wir melden uns, sobald wir wieder da sind.
+        ·   Label gesetzt: Außerhalb Öffnungszeiten
+        ·   Bot fertig
+
+Trockenlauf – zum Anlegen/Aktualisieren (aus) mit --apply starten.

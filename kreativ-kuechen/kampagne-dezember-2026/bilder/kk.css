@@ -1,0 +1,24 @@
+/* FS Kreativ Küchen · DS2 Dezember 2026 · Markenwerte über boom.css
+   Hausschrift Fraunces (wie auf angebot.kuechen-oberhaid.de) + Inter. Signal = warmes Gold der Werbeseite, nur kräftiger. */
+@font-face { font-family: "Fraunces"; font-weight: 100 900; font-style: normal; font-display: block; src: url(../material/fraunces-normal-var.woff2) format("woff2"); }
+@font-face { font-family: "Fraunces"; font-weight: 100 900; font-style: italic; font-display: block; src: url(../material/fraunces-italic-var.woff2) format("woff2"); }
+:root {
+  --grund: #151617; --tinte: #F6F3EE; --marke: #C9A06A; --signal: #F2B544; --auf-signal: #151617;
+  --knopf: #F2B544; --auf-knopf: #151617; --rot: #E3342B; --gruen: #2FB36B;
+  --hf: "Fraunces", serif; --hw: 800; --hb: 100%; --bf: "Inter", sans-serif;
+}
+.zeile { font-variation-settings: "opsz" 144, "SOFT" 30; letter-spacing: -.02em; line-height: .95; }
+.zeile em { font-style: italic; color: var(--signal); font-weight: 700; }
+.anruf { font: 800 40px/1 var(--bf); text-transform: none; letter-spacing: 0; padding: 16px 24px; transform: rotate(-1.5deg); }
+.knopf { font: 800 44px/1 var(--bf); border-radius: 22px; box-shadow: 0 10px 0 rgba(0,0,0,.35); }
+.sticker { font: 900 50px/.95 var(--hf); font-variation-settings: "opsz" 144; }
+.sticker small { font: 800 30px/1.05 var(--bf); }
+.logo-bild { position: absolute; height: 46px; }
+.viz.pflicht, .viz { position: absolute; font: 600 22px/1 var(--bf); color: #fff; background: rgba(0,0,0,.55); padding: 7px 11px; border-radius: 7px; }
+/* Antipp-Knöpfe wie im Formular der Werbeseite */
+.chips { position: absolute; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.chip { display: flex; align-items: center; gap: 18px; background: #fff; color: #151617; border-radius: 22px; padding: 24px 26px; font: 800 42px/1 var(--bf); box-shadow: 0 12px 28px rgba(0,0,0,.35); }
+.chip svg { width: 78px; height: 60px; flex: none; color: #A9794B; }
+.chip.an { outline: 6px solid var(--signal); }
+.tap { position: absolute; font-size: 96px; line-height: 1; filter: drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+.sterne { color: var(--signal); letter-spacing: .06em; }

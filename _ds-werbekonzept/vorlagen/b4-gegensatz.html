@@ -1,0 +1,24 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>B4 Gegensatz 4:5</title>
+<link rel="stylesheet" href="boom.css">
+<!-- DS2 · B4 Gegensatz. Gleiche Szene, links alter Weg, rechts neuer Weg. Keine fremde Marke schlecht machen, nur den alten Ablauf. -->
+<style>
+/* MARKE */ :root { --grund:#0d0d10; --signal:#ffe600; }
+.links { left:0; } .rechts { right:0; }
+.haelfte .foto { inset:0; }
+.links .foto { filter: grayscale(1) brightness(.75); }
+.etikett { top:200px; } .links .etikett { color:#fff; } .rechts .etikett { color:var(--signal); }
+.anruf { position:absolute; left:50%; top:52px; transform:translateX(-50%) rotate(-1.5deg); white-space:nowrap; }
+.urteil { top:620px; } .links .urteil { left:270px; } .rechts .urteil { left:270px; }
+.unterzeile { position:absolute; left:0; right:0; top:780px; text-align:center; font:800 40px/1.15 var(--bf); padding:0 30px; }
+.trenner { position:absolute; left:536px; top:0; bottom:0; width:8px; background:var(--signal); }
+.knopf { left:52px; right:52px; bottom:96px; }
+.pflicht { left:52px; right:52px; bottom:34px; }
+</style></head><body>
+<div class="ds" data-w="1080" data-h="1350">
+  <div class="haelfte links"><div class="foto leer schleier-unten" data-hinweis="Szene alt"></div><div class="etikett">Bar oder<br>Überweisung</div><div class="urteil nein">✕</div><p class="unterzeile">„Dann meld ich mich, wenn ich's zusammen hab.“</p></div>
+  <div class="haelfte rechts"><div class="foto leer schleier-unten" data-hinweis="Szene neu"></div><div class="etikett">Raten*<br>per Link</div><div class="urteil ja">✓</div><p class="unterzeile">„Passt. Dann zahl ich in Raten.“</p></div>
+  <div class="trenner"></div>
+  <div class="anruf">Tätowierer: Welcher Weg bist du?</div>
+  <div class="knopf cta"><span>7 Tage kostenlos testen</span><span class="pfeil">→</span></div>
+  <p class="pflicht">*Raten über Klarna nach Bonitätsprüfung, Vertragspartner Klarna. Kreditaufnahme kostet Geld.</p>
+</div></body></html>

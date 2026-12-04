@@ -1,0 +1,30 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>B7 Spielwelt-Standbild 4:5</title>
+<link rel="stylesheet" href="boom.css">
+<!-- DS2 · B7 Spielwelt-Standbild (Musterfall GTA als Bild). Eigene Spiel-Oberfläche per Code: KEIN fremdes Logo, keine Originalschrift, keine Originalfiguren.
+     Hintergrund: stilisierte Szene (KI erlaubt, in Meta „KI-Info“ setzen), Fehlschlag-Moment in Graustufen. -->
+<style>
+/* MARKE */ :root { --grund:#0d0d10; --signal:#ffe600; --rot:#ff2d2d; --gruen:#38e07b; }
+.foto { inset:0; filter: grayscale(1) contrast(1.1) brightness(.7); }
+.hud-l { position:absolute; left:48px; top:48px; font:800 30px/1.15 var(--bf); text-shadow:0 2px 4px #000; }
+.hud-l b { display:block; color:var(--signal); font-size:28px; letter-spacing:.04em; }
+.hud-l span { font-size:36px; }
+.kasse { position:absolute; right:48px; top:44px; text-align:right; font:900 72px/1 var(--hf); font-stretch:80%; color:var(--rot); -webkit-text-stroke:6px #000; paint-order:stroke fill; }
+.kasse small { display:block; font:800 26px/1 var(--bf); color:#fff; -webkit-text-stroke:0; margin-top:6px; }
+.zeile { position:absolute; left:40px; right:40px; top:370px; text-align:center; font-size:128px; font-stretch:62%; color:var(--rot); transform:rotate(-3deg); -webkit-text-stroke:12px #000; paint-order:stroke fill; font-style:italic; }
+.grund { position:absolute; left:0; right:0; top:690px; text-align:center; font:800 44px/1.2 var(--bf); text-shadow:0 2px 6px #000; }
+.versuch { position:absolute; left:120px; right:120px; top:820px; background:rgba(0,0,0,.78); border:4px solid var(--gruen); border-radius:16px; padding:22px 28px; font:800 40px/1.2 var(--bf); text-align:center; }
+.versuch b { color:var(--gruen); }
+.taste { display:inline-block; background:#fff; color:#000; border-radius:8px; padding:0 14px; margin:0 6px; font-weight:900; }
+.knopf { left:52px; right:52px; bottom:96px; background:var(--signal); color:#0d0d10; }
+.pflicht { left:52px; right:52px; bottom:34px; }
+</style></head><body>
+<div class="ds" data-w="1080" data-h="1350">
+  <div class="foto leer" data-hinweis="Stilisierte Szene: Kunde geht zur Tür hinaus (Spiel-Look)"></div>
+  <div class="hud-l"><b>AUFTRAG</b><span>Rücken-Projekt kassieren</span></div>
+  <div class="kasse">0 €<small>Kasse</small></div>
+  <h1 class="zeile">AUFTRAG<br>FEHLGESCHLAGEN</h1>
+  <p class="grund">Kunde wollte in Raten zahlen. Du hast Nein gesagt.</p>
+  <div class="versuch angebot"><b>Versuch 2:</b> Drücke <span class="taste">E</span> Zahlungslink senden</div>
+  <div class="knopf cta"><span>Raten* für deine Kunden testen</span><span class="pfeil">→</span></div>
+  <p class="pflicht band">*Raten über Klarna nach Bonitätsprüfung, Vertragspartner Klarna. Kreditaufnahme kostet Geld.</p>
+</div></body></html>
