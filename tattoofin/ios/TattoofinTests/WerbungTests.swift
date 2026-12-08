@@ -171,8 +171,9 @@ struct WerbungTests {
                 #expect(!t.localizedCaseInsensitiveContains(verboten), "„\(verboten)“ in: \(t)")
             }
         }
-        let alle = immer + [WerbungTexte.einleitungKlarna, WerbungTexte.ohneKlarnaText, WerbungTexte.videoText, WerbungTexte.beitraegeText,
-                            WerbungTexte.druckText] + WerbungTexte.schritte
+        let alle = immer + [Texte.AbnahmeG6.anleitungLabel, WerbungTexte.ohneKlarnaText, Texte.AbnahmeG6.videoKurz,
+                            Texte.AbnahmeG6.beitraegeKurz, Texte.AbnahmeG6.speichern, Texte.AbnahmeG6.videoSpeichernLabel,
+                            WerbungTexte.druckText] + Texte.AbnahmeG6.anleitung
         for t in alle {
             for verboten in ["49", "netto", "Paket", "tattoofin.de", "Probe", "Abo", "Domenic"] {
                 #expect(!t.localizedCaseInsensitiveContains(verboten), "„\(verboten)“ in: \(t)")
@@ -352,8 +353,10 @@ struct WerbungTests {
         let st = GezeichneterBeitrag(id: "qr-story", titel: "Story: Mit Klarna bezahlen, QR-Code", format: "Story 9:16", art: "story",
                                      wofuer: "", kopieren: "link", text: "", bilder: [Data()])
         #expect(st.anzeigeFormat == "Story")
+        #expect(st.anzeigeTitel == "Mit Klarna bezahlen, QR-Code")  // „Story:“ steht schon als Chip daneben
         #expect(st.kurzTitel == "Story")
-        for t in [WerbungTexte.formatReel, WerbungTexte.formatFeed, WerbungTexte.zahlseiteText, WerbungTexte.nameHinweis] + WerbungTexte.schritte {
+        for t in [WerbungTexte.formatReel, WerbungTexte.formatFeed, WerbungTexte.zahlseiteText, WerbungTexte.nameHinweis,
+                  Texte.AbnahmeG6.anleitungLabel, Texte.AbnahmeG6.videoKurz, Texte.AbnahmeG6.beitraegeKurz] + Texte.AbnahmeG6.anleitung {
             for wort in ["9:16", "4:5", "Bio-Link", "Rechtsform", "Pflichthinweis", "Karussell"] {
                 #expect(!t.contains(wort), "„\(wort)“ in: \(t)")
             }
@@ -376,9 +379,9 @@ struct WerbungTests {
 
     /// Texte der neuen Stellen: einfach, „unser Team“, kein Preis, kein Domenic
     @Test func neueTexteEinfach() {
-        let t = [WerbungTexte.ohneKlarnaText, WerbungTexte.holzAufsteller, WerbungTexte.holzAufstellerText, WerbungTexte.soGehtsText,
+        let t = [WerbungTexte.ohneKlarnaText, WerbungTexte.soGehtsText,
                  WerbungTexte.soGehtsOhneKlarna, WerbungTexte.videoFehler, WerbungTexte.Start.erledigt, Texte.Kasse2.heuteHinweis,
-                 Texte.Aufsteller.logoEntfernt, Texte.Frage.intro]
+                 Texte.Frage.intro, WerbungTexte.druckText]
         for x in t {
             for verboten in ["Domenic", "€", "netto", "Paket", "tattoofin.de", "Branding", "Studio Kit"] {
                 #expect(!x.contains(verboten), "„\(verboten)“ in: \(x)")
@@ -386,5 +389,14 @@ struct WerbungTests {
         }
         #expect(WerbungTexte.ohneKlarnaText.contains("unserem Team"))
         #expect(WerbungTexte.soGehtsText.contains("im Browser"))
+    }
+
+    /// Den QR-Aufsteller aus Holz gibt es nicht mehr (Domenic 15.11.2026): Druckvorlagen beginnen mit Fensteraufkleber und Flyer
+    @Test func ohneAufsteller() {
+        for x in [WerbungTexte.druckText, WerbungTexte.zahlseiteText, WerbungTexte.theke, WerbungTexte.druckZeile] {
+            #expect(!x.localizedCaseInsensitiveContains("Aufsteller"), "„Aufsteller“ in: \(x)")
+            #expect(!x.localizedCaseInsensitiveContains("Holz"), "„Holz“ in: \(x)")
+        }
+        #expect(WerbungTexte.druckText.hasPrefix("Fensteraufkleber, Flyer und mehr"))
     }
 }

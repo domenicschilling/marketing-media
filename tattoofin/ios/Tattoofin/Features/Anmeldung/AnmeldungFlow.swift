@@ -93,24 +93,29 @@ struct AnmeldungFlow: View {
     }
 }
 
-/// Kopf der Anmeldung: Figur + Wortmarke
+/// Kopf der Anmeldung: Figur + Wortmarke. `kompakt` (kleine Bildschirme wie das SE oder offene Tastatur): kleinere Figur,
+/// damit „Konto anlegen“ ohne Scrollen sichtbar bleibt (Abnahme 1.1, Sammelliste)
 struct MarkenKopf: View {
+    var kompakt = false
+
     var body: some View {
-        VStack(spacing: 10) {
+        // Ruhige Markenzeile (Figur klein + Wortmarke nebeneinander), damit die Überschrift darunter die eine klare
+        // Hauptzeile ist (Abnahme 1.1, Runde 3: vorher drei laute Schmuck-Elemente untereinander)
+        HStack(spacing: 10) {
             Image(.figur)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 110, height: 110)
-                .padding(10)
+                .frame(width: kompakt ? 34 : 42, height: kompakt ? 34 : 42)
+                .padding(6)
                 .background(Color.tfGelb, in: Circle())
                 .accessibilityHidden(true)
             Image(.wortmarke)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: 220)
+                .frame(height: kompakt ? 24 : 30)
                 .accessibilityLabel(Texte.Allgemein.logoLabel)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -125,6 +130,8 @@ struct EmailView: View {
     @State private var email = EmailView.vorbelegung
     @State private var sendet = false
     @State private var fehler: String?
+    /// Höhe des sichtbaren Bereichs: unter 700 pt (iPhone SE) wird der Kopf kompakt
+    @State private var hoehe: CGFloat = 800
     @FocusState private var fokus: Bool
 
     /// Nur im Debug-Build: Startargument -TFTestEmail <adresse> füllt das Feld vor (lokale Tests im Simulator)
@@ -143,9 +150,13 @@ struct EmailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                MarkenKopf().padding(.top, 24)
-                Ueberschrift(Texte.Anmelden.titel)
+            VStack(alignment: .leading, spacing: hoehe < 700 ? 14 : 20) {
+                MarkenKopf(kompakt: hoehe < 700).padding(.top, hoehe < 700 ? 4 : 24).padding(.bottom, hoehe < 700 ? 6 : 12)
+                // In DM Sans statt Schmuckschrift: Die Marke steht schon im Kopf darüber (Abnahme 1.1, Runde 4)
+                Text(Texte.Anmelden.titel)
+                    .font(.dm(.title, weight: .bold))
+                    .foregroundStyle(Color.tfTinte)
+                    .accessibilityAddTraits(.isHeader)
                 Text(Texte.Anmelden.einleitung)
                     .font(.dm(.body))
                     .foregroundStyle(Color.tfLeise)
@@ -157,6 +168,7 @@ struct EmailView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(Texte.Anmelden.emailLabel).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
                     TextField(Texte.Anmelden.emailLabel, text: $email, prompt: tfPlatzhalter(Texte.Anmelden.emailPlatzhalter))
+                        .accessibilityLabel(Texte.Anmelden.emailLabel)
                         .textContentType(.emailAddress)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
@@ -164,10 +176,7 @@ struct EmailView: View {
                         .submitLabel(.send)
                         .focused($fokus)
                         .onSubmit { if gueltig { senden() } }
-                        .font(.dm(.body))
-                        .padding(14)
-                        .background(Color.tfKarte, in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.tfLinie, lineWidth: 1.5))
+                        .tfTextfeld()  // ein Eingabefeld-Bauteil für die ganze App (Abnahme 1.1, Nr. 17)
                         .accessibilityIdentifier("anmelden-email")
                 }
 
@@ -184,26 +193,28 @@ struct EmailView: View {
                 Text(Texte.Anmelden.keinPasswort)
                     .font(.dm(.footnote))
                     .foregroundStyle(Color.tfLeise)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                // Neues Studio: Konto in der App anlegen (bzw. offene Anmeldung fortsetzen)
-                VStack(spacing: 10) {
-                    Text(Texte.Registrieren.einstiegFrage)
-                        .font(.dm(.body, weight: .semibold))
-                        .foregroundStyle(Color.tfTinte)
+                // Neues Studio: Konto in der App anlegen (bzw. offene Anmeldung fortsetzen).
+                // Linksbündig wie alles darüber (vorher als einziger Block mittig, Abnahme 1.1)
+                // Eine Zeile statt „Noch kein Tattoofin?“ + „Neues Studio? Konto anlegen“ (doppelt, Abnahme 1.1, Runde 4)
+                VStack(alignment: .leading, spacing: 10) {
                     Button(reg.entwurf != nil ? Texte.Registrieren.fortsetzen : Texte.Registrieren.einstieg) {
                         neuesStudio()
                     }
                     .buttonStyle(.zweit)
                     .accessibilityIdentifier("neues-studio")
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, hoehe < 700 ? 0 : 8)
 
-                RechtsFuss()
+                // Bei offener Tastatur ausblenden: dort zählt nur das Feld und der Knopf
+                if !fokus { RechtsFuss() }
             }
             .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { hoehe = $0 }
         .tfHintergrund()
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -244,6 +255,7 @@ struct CodeView: View {
     let auswahlNoetig: (_ studios: [StudioKurz], _ token: String) -> Void
     var registrieren: (RegistrierenPruefenAntwort) -> Void = { _ in }
 
+    @Environment(\.dynamicTypeSize) private var schrift
     @Environment(AppState.self) private var app
     @State private var code = ""
     @State private var prueft = false
@@ -257,10 +269,27 @@ struct CodeView: View {
 
     private var sekundenBisNeu: Int { max(0, Int(neuMoeglichAb.timeIntervalSince(jetzt).rounded(.up))) }
 
+    private var anmeldenKnopf: some View {
+        Button {
+            pruefen()
+        } label: {
+            if prueft { ProgressView().tint(Color.tfBlau) } else {
+                Text(modus == .registrieren ? Texte.Registrieren.codeBestaetigen : Texte.Anmelden.anmelden)
+            }
+        }
+        .buttonStyle(.haupt)
+        .disabled(code.count != 6 || prueft || codeTot)
+    }
+
     var body: some View {
+        ScrollViewReader { leser in
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Ueberschrift(Texte.Anmelden.codeTitel)
+                // In DM Sans statt Schmuckschrift: Die Marke steht schon im Kopf darüber (Abnahme 1.1, Runde 4)
+                Text(Texte.Anmelden.codeTitel)
+                    .font(.dm(.title, weight: .bold))
+                    .foregroundStyle(Color.tfTinte)
+                    .accessibilityAddTraits(.isHeader)
                 Text(modus == .registrieren ? Texte.Registrieren.codeHinweis : Texte.Anmelden.codeHinweis)
                     .font(.dm(.body))
                     .foregroundStyle(Color.tfTinte)
@@ -268,6 +297,10 @@ struct CodeView: View {
                 Text(email)
                     .font(.dm(.body, weight: .semibold))
                     .foregroundStyle(Color.tfLeise)
+                    // Adresse einzeilig: bei großer Schrift kleiner und in der Mitte gekürzt statt mitten im Wort umgebrochen
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .truncationMode(.middle)
                 if verzoegert {
                     HinweisKarte(text: Texte.Anmelden.verzoegert, symbol: "clock.fill")
                 }
@@ -285,23 +318,9 @@ struct CodeView: View {
                         .foregroundStyle(Color.tfLeise)
                 }
 
-                Button {
-                    pruefen()
-                } label: {
-                    if prueft { ProgressView().tint(Color.tfBlau) } else {
-                        Text(modus == .registrieren ? Texte.Registrieren.codeBestaetigen : Texte.Anmelden.anmelden)
-                    }
-                }
-                .buttonStyle(.haupt)
-                .disabled(code.count != 6 || prueft || codeTot)
-
-                Button {
-                    neuSchicken()
-                } label: {
-                    Text(sekundenBisNeu > 0 ? Texte.Anmelden.neuerCodeIn(sekundenBisNeu) : Texte.Anmelden.neuerCode)
-                }
-                .buttonStyle(.zweit)
-                .disabled(sekundenBisNeu > 0)
+                // Normale Schrift: „Anmelden“ hier unter den Feldern (angeheftet würde er „Neuen Code schicken“ verdecken).
+                // Bedienungshilfen-Größen: angeheftet über der Tastatur (safeAreaInset unten). Nach der 6. Ziffer meldet die App ohnehin selbst an.
+                if !schrift.isAccessibilitySize { anmeldenKnopf }
 
                 if neuGeschickt {
                     Text(Texte.Anmelden.neuGeschickt)
@@ -309,12 +328,34 @@ struct CodeView: View {
                         .foregroundStyle(Color.tfGruen)
                 }
 
-                RechtsFuss()
+                // Bei offener Tastatur ausblenden (Abnahme 1.1, Sammelliste)
+                if !fokus { RechtsFuss() }
             }
             .padding(20)
         }
+        }
+        // Wischen nach unten schließt die Tastatur, damit „Neuen Code schicken“ auch bei großer Schrift erreichbar ist
+        .scrollDismissesKeyboard(.interactively)
+        // „Anmelden“ über der Tastatur angeheftet: bei großer Schrift sonst hinter der Ziffern-Tastatur (Gestaltungsprüfung 1.1, Nr. 7)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 4) {
+                if schrift.isAccessibilitySize {
+                    anmeldenKnopf
+                        // Angeheftet: Schrift höchstens AX2, sonst nimmt der Knopf über der Tastatur zu viel Platz
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)  // ds-ok: angehefteter Knopf über der Tastatur
+                }
+                neuCodeKnopf
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
+            .background(Color.tfHintergrund)
+        }
         .tfHintergrund()
-        .navigationTitle(Texte.Anmelden.codeNavTitel)
+        .navigationTitle("")  // Überschrift „Code eingeben“ steht schon groß im Inhalt
+        // Deckende Leiste: gescrollter Text läuft nicht hinter Zurück-Knopf und Uhrzeit (große Schrift)
+        .toolbarBackground(Color.tfHintergrund, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { fokus = true }
         .task {
@@ -377,6 +418,23 @@ struct CodeView: View {
         }
     }
 
+    /// „Neuen Code schicken“: fest unten über der Tastatur (Abnahme 1.1, Runde 3), als Textlink
+    private var neuCodeKnopf: some View {
+        Button {
+            neuSchicken()
+        } label: {
+            Text(sekundenBisNeu > 0 ? Texte.Anmelden.neuerCodeIn(sekundenBisNeu) : Texte.Anmelden.neuerCode)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.dm(.subheadline, weight: .semibold))
+        .foregroundStyle(sekundenBisNeu > 0 ? Color.tfLeise : Color.tfAkzent)
+        .disabled(sekundenBisNeu > 0)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)  // ds-ok: angeheftete Zeile über der Tastatur
+    }
+
     private func neuSchicken() {
         neuMoeglichAb = Date.now.addingTimeInterval(60)
         fehler = nil
@@ -431,7 +489,7 @@ struct CodeFelder: View {
                         .background(Color.tfKarte, in: RoundedRectangle(cornerRadius: 12))
                         .overlay(
                             RoundedRectangle(cornerRadius: 12)
-                                .stroke(i == code.count && fokus.wrappedValue ? Color.tfAkzent : Color.tfLinie,
+                                .stroke(i == code.count && fokus.wrappedValue ? Color.tfAkzent : Color.tfFeldRahmen,
                                         lineWidth: i == code.count && fokus.wrappedValue ? 2.5 : 1.5)
                         )
                 }

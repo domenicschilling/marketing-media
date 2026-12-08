@@ -152,8 +152,7 @@ struct AboView: View {
                     .padding(.bottom, 4)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(p.displayPrice)
-                    .font(.luckiest(40, relativeTo: .largeTitle))
+                GrosserBetrag.text(p.displayPrice, groesse: 40)
                     .foregroundStyle(Color.tfTinte)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
@@ -259,7 +258,7 @@ struct AboView: View {
                 }
             } catch {
                 log.error("Abo: Kauf fehlgeschlagen: \(error.localizedDescription, privacy: .public)")
-                fehler = error.localizedDescription
+                fehler = KaufFehler.text(error)  // Originaltext steht nur im Protokoll
             }
         }
     }
@@ -319,7 +318,7 @@ struct AboErneuernSheet: View {
             AboView(modus: .erneuern, aktionen: AboView.Aktionen(fertig: { dismiss() }))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(Texte.Allgemein.abbrechen) { dismiss() }.font(.dm(.body))
+                        Button(Texte.Allgemein.abbrechen) { dismiss() }.font(.dm(.body)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     }
                 }
         }

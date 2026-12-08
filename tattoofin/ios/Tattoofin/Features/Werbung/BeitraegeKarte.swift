@@ -18,45 +18,33 @@ struct BeitraegeKarte: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 10) {
-                Text(WerbungTexte.beitraegeTitel).font(.luckiest(24, relativeTo: .title2)).foregroundStyle(Color.tfTinte)
-                    .accessibilityAddTraits(.isHeader)
-                Text(WerbungTexte.beitraegeText).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+                WerbeUeberschrift(WerbungTexte.beitraegeTitel)
+                // Die Anleitung 1–3 steht einmal oben im Tab, nicht mehr hier
+                Text(Texte.AbnahmeG6.beitraegeKurz).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
                     .fixedSize(horizontal: false, vertical: true)
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(WerbungTexte.schritte.enumerated()), id: \.offset) { i, t in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(i + 1).").font(.dm(.subheadline, weight: .bold))
-                            Text(t).font(.dm(.subheadline)).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .foregroundStyle(Color.tfTinte)
-                        .accessibilityElement(children: .combine)
-                    }
-                }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(WerbungTexte.nameLabel).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                    HStack(spacing: 8) {
+                    // Feld und Knopf wie überall in der App: Feld oben, Knopf in voller Breite darunter, die Tastatur-Taste
+                    // schickt genauso ab (Abnahme 1.1, Nr. 17)
+                    VStack(alignment: .leading, spacing: 8) {
                         TextField(WerbungTexte.nameLabel, text: $nameFeld, prompt: tfPlatzhalter(firma))
+                            .accessibilityLabel(WerbungTexte.nameLabel)
                             .textContentType(.organizationName)
                             .textInputAutocapitalization(.words)
                             .autocorrectionDisabled()
                             .submitLabel(.done)
                             .focused($nameFokus)
                             .onSubmit { nameUebernehmen() }
-                            .font(.dm(.body))
-                            .padding(12)
-                            .background(Color.tfHintergrund, in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.tfLinie, lineWidth: 1.5))
+                            .tfTextfeld()
                             .onChange(of: nameFeld) { _, neu in if neu.count > 60 { nameFeld = String(neu.prefix(60)) } }
                         Button(WerbungTexte.nameUebernehmen) { nameUebernehmen() }
-                            .font(.dm(.body, weight: .semibold))
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.zweit)
                             .disabled(werbung.zeichnet || nameFeld.trimmingCharacters(in: .whitespaces) == werbung.bildName)
                     }
                     Text(WerbungTexte.nameHinweis).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
                 }
-
-                KlarnaFussnote(text: werbung.fussnote)
+                // Der Klarna-Pflichtsatz steht jetzt direkt unter jedem Beitrag (BeitragKachel)
             }
             .karte()
 
@@ -138,6 +126,24 @@ struct BeitragKachel: View {
         }
     }
 
+    private var bilderReihe: some View {
+        HStack(spacing: 10) {
+            ForEach(Array(bilder.enumerated()), id: \.offset) { i, b in
+                Button { gross = i } label: {
+                    Image(uiImage: b)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: beitrag.art == "story" ? 300 : 240)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.tfLinie, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(WerbungTexte.bildLabel(beitrag.anzeigeTitel, i + 1, bilder.count))
+                .accessibilityHint(WerbungTexte.grossHinweis)
+            }
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -150,44 +156,37 @@ struct BeitragKachel: View {
             Text(beitrag.wofuer).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
                 .fixedSize(horizontal: false, vertical: true)
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(Array(bilder.enumerated()), id: \.offset) { i, b in
-                        Button { gross = i } label: {
-                            Image(uiImage: b)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(height: beitrag.art == "story" ? 300 : 240)
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color.tfLinie, lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(WerbungTexte.bildLabel(beitrag.anzeigeTitel, i + 1, bilder.count))
-                        .accessibilityHint(WerbungTexte.grossHinweis)
-                    }
-                }
+            // Passen alle Bilder in die Breite: mittig ohne Scrollen, sonst seitlich scrollen
+            ViewThatFits(in: .horizontal) {
+                bilderReihe.frame(maxWidth: .infinity)
+                ScrollView(.horizontal, showsIndicators: false) { bilderReihe }
             }
 
-            Button { speichern(beitrag.bilder) } label: {
-                if arbeitet { ProgressView().tint(Color.tfBlau) } else {
-                    Label(WerbungTexte.alleSpeichern(beitrag.bilder.count), systemImage: "square.and.arrow.down")
+            // Ein Hauptknopf „Speichern“, daneben rund: Text/Link kopieren und Teilen
+            WerbeAktionen {
+                WerbeSpeichernKnopf(label: WerbungTexte.alleSpeichern(beitrag.bilder.count), arbeitet: arbeitet) {
+                    speichern(beitrag.bilder)
                 }
-            }
-            .buttonStyle(.haupt)
-            .disabled(arbeitet)
-
-            KnopfReihe {
-                Button {
+                .disabled(arbeitet)
+                .accessibilityIdentifier("werbung-beitrag-speichern-\(beitrag.id)")
+            } rund: {
+                RundKnopf(label: kopierKnopf, symbol: beitrag.kopieren == "link" ? "link" : "doc.on.doc") {
                     UIPasteboard.general.string = kopierText
                     kurzZeigen(WerbungTexte.kopiert, in: $meldung)
-                } label: { Label(kopierKnopf, systemImage: "doc.on.doc") }
-                    .buttonStyle(.zweit)
-                Button { teilenOeffnen() } label: { Label(WerbungTexte.teilen, systemImage: "square.and.arrow.up") }
-                    .buttonStyle(.zweit)
+                }
+                .accessibilityIdentifier("werbung-beitrag-kopieren-\(beitrag.id)")
+                RundKnopf(label: WerbungTexte.teilen, symbol: "square.and.arrow.up") { teilenOeffnen() }
+                    .accessibilityIdentifier("werbung-beitrag-teilen-\(beitrag.id)")
             }
             if beitrag.kopieren == nil {
                 Button { withAnimation { textOffen.toggle() } } label: {
-                    Text(textOffen ? WerbungTexte.textAusblenden : WerbungTexte.textAnsehen).font(.dm(.subheadline, weight: .semibold))
+                    Label {
+                        Text(textOffen ? WerbungTexte.textAusblenden : WerbungTexte.textAnsehen).font(.dm(.subheadline, weight: .semibold))
+                    } icon: {
+                        Image(systemName: textOffen ? "chevron.up" : "text.alignleft")  // Symbol + Pfeil (Abnahme 1.1, Runde 2)
+                    }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .foregroundStyle(Color.tfAkzent)
             }
@@ -196,6 +195,10 @@ struct BeitragKachel: View {
             }
             if let fehler { FehlerZeile(text: fehler) }
             RueckmeldungsText(text: meldung)
+            // Pflichtsatz direkt unter jedem Beitrag (die Bilder zeigen „Raten*“); steht er schon im offenen Text, nicht doppelt
+            if !((textOffen || beitrag.kopieren != nil) && kopierText.contains(werbung.fussnote)) {
+                KlarnaFussnote(text: werbung.fussnote)
+            }
         }
         .karte()
         .task(id: beitrag.stand) { bilder = beitrag.bilder.compactMap { UIImage(data: $0) } }
@@ -225,9 +228,15 @@ struct BeitragKachel: View {
     }
 
     private func teilenOeffnen() {
-        let dateien = TeilenDateien.bilder(beitrag.bilder, name: dateiName)
-        guard !dateien.isEmpty else { return }
-        teilen = TeilenInhalt(dinge: dateien)
+        do {
+            let dateien = try TeilenDateien.bilder(beitrag.bilder, name: dateiName)
+            guard !dateien.isEmpty else { return }
+            fehler = nil
+            teilen = TeilenInhalt(dinge: dateien)
+        } catch {
+            log.error("Teilen-Dateien: \(error.localizedDescription, privacy: .public)")
+            fehler = WerbungTexte.teilenFehler
+        }
     }
 }
 
@@ -273,8 +282,14 @@ struct BeitragGrossansicht: View {
                         .buttonStyle(.haupt)
                     Button {
                         guard beitrag.bilder.indices.contains(seite) else { return }
-                        let d = TeilenDateien.bilder([beitrag.bilder[seite]], name: "\(TeilenDateien.slug(werbung.bildName))-\(beitrag.id)-\(seite + 1)")
-                        if !d.isEmpty { teilen = TeilenInhalt(dinge: d) }
+                        do {
+                            let d = try TeilenDateien.bilder([beitrag.bilder[seite]], name: "\(TeilenDateien.slug(werbung.bildName))-\(beitrag.id)-\(seite + 1)")
+                            fehler = nil
+                            if !d.isEmpty { teilen = TeilenInhalt(dinge: d) }
+                        } catch {
+                            log.error("Teilen-Datei: \(error.localizedDescription, privacy: .public)")
+                            fehler = WerbungTexte.teilenFehler
+                        }
                     } label: { Label(WerbungTexte.teilen, systemImage: "square.and.arrow.up") }
                         .buttonStyle(.zweit)
                 }
@@ -286,7 +301,7 @@ struct BeitragGrossansicht: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(Texte.Allgemein.fertig) { dismiss() }.font(.dm(.body, weight: .semibold))
+                    Button(Texte.Allgemein.fertig) { dismiss() }.font(.dm(.body, weight: .semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
             .sheet(item: $teilen) { TeilenSheet(dinge: $0.dinge).presentationDetents([.medium, .large]) }
@@ -313,7 +328,10 @@ struct BeitragGrossansicht: View {
 /// die Dateien bleiben unverändert, hier nur die Anzeige): „Karussell“ → „Bilder-Serie“, keine Seitenverhältnisse.
 extension GezeichneterBeitrag {
     var anzeigeTitel: String {
-        titel.replacingOccurrences(of: "Karussell:", with: "Bilder-Serie:")
+        // „Beitrag: …“ bzw. „Story: …“ weg: die Art steht schon als Chip daneben (Abnahme 1.1, Runde 2)
+        var t = titel.replacingOccurrences(of: "Karussell:", with: "Bilder-Serie:")
+        for vorne in ["Beitrag: ", "Story: "] where t.hasPrefix(vorne) { t = String(t.dropFirst(vorne.count)) }
+        return t
     }
 
     var anzeigeFormat: String {

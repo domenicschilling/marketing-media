@@ -73,16 +73,20 @@ final class AppState {
         sperre.entsperrt()
         tab = .kasse
         phase = Einstellungen.einrichtungFertig ? .bereit : .einrichtung
+        // Der Server legt bei jeder Anmeldung ein neues Gerät ohne Push-Token an: gemerkten Token gleich schicken
+        PushManager.shared.nachAnmeldung()
     }
 
     func einrichtungFertig() {
         Einstellungen.einrichtungFertig = true
         phase = .bereit
+        // Auch wenn die Einrichtung nicht nach Mitteilungen fragt (schon entschieden): neu bei APNs registrieren
+        PushManager.shared.beiStartRegistrieren()
     }
 
     /// Dieses Gerät abmelden (Server) und lokal alles löschen
     func abmelden() async {
-        try? await APIClient.shared.abmelden()
+        try? await APIClient.shared.abmelden()  // ds-ok: Abmelden klappt lokal immer, Server-Abmeldung ist nur Aufräumen
         await lokalAbmelden()
     }
 
@@ -145,7 +149,7 @@ final class PortalStore {
     var fehler: String?
     var geladenAm: Date?
 
-    var gutscheine: [Zahlung] { zahlungen.filter(\.istGutschein) }
+    var gutscheine: [Zahlung] { zahlungen.filter(\.zeigtInGutscheinListe) }
 
     func cacheLaden() {
         if zahlungen.isEmpty, let c = ZahlungenCache.laden() { zahlungen = c }
@@ -155,7 +159,8 @@ final class PortalStore {
         laedt = true
         defer { laedt = false }
         do {
-            let a = try await APIClient.shared.portal()
+            // Einmal holen, für Kasse und Konto lesen (kein zweites GET /api/portal durch den StudioMehrStore)
+            let a = try await APIClient.shared.portalBeide()
             uebernehmen(a)
             fehler = nil
         } catch is CancellationError {
@@ -178,6 +183,8 @@ final class PortalStore {
     /// Einzelne Zahlung in der Liste ersetzen bzw. vorne einfügen
     func aktualisieren(_ z: Zahlung) {
         let alt = zahlungen.first { $0.id == z.id }
+        // Unverändert (z. B. Abfrage alle 3 s im Zahlungslink-Blatt): nichts neu auf die Platte schreiben
+        if alt == z { return }
         if let i = zahlungen.firstIndex(where: { $0.id == z.id }) { zahlungen[i] = z } else { zahlungen.insert(z, at: 0) }
         ZahlungenCache.speichern(zahlungen)
         // Kennzahlen (Umsatz, Anzahl, offene Links) rechnet der Server: bei neuem Link oder geändertem Status neu holen
@@ -190,7 +197,7 @@ final class PortalStore {
         kennzahlenTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(300))
             guard !Task.isCancelled, let self else { return }
-            if let a = try? await APIClient.shared.portal() { self.uebernehmen(a) }
+            if let a = try? await APIClient.shared.portalBeide() { self.uebernehmen(a) }  // ds-ok: Hintergrund-Nachladen der Kennzahlen; einen Fehler zeigt das nächste portal.laden() mit Stand-Zeile
         }
     }
 

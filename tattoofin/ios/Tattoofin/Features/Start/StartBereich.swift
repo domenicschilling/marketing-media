@@ -2,16 +2,22 @@ import SwiftUI
 
 /// Start-Bereich oben in der Kasse: eine schmale Zeile mit „Einrichtung 4/8 ›“ und „So geht's“, darunter „Diesen Monat“ als kleine Zeile.
 /// Die Checkliste (wie im Web) öffnet als Blatt. So bleiben Betrag, Ziffernblock und „Zahlungslink erstellen“ im ersten Bildschirm.
-/// Ist alles erledigt, lässt sich die Einrichtung ausblenden.
+/// Ist alles erledigt (z. B. 8/8), verschwindet „Einrichtung“ von selbst (Abnahme G4).
 struct StartBereich: View {
     @Environment(AppState.self) private var app
     @Environment(PortalStore.self) private var portal
     @Environment(WerbungStore.self) private var werbung
     @Environment(\.dynamicTypeSize) private var schrift
-    /// Ab „größer als Standard“ untereinander (die App begrenzt die Schrift auf xxxLarge, Bedienungshilfen-Größen kommen nie an)
+    /// Kleine iPhones (SE): Kasse ohne Monatszeile
+    var kompakt = false
+    /// „So geht's“ als Knopf oben links in der Leiste statt als Karte (Abnahme 1.1, Runde 3: mehr Platz für Ziffern und Knopf)
+    var soGehtsInLeiste = false
+    /// Ab „größer als Standard“ untereinander. Die Schrift wächst hier bis AX5 (begrenzt ist nur der Ziffernblock der Kasse).
     private var grosseSchrift: Bool { schrift > .large }
 
-    @AppStorage("tf-start-checkliste-aus") private var checklisteAus = false
+    /// Fortschrittsring wächst mit der Schrift (vorher fest 20 pt neben großem Text, Gestaltungsprüfung 1.1, Nr. 19)
+    @ScaledMetric(relativeTo: .body) private var ring: CGFloat = 22
+
     @State private var blatt: StartBlatt?
 
     var body: some View {
@@ -20,9 +26,12 @@ struct StartBereich: View {
                 werbung.punkte(studio: s, hatZahlungen: !portal.zahlungen.isEmpty, istInhaber: app.sitzung?.istInhaber == true)
             }
             let fertig = punkte?.filter(\.ok).count ?? 0
-            let zeigeEinrichtung = punkte.map { !(checklisteAus && fertig == $0.count) } ?? false
+            // Alles erledigt: kein „Einrichtung 8/8“ mehr, die Zeile zeigt nur noch „So geht's“
+            let zeigeEinrichtung = punkte.map { fertig < $0.count } ?? false
             Group {
-                if grosseSchrift {
+                if soGehtsInLeiste {
+                    if zeigeEinrichtung, let punkte { einrichtungKnopf(fertig: fertig, von: punkte.count) }
+                } else if grosseSchrift {
                     VStack(spacing: 8) {
                         if zeigeEinrichtung, let punkte { einrichtungKnopf(fertig: fertig, von: punkte.count) }
                         soGehtsKnopf
@@ -35,7 +44,24 @@ struct StartBereich: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            monat
+            // Kleine iPhones (SE): ohne Monatszeile (steht auch unter Zahlungen), sonst rutscht die untere Ziffernreihe hinter
+            // „Zahlungslink erstellen“
+            // Der Testmodus-Hinweis bleibt immer sichtbar (App Review sieht diesen Bildschirm zuerst, auch auf kleinen iPhones)
+            if !kompakt || portal.studio?.istTestmodus == true { monat }
+        }
+        .toolbar {
+            if soGehtsInLeiste {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { blatt = .soGehts } label: {
+                        Label(WerbungTexte.soGehtsTitel, systemImage: "play.rectangle")
+                            .labelStyle(.titleAndIcon)
+                            .font(.dm(.subheadline, weight: .semibold))
+                    }
+                    .accessibilityLabel(WerbungTexte.soGehtsTitel)
+                    .accessibilityHint(WerbungTexte.soGehtsLabel)
+                    .accessibilityIdentifier("start-so-gehts")
+                }
+            }
         }
         .task(id: portal.geladenAm) { await werbung.laden() }
         .sheet(item: $blatt, onDismiss: {
@@ -49,12 +75,12 @@ struct StartBereich: View {
                         SoGehtsView()
                             .toolbar {
                                 ToolbarItem(placement: .confirmationAction) {
-                                    Button(Texte.Allgemein.fertig) { blatt = nil }.font(.dm(.body, weight: .semibold))
+                                    Button(Texte.Allgemein.fertig) { blatt = nil }.font(.dm(.body, weight: .semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                 }
                             }
                     }
                 case .checkliste:
-                    ChecklistenBlatt(checklisteAus: $checklisteAus) { ziel in
+                    ChecklistenBlatt { ziel in
                         blatt = nil
                         app.werbungSprung = ziel
                         app.tab = .werbung
@@ -78,20 +104,36 @@ struct StartBereich: View {
             HStack(spacing: 8) {
                 if fertig == von {
                     Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.tfGruen)
-                } else {
+                } else if !schrift.isAccessibilitySize {
+                    // Bei Bedienungshilfen-Größen ohne Ring: dort steht „4 von 8“ ausgeschrieben
                     ZStack {
                         Circle().stroke(Color.tfLinie, lineWidth: 3)
                         Circle().trim(from: 0, to: CGFloat(fertig) / CGFloat(max(von, 1)))
                             .stroke(Color.tfGruen, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }
-                    .frame(width: 20, height: 20)
+                    .frame(width: ring, height: ring)
                 }
-                Text(WerbungTexte.Start.einrichtung).font(.dm(.subheadline, weight: .bold)).foregroundStyle(Color.tfTinte)
-                    .lineLimit(1)
-                Spacer(minLength: 2)
-                Text(fertig == von ? "✓" : "\(fertig)/\(von)").font(.dm(.subheadline, weight: .semibold).monospacedDigit())
+                // Bei Bedienungshilfen-Größen steht der Zähler ausgeschrieben unter dem Wort („4 von 8“), damit „Einrichtung“
+                // nicht zu „Einrich…“ wird (iPhone SE/17e ab etwa AX4). Nur im Notfall leicht verkleinern statt kürzen.
+                let zaehler = Text(fertig == von ? "✓" : "\(fertig)/\(von)").font(.dm(.subheadline, weight: .semibold).monospacedDigit())
                     .foregroundStyle(Color.tfLeise)
+                let wort = Text(WerbungTexte.Start.einrichtung).font(.dm(.subheadline, weight: .bold)).foregroundStyle(Color.tfTinte)
+                    .lineLimit(1)
+                if schrift.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 2) {
+                        wort.minimumScaleFactor(0.7)
+                        Text(fertig == von ? "✓" : WerbungTexte.Start.stand(fertig, von))
+                            .font(.dm(.subheadline, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(Color.tfLeise)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 2)
+                } else {
+                    wort
+                    Spacer(minLength: 2)
+                    zaehler
+                }
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Color.tfLeise)
             }
             .frame(maxWidth: .infinity, minHeight: 28)
@@ -138,22 +180,28 @@ struct StartBereich: View {
             // damit „Zahlungslink erstellen“ ohne Scrollen sichtbar bleibt (App Review sieht diesen Bildschirm zuerst)
             Label(Texte.Kasse.testmodusText, systemImage: "testtube.2")
                 .font(.dm(.footnote, weight: .semibold))
-                .foregroundStyle(Color.tfBlau)
+                // tfAkzent (hell Blau, dunkel Gelb): tfBlau auf dem dunklen Hintergrund hätte nur etwa 1,6:1
+                .foregroundStyle(Color.tfAkzent)
                 .padding(.horizontal, 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityIdentifier("kasse-testmodus")
         } else if let k = portal.kpis {
             // Paket mit Provision: „an dich“ (nur, wenn der Portal-Ausweg die Zahl kennt), sonst Anzahl der Zahlungen
             let anDich = werbung.start?.studio.istProvision == true ? werbung.start?.kpis?.auszahlungMonatCent : nil
-            let zweiter = anDich.map { "\(Euro.text($0)) \(WerbungTexte.Start.anDich)" }
+            let zweiter = anDich.map { "\(Euro.kurz($0)) \(WerbungTexte.Start.anDich)" }
                 ?? "\(k.zahlungenMonat ?? 0) \(WerbungTexte.Start.zahlungen)"
             (Text("\(WerbungTexte.Start.diesenMonat): ").foregroundStyle(Color.tfLeise)
-             + Text(Euro.text(k.umsatzMonatCent ?? 0)).fontWeight(.bold).foregroundStyle(Color.tfTinte)
+             + Text(Euro.kurz(k.umsatzMonatCent ?? 0)).fontWeight(.bold).foregroundStyle(Color.tfTinte)
              + Text(" · \(zweiter)").foregroundStyle(Color.tfLeise))
                 .font(.dm(.footnote))
                 .padding(.horizontal, 4)
+                // Mittig wie der Betrag darunter (vorher linksbündig, Gestaltungsprüfung 1.1, Nr. 9)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isStaticText)
                 .accessibilityLabel("\(WerbungTexte.Start.diesenMonat): \(WerbungTexte.Start.gezahlt) \(Euro.gesprochen(k.umsatzMonatCent ?? 0)). "
                                     + (anDich.map { "\(WerbungTexte.Start.anDich) \(Euro.gesprochen($0))" } ?? "\(k.zahlungenMonat ?? 0) \(WerbungTexte.Start.zahlungen)"))
         }
@@ -162,7 +210,6 @@ struct StartBereich: View {
 
 /// Einrichtungs-Checkliste als Blatt (wie im Web-Dashboard). Recht und Fragebogen öffnen direkt, „Werbung“ springt in den Tab.
 struct ChecklistenBlatt: View {
-    @Binding var checklisteAus: Bool
     let zurWerbung: (WerbungAbschnitt) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -189,13 +236,6 @@ struct ChecklistenBlatt: View {
                             ForEach(punkte) { p in zeile(p) }
                         }
                         .karte()
-                        if fertig == punkte.count {
-                            Button(WerbungTexte.Start.ausblendenLang) {
-                                withAnimation { checklisteAus = true }
-                                dismiss()
-                            }
-                            .buttonStyle(.zweit)
-                        }
                     } else {
                         LadeAnsicht().frame(minHeight: 160)
                     }
@@ -207,13 +247,14 @@ struct ChecklistenBlatt: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(Texte.Allgemein.fertig) { dismiss() }.font(.dm(.body, weight: .semibold))
+                    Button(Texte.Allgemein.fertig) { dismiss() }.font(.dm(.body, weight: .semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
             .navigationDestination(item: $ziel) { z in
                 switch z {
                 case .recht: RechtView()
                 case .fragebogen: FragebogenView()
+                case .adresse: AdresseView()
                 }
             }
             .task { await werbung.laden(abstand: 5) }
@@ -235,18 +276,18 @@ struct ChecklistenBlatt: View {
                 Text(p.text).font(.dm(.footnote)).foregroundStyle(Color.tfLeise)
                     .fixedSize(horizontal: false, vertical: true)
                 if !p.ok && (p.aktion != nil || p.manuell != nil) {
-                    HStack(spacing: 8) {
+                    // Nebeneinander nur, wenn beide Beschriftungen in eine Zeile passen (große Schrift: untereinander, kein Buchstabensalat)
+                    GleichBreitOderUntereinander(abstand: 8) {
                         if let a = p.aktion {
+                            // Marken-Knopfstil statt System-Pille (.bordered), Gestaltungsprüfung 1.1, Nr. 13
                             Button(a.knopf) { ausfuehren(a, punkt: p.id) }
-                                .buttonStyle(.bordered)
-                                .tint(Color.tfAkzent)
+                                .buttonStyle(ZweitKnopfStil(farbe: .tfAkzent))
                                 .accessibilityIdentifier("checkliste-\(p.id)")
                         }
                         if let m = p.manuell {
                             // Neutral, damit es nicht wie „schon erledigt“ aussieht
                             Button(WerbungTexte.Start.erledigt) { Task { await werbung.abhaken(m) } }
-                                .buttonStyle(.bordered)
-                                .tint(Color.tfTinte)
+                                .buttonStyle(.zweit)
                         }
                     }
                     .font(.dm(.subheadline, weight: .semibold))
@@ -260,9 +301,10 @@ struct ChecklistenBlatt: View {
 
     private func ausfuehren(_ a: StartCheckpunkt.Aktion, punkt: String) {
         switch a {
-        case .werbung: zurWerbung(punkt == "theke" ? .zahlseite : .beitraege)
+        case .werbung: zurWerbung(StartCheckpunkte.werbungZiel(punkt: punkt, klarnaMaterial: werbung.klarnaMaterial))
         case .recht: ziel = .recht
         case .fragebogen: ziel = .fragebogen
+        case .adresse: ziel = .adresse
         }
     }
 }
@@ -288,7 +330,7 @@ enum StartBlatt: String, Identifiable {
 
     /// Unterseiten der Checkliste
     enum Ziel: String, Hashable, Identifiable {
-        case recht, fragebogen
+        case recht, fragebogen, adresse
         var id: String { rawValue }
     }
 }
@@ -301,7 +343,7 @@ enum WerbungAbschnitt: String, Hashable, CaseIterable, Identifiable {
 
 /// Ein Punkt der Einrichtungs-Checkliste
 struct StartCheckpunkt: Identifiable, Equatable {
-    enum Aktion: Equatable { case werbung, recht, fragebogen }
+    enum Aktion: Equatable { case werbung, recht, fragebogen, adresse }
 
     var id: String
     var ok: Bool
@@ -320,6 +362,7 @@ extension StartCheckpunkt.Aktion {
         case .werbung: WerbungTexte.Start.zurWerbung
         case .recht: WerbungTexte.Start.lesen
         case .fragebogen: WerbungTexte.Start.ausfuellen
+        case .adresse: Texte.Kasse11.checklisteAdresseKnopf
         }
     }
 }
@@ -338,11 +381,14 @@ enum StartCheckpunkte {
                 case "werbung": aktion = .werbung
                 case "recht": aktion = .recht
                 case "fragebogen": aktion = .fragebogen
-                default: aktion = nil
+                // Adresse der Zahlseite: der Server liefert kein Ziel (ziel: null), die App hat jetzt eine eigene Maske
+                default: aktion = p.id == "adresse" && !p.ok ? .adresse : nil
                 }
             }
             let manuell = darf && ["app", "theke", "werbung"].contains(p.manuell ?? "") ? p.manuell : nil
-            return StartCheckpunkt(id: p.id, ok: p.ok, wartet: p.wartet ?? false, titel: p.titel, text: p.text ?? "", aktion: aktion, manuell: manuell)
+            // Server-Text schickt zu tattoofin.de; in der App gibt es die Maske direkt hier
+            let text = aktion == .adresse ? Texte.Kasse11.checklisteAdresseText : p.text ?? ""
+            return StartCheckpunkt(id: p.id, ok: p.ok, wartet: p.wartet ?? false, titel: p.titel, text: text, aktion: aktion, manuell: manuell)
         }
     }
 

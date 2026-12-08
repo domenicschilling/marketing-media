@@ -14,6 +14,7 @@ struct ZahlungDetailView: View {
     @State private var bestaetigung: LinkAntwort?
     @State private var laedtBestaetigung = false
     @State private var stornoFrage = false
+    @Environment(\.dynamicTypeSize) private var schrift
 
     init(id: String, vorschau: Zahlung? = nil) {
         self.id = id
@@ -32,6 +33,7 @@ struct ZahlungDetailView: View {
         }
         .tfHintergrund()
         .navigationTitle(Texte.Detail.titel)
+        .tfHarteKanteOben()  // Abnahme 1.1, Runde 3
         .navigationBarTitleDisplayMode(.inline)
         .task { await laden() }
         .sheet(item: $linkSheet) { ZahlungslinkSheet(erstellt: $0) }
@@ -48,16 +50,33 @@ struct ZahlungDetailView: View {
         TFListe {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(Euro.text(z.betragCent))
-                            .font(.luckiest(36, relativeTo: .largeTitle))
+                    // Bedienungshilfe-Größen: Status unter den Betrag (sonst steht das „€“ allein in der zweiten Zeile)
+                    let layout = schrift.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                    layout {
+                        GrosserBetrag.text(Euro.text(z.betragCent), groesse: 36)
                             .foregroundStyle(Color.tfTinte)
-                        Spacer()
-                        StatusChip(zahlung: z.status)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                        if !schrift.isAccessibilitySize { Spacer() }
+                        StatusChip(zahlung: z.anzeigeStatus)
                     }
                     Text(z.titel).font(.dm(.headline)).foregroundStyle(Color.tfTinte)
+                    if z.kunde?.leerAlsNil == nil {
+                        Text(Texte.ZahlungenG2.ohneKundenname).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+                    }
                 }
                 .padding(.vertical, 4)
+            }
+
+            // Ausweich-Anzahlung bezahlt: Original-Link ist erledigt (kein QR, kein Teilen, kein Stornieren mehr)
+            if z.istAusweichAngezahlt {
+                Section {
+                    HinweisKarte(text: z.ausweich?.betragCent.flatMap { a in z.restImStudioCent.map { Texte.Kasse11.angezahlt(anzahlung: a, rest: $0) } }
+                                    ?? Texte.Kasse11.angezahltKurz, symbol: "checkmark.circle.fill")
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("ausweich-angezahlt")
+                }
             }
 
             Section {
@@ -69,12 +88,17 @@ struct ZahlungDetailView: View {
                 if let d = Datum.tag(z.verfuegbarAb) { WertZeile(titel: Texte.Detail.verfuegbarAb, wert: d) }
                 if let e = z.erstattetCent, e > 0 { WertZeile(titel: Texte.Detail.erstattet, wert: Euro.text(e)) }
                 if let s = z.sitzungen?.leerAlsNil { WertZeile(titel: Texte.Detail.sitzungen, wert: s) }
+                if z.istAusweichAngezahlt, let a = z.ausweich?.betragCent { WertZeile(titel: Texte.Kasse11.angezahltWert, wert: Euro.text(a)) }
+                if let r = z.restImStudioCent, r > 0 { WertZeile(titel: Texte.Kasse11.restImStudio, wert: Euro.text(r)) }
+            } header: {
+                // Einheitliche Abschnittsköpfe für alle Gruppen (Abnahme 1.1, Runde 3)
+                ListenKopf(Texte.Detail.zahlungAbschnitt)
             }
 
             if z.kunde?.leerAlsNil != nil || z.email?.leerAlsNil != nil {
                 Section {
                     if let k = z.kunde?.leerAlsNil { WertZeile(titel: Texte.Detail.kunde, wert: k) }
-                    if let e = z.email?.leerAlsNil { WertZeile(titel: Texte.Detail.email, wert: e) }
+                    if let e = z.email?.leerAlsNil { WertZeile(titel: Texte.Detail.email, wert: Umbruch.email(e, gross: schrift.isAccessibilitySize)) }
                 } header: {
                     ListenKopf(Texte.Detail.kundeAbschnitt)
                 }
@@ -106,9 +130,11 @@ struct ZahlungDetailView: View {
                     NachweisKnopf(zahlungId: z.id)
                 }
                 if let aktionFehler { FehlerZeile(text: aktionFehler) }
+            } header: {
+                ListenKopf(z.istOffen ? Texte.Detail.linkAbschnitt : Texte.Detail.aktionenAbschnitt)
             } footer: {
                 if z.istBezahlt {
-                    Text(Texte.Detail.erstattungHinweis).font(.dm(.footnote))
+                    Text(z.erstattungHinweis).font(.dm(.footnote))
                 }
             }
         }
@@ -188,7 +214,7 @@ struct BestaetigungSheet: View {
             .navigationTitle(Texte.Detail.leistung)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button(Texte.Allgemein.fertig) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(Texte.Allgemein.fertig) { dismiss() }.dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
             }
         }
         .qrAnzeige()

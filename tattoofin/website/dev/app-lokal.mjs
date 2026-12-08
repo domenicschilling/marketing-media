@@ -23,7 +23,8 @@ const PORT = Number(process.env.PORT || 8888), BASE = `http://localhost:${PORT}`
 const CODE = /^\d{6}$/.test(process.env.APP_LOKAL_CODE || "") ? process.env.APP_LOKAL_CODE : "123456";
 const REVIEW_CODE = "246810";
 const BUNDLE = process.env.APNS_BUNDLE_ID || "de.tattoofin.app";
-const dataDir = path.join(root, "dev", ".data-app");
+// APP_LOKAL_DATA: eigener Datenordner, wenn zwei lokale Server gleichzeitig laufen (z. B. zweiter im Testmodus)
+const dataDir = process.env.APP_LOKAL_DATA || path.join(root, "dev", ".data-app");
 fs.rmSync(dataDir, { recursive: true, force: true });
 fs.mkdirSync(dataDir, { recursive: true });
 for (const k of ["RESEND_API_KEY", "SMTP_HOST", "STRIPE_SECRET_KEY", "META_CAPI_TOKEN", "TF_JETZT"]) delete process.env[k];
@@ -57,12 +58,12 @@ const call = async (method, url, { token, cookie, body, admin } = {}) => {
 const stripeForm = (url, felder = {}) => fetch(STRIPE + url, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(felder) });
 const mock = (p, body) => fetch(`${STRIPE}/mock/${p}`, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : undefined).then((r) => r.json());
 
-async function studio(email, firma, ort) {
-  const r = await call("POST", "/api/signup", { body: { firma, inhaber: "Alex Beispiel", strasse: "Beispielstraße 1", plz: "96047", ort, email, telefon: "0151 1234567", studioTelefon: "0951 123456", unterzeichner: "Alex Beispiel", paket: "monatlich", akzeptiert: { vertrag: true, avv: true, unternehmer: true, kmu: true } } });
+async function studio(email, firma, ort, { inhaber = "Alex Beispiel", strasse = "Beispielstraße 1", plz = "96047" } = {}) {
+  const r = await call("POST", "/api/signup", { body: { firma, inhaber, strasse, plz, ort, email, telefon: "0151 1234567", studioTelefon: "0951 123456", unterzeichner: inhaber, paket: "monatlich", akzeptiert: { vertrag: true, avv: true, unternehmer: true, kmu: true } } });
   const cookie = (r.headers.get("set-cookie") || "").split(";")[0];
   await stripeForm(new URL(r.data.url).pathname, { pm: "card" }); await wait(200);
   const sess = await call("POST", "/api/portal/stripe-session", { cookie });
-  await stripeForm(`/onboarding-fertig/${sess.data.konto}`, { name: "Alex Beispiel", iban: "DE89370400440532013000" }); await wait(200);
+  await stripeForm(`/onboarding-fertig/${sess.data.konto}`, { name: inhaber, iban: "DE89370400440532013000" }); await wait(200);
   const id = (await call("GET", "/api/admin/studios", { admin: true })).data.find((s) => s.email === email).id;
   await call("POST", `/api/admin/studio/${id}/live`, { admin: true, body: {} });
   return { id, konto: sess.data.konto, cookie };
@@ -104,6 +105,53 @@ await mock("payout", { account: bamberg.konto, amount: 45800, status: "paid", cr
 await mock("payout", { account: bamberg.konto, amount: 98000, status: "in_transit", created: jetzt - 1 * tag, arrival_date: jetzt + 1 * tag });
 await mock("webhooks?an=1");
 await mock(`saldo/${bamberg.konto}?verfuegbar=12345&unterwegs=48000`);
+// Store-Bilder (App Store): eigenes Studio mit glaubwürdigen, erfundenen Daten (keine „Beispiel“-Namen im Bild)
+const store = await studio("sam@nordlicht-tattoo.de", "Nordlicht Tattoo", "Hamburg", { inhaber: "Sam Lindqvist", strasse: "Schanzenstraße 12", plz: "20357" });
+{
+  const ts = await appToken("sam@nordlicht-tattoo.de", store.id);
+  // Reihenfolge: neueste zuerst in der App → Klarna-Zahlung (Store-Bild 1) zuletzt anlegen
+  await bezahlt(ts, { art: "gutschein", betrag: "300", kunde: "Nina Vogel", email: "nina@beispiel.de", empfaenger: "Lisa", nachricht: "Frohe Weihnachten!" });
+  await bezahlt(ts, { art: "gutschein", betrag: "150", kunde: "Greta Hansen", email: "greta@beispiel.de", empfaenger: "Max", nachricht: "Alles Gute zum Geburtstag!" });
+  await bezahlt(ts, { betrag: "100", kunde: "Paul Neumann", beschreibung: "Fineline Handgelenk", art: "anzahlung" });
+  await bezahlt(ts, { betrag: "650", kunde: "Lea Brandt", beschreibung: "Mandala Oberschenkel" });
+  await bezahlt(ts, { betrag: "480", kunde: "Tom Richter", beschreibung: "Unterarm Blackwork" });
+  await bezahlt(ts, { betrag: "150", kunde: "Mia Sommer", beschreibung: "Fineline Schulter", art: "anzahlung" });
+  await call("POST", "/api/portal/zahlung", { token: ts, body: { betrag: "250", kunde: "Elif Demir", beschreibung: "Anzahlung Cover-up", art: "anzahlung" } });
+  // Ohne Sitzungsangabe: „Sitzung 1 von 3“ neben „Mit Klarna“ läse sich im Store-Bild wie ein Ratenstand (Abnahme 25.11.2026)
+  const klarnaId = await bezahlt(ts, { betrag: "1200", kunde: "Jonas Keller", beschreibung: "Rückenstück" });
+  // Store-Bild „Raten*“: diese Zahlung lief über Klarna (der Stripe-Nachbau kennt nur Karte)
+  { const f = path.join(dataDir, encodeURIComponent(`zahlung/${store.id}/${klarnaId}`) + ".json"); fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f, "utf8")), zahlart: "klarna", zahlartText: "Klarna" }, null, 2)); }
+  // Store-Bilder: glaubwürdige Uhrzeiten (tagsüber, über die letzten Tage verteilt) statt „jetzt“
+  {
+    const ordner = fs.readdirSync(dataDir).filter((f) => decodeURIComponent(f).startsWith(`zahlung/${store.id}/`));
+    const liste = ordner.map((f) => ({ f: path.join(dataDir, f), z: JSON.parse(fs.readFileSync(path.join(dataDir, f), "utf8")) }))
+      .sort((x, y) => String(y.z.createdAt).localeCompare(String(x.z.createdAt)));
+    const uhr = [[17, 42], [14, 8], [12, 31], [16, 55], [11, 20], [18, 14], [15, 3], [13, 47], [10, 36]];
+    liste.forEach(({ f, z }, i) => {
+      const d = new Date(); d.setDate(d.getDate() - 1 - Math.floor(i * 0.7)); d.setHours(uhr[i % uhr.length][0], uhr[i % uhr.length][1], 0, 0);
+      z.createdAt = d.toISOString();
+      if (z.bezahltAm) z.bezahltAm = new Date(d.getTime() + 7 * 60000).toISOString();
+      if (z.gutschein?.gesendetAm) z.gutschein.gesendetAm = new Date(d.getTime() + 8 * 60000).toISOString();
+      fs.writeFileSync(f, JSON.stringify(z, null, 2));
+    });
+  }
+  await call("POST", "/api/app/abmelden", { token: ts });
+  await mock("webhooks?an=0");
+  await mock("payout", { account: store.konto, bank_name: "Hamburger Sparkasse", last4: "4821", amount: 184000, status: "paid", created: jetzt - 8 * tag, arrival_date: jetzt - 6 * tag });
+  await mock("payout", { account: store.konto, bank_name: "Hamburger Sparkasse", last4: "4821", amount: 113000, status: "in_transit", created: jetzt - 1 * tag, arrival_date: jetzt + 1 * tag });
+  await mock("webhooks?an=1");
+  await mock(`saldo/${store.konto}?verfuegbar=63000&unterwegs=113000`);
+  // Store-Bilder: Studio fertig eingerichtet (Checkliste 8/8 → „Einrichtung“ verschwindet aus der Kasse)
+  {
+    const f = path.join(dataDir, encodeURIComponent("studio/" + store.id) + ".json");
+    const st = JSON.parse(fs.readFileSync(f, "utf8"));
+    const am = new Date(Date.now() - 5 * 86400000).toISOString();
+    fs.writeFileSync(f, JSON.stringify({ ...st, checkliste: { ...(st.checkliste || {}), theke: true, werbung: true },
+      fragebogen: { ...(st.fragebogen || {}), updatedAt: am }, recht: { version: "2026-12", am } }, null, 2));
+  }
+  // Store-Bild „Team“: zwei Kolleginnen/Kollegen (Domain nordlicht-tattoo.de ist nicht vergeben, Stand 25.11.2026)
+  await call("POST", `/api/admin/studio/${store.id}/team`, { admin: true, body: { emails: ["kai@nordlicht-tattoo.de", "lena@nordlicht-tattoo.de"] } });
+}
 // Demo-Studio + Review-Zugang (wie später bei Apple)
 const demo = (await call("POST", "/api/admin/app-demo", { admin: true, body: { email: "review@beispiel.test" } })).data;
 Object.assign(process.env, { APP_REVIEW_EMAIL: "review@beispiel.test", APP_REVIEW_CODE: REVIEW_CODE, APP_REVIEW_STUDIO_ID: demo.studioId, APP_REVIEW_REG_EMAIL: "review-neu@beispiel.test" });

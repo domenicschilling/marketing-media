@@ -13,51 +13,54 @@ struct WerbevideoKarte: View {
     @State private var teilen: TeilenInhalt?
 
     private var basis: URL { APIClient.basisURL() }
+    /// iPhone SE und ähnliche (Bildschirmhöhe unter 700 pt)
+    private var kleinerBildschirm: Bool {
+        let h = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.bounds.height ?? 800
+        return h < 700
+    }
     private var datei: WerbeVideoDatei { werbung.video(feed: feed) }
     private var videoURL: URL? { WerbungRegeln.adresse(datei.url, basis: basis) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(WerbungTexte.videoTitel).font(.luckiest(24, relativeTo: .title2)).foregroundStyle(Color.tfTinte)
-                .accessibilityAddTraits(.isHeader)
-            Text(WerbungTexte.videoText).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+            WerbeUeberschrift(WerbungTexte.videoTitel)
+            Text(Texte.AbnahmeG6.videoKurz).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Picker(WerbungTexte.formatLabel, selection: $feed) {
-                Text(WerbungTexte.formatReel).tag(false)
-                Text(WerbungTexte.formatFeed).tag(true)
-            }
-            .pickerStyle(.segmented)
+            TFAuswahl(WerbungTexte.formatLabel, auswahl: $feed,
+                      optionen: [(false, WerbungTexte.formatReel), (true, WerbungTexte.formatFeed)])
 
             if let videoURL {
                 PosterVideo(video: videoURL, poster: WerbungRegeln.adresse(datei.cover, basis: basis),
                             seitenverhaeltnis: feed ? 4.0 / 5.0 : 9.0 / 16.0, label: WerbungTexte.videoLabel)
-                    // Etwas kleiner, damit „In Fotos speichern“ ohne Scrollen sichtbar ist
-                    .frame(maxHeight: 290)
+                    // Großes Vorschaubild, „Speichern“ bleibt trotzdem ohne Scrollen sichtbar (iPhone SE: etwas kleiner)
+                    .frame(maxHeight: kleinerBildschirm ? 175 : 320)
                     .frame(maxWidth: .infinity)
             }
 
-            Button {
-                speichern()
-            } label: {
-                if arbeitet { ProgressView().tint(Color.tfBlau) } else { Label(WerbungTexte.videoSpeichern, systemImage: "square.and.arrow.down") }
-            }
-            .buttonStyle(.haupt)
-            .disabled(arbeitet || videoURL == nil)
-
-            // Gleiche Bedienung wie bei den Beiträgen: „Text kopieren“ kopiert sofort, „Text ansehen“ zeigt ihn
-            KnopfReihe {
-                Button {
+            // Ein Hauptknopf „Speichern“, daneben rund: Text kopieren (kopiert sofort) und Teilen
+            WerbeAktionen {
+                WerbeSpeichernKnopf(label: Texte.AbnahmeG6.videoSpeichernLabel, arbeitet: arbeitet) { speichern() }
+                    .disabled(arbeitet || videoURL == nil)
+                    .accessibilityIdentifier("werbung-video-speichern")
+            } rund: {
+                RundKnopf(label: WerbungTexte.textKopieren, symbol: "doc.on.doc") {
                     UIPasteboard.general.string = werbung.videoText
                     kurzZeigen(WerbungTexte.kopiert, in: $meldung)
-                } label: { Label(WerbungTexte.textKopieren, systemImage: "doc.on.doc") }
-                    .buttonStyle(.zweit)
-                Button { teilenVorbereiten() } label: { Label(WerbungTexte.teilen, systemImage: "square.and.arrow.up") }
-                    .buttonStyle(.zweit)
+                }
+                .accessibilityIdentifier("werbung-video-kopieren")
+                RundKnopf(label: WerbungTexte.teilen, symbol: "square.and.arrow.up") { teilenVorbereiten() }
                     .disabled(arbeitet || videoURL == nil)
+                    .accessibilityIdentifier("werbung-video-teilen")
             }
             Button { withAnimation { textOffen.toggle() } } label: {
-                Text(textOffen ? WerbungTexte.textAusblenden : WerbungTexte.textAnsehen).font(.dm(.subheadline, weight: .semibold))
+                Label {
+                        Text(textOffen ? WerbungTexte.textAusblenden : WerbungTexte.textAnsehen).font(.dm(.subheadline, weight: .semibold))
+                    } icon: {
+                        Image(systemName: textOffen ? "chevron.up" : "text.alignleft")  // Symbol + Pfeil (Abnahme 1.1, Runde 2)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .foregroundStyle(Color.tfAkzent)
 
@@ -161,7 +164,7 @@ struct PosterVideo: View {
                             Image(.figur).resizable().scaledToFit().frame(width: 90).opacity(0.6)
                         }
                         Image(systemName: status.fehler ? "arrow.clockwise.circle.fill" : "play.circle.fill")
-                            .font(.system(size: 64))
+                            .font(.system(size: 64))  // ds-ok: Abspielsymbol auf dem Video (64 pt), Knopf hat Beschriftung
                             .symbolRenderingMode(.palette)
                             .foregroundStyle(Color.tfBlau, Color.tfGelb)
                             .shadow(radius: 6)
@@ -198,7 +201,7 @@ struct PosterVideo: View {
 
     private func abspielen() {
         // Ton auch bei stummgeschaltetem iPhone (wie jedes Video)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)  // ds-ok: Ton-Kategorie optional, Video spielt trotzdem
         let item = AVPlayerItem(url: video)
         status.beobachten(item)
         let p = AVPlayer(playerItem: item)

@@ -29,6 +29,12 @@ struct Studio: Codable, Sendable, Hashable {
     var apple: AppleAbo?
     /// Testkauf (Apple-Sandbox, auch App Review): Kasse im Testmodus wie das Demo-Studio (Testzahlung ohne Geld, keine Stripe-Einrichtung)
     var testmodus: Bool?
+    // 1.1 Kasse (Felder aus oeffentlich(), siehe Kasse11Modelle.swift)
+    var strasse: String?
+    var plz: String?
+    var land: String?
+    var zahlseiteAdresse: ZahlseiteAdresse?
+    var anzahlungAus: Bool?
 
     var name: String { firma ?? "Dein Studio" }
     var darfKassieren: Bool { kannKassieren ?? false }
@@ -51,6 +57,8 @@ struct StripeStatus: Codable, Sendable, Hashable {
     var auszahlungen: Bool?
     var angabenGemacht: Bool?
     var kontoTyp: String?
+    /// Klarna im Stripe-Konto eingeschaltet (capabilities.klarna_payments). Fehlt bei älteren Servern.
+    var klarnaAktiv: Bool?
 }
 
 // MARK: - Zahlung (fuerStudio in portal.mjs)
@@ -74,13 +82,21 @@ struct Zahlung: Codable, Sendable, Hashable, Identifiable {
     var nurKarte: Bool?
     var leistungLink: String?
     var gutschein: GutscheinInfo?
+    // 1.1 Kasse: Abwicklung (plattform | direkt = Provision) und Ausweich-Anzahlung nach Klarna-Ablehnung (Kasse11Modelle.swift)
+    var abwicklung: String?
+    var ausweich: ZahlungAusweich?
+    var ausweichVon: String?
+    var restCent: Int?
+    var hinweis: String?
 
     var istGutschein: Bool { art == "gutschein" }
-    var istOffen: Bool { status == "offen" }
+    /// Offen und noch nicht über eine Ausweich-Anzahlung angezahlt (dann ist der Link erledigt)
+    var istOffen: Bool { status == "offen" && !istAusweichAngezahlt }
     var istBezahlt: Bool { status == "bezahlt" || status == "in_pruefung" }
 
     var titel: String {
-        if istGutschein { return "Gutschein" + (gutschein?.empfaenger.map { " für \($0)" } ?? "") }
+        // Der Server schickt bei fehlendem Empfänger "" → dann nur „Gutschein“ (nicht „Gutschein für“)
+        if istGutschein { return "Gutschein" + (gutschein?.empfaenger?.leerAlsNil.map { " für \($0)" } ?? "") }
         return beschreibung?.isEmpty == false ? beschreibung! : "Tattoo-Projekt"
     }
 
@@ -117,6 +133,16 @@ struct GutscheinInfo: Codable, Sendable, Hashable {
     var einloeseNotiz: String?
     var gesendetAm: String?
     var gesendetAn: String?
+    // Wert und Teil-Einlösung (Gutschein-Shop, 23.11.2026): alle optional, ältere Antworten haben sie nicht. Logik in GutscheinWert.swift
+    var wertCent: Int?
+    var bezahltCent: Int?
+    var aktuellerWertCent: Int?
+    var bonusCent: Int?
+    var bonusBis: String?
+    var shop: Bool?
+    var teilbar: Bool?
+    var restCent: Int?
+    var teile: [GutscheinTeil]?
 }
 
 struct KPIs: Codable, Sendable, Hashable {

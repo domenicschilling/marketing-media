@@ -6,6 +6,9 @@ struct WerbungView: View {
     @Environment(AppState.self) private var app
     @Environment(PortalStore.self) private var portal
     @Environment(WerbungStore.self) private var werbung
+    @Environment(\.dynamicTypeSize) private var schrift
+    @State private var stripeLaedt = false
+    @State private var stripeFehler: String?
 
     var body: some View {
         NavigationStack {
@@ -20,6 +23,8 @@ struct WerbungView: View {
             }
             .tfHintergrund()
             .navigationTitle(WerbungTexte.titel)
+            // Harte Kante unter der Leiste: kein Geistertext und kein gelber Fleck hinter ihr beim Scrollen (Abnahme 1.1, Runde 2)
+            .tfHarteKanteOben()
             .navigationBarTitleDisplayMode(.inline)
         }
         .task { await werbung.laden() }
@@ -47,6 +52,7 @@ struct WerbungView: View {
             ScrollView {
                 // VStack statt LazyVStack: Sprungziele weiter unten müssen schon da sein
                 VStack(alignment: .leading, spacing: 16) {
+                    AktualisierenFehlerZeile()
                     if !s.darfKassieren {
                         gesperrt(s)
                     } else if werbung.start == nil && werbung.startServer == nil && werbung.werbung == nil && werbung.laedt {
@@ -64,17 +70,17 @@ struct WerbungView: View {
                         let liste = abschnitte(s)
                         if liste.count > 1 { sprungleiste(liste, leser) }
                         if werbung.klarnaMaterial {
-                            Text(WerbungTexte.einleitungKlarna)
-                                .font(.dm(.subheadline))
-                                .foregroundStyle(Color.tfLeise)
-                                .fixedSize(horizontal: false, vertical: true)
+                            // Anleitung 1–3 einmal für alle Karten
+                            WerbeAnleitung()
                             WerbevideoKarte().id(WerbungAbschnitt.video)
                             if let z = zahlseite(s) {
                                 BeitraegeKarte(firma: werbung.werbung?.firma ?? s.firma ?? s.name,
                                                ort: werbung.werbung?.ort ?? s.ort, zahlseite: z)
                                     .id(WerbungAbschnitt.beitraege)
                             }
-                        } else {
+                        } else if werbung.werbung != nil || werbung.start != nil {
+                            // Nur wenn die Daten wirklich da sind und Klarna fehlt. Bei einem Ladefehler stehen oben nur
+                            // Fehlerzeile und „Neu laden“, sonst sähe ein Klarna-Studio fälschlich „ohne Klarna“.
                             ohneKlarnaKarte
                         }
                         if let z = zahlseite(s) {
@@ -138,34 +144,65 @@ struct WerbungView: View {
         }
     }
 
+    /// Alle Chips nebeneinander, wenn sie passen; sonst mehrere Reihen (nichts wird abgeschnitten).
+    @ViewBuilder
     private func sprungleiste(_ liste: [WerbungAbschnitt], _ leser: ScrollViewProxy) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(liste) { a in
-                    Button { withAnimation { leser.scrollTo(a, anchor: .top) } } label: {
-                        Text(WerbungTexte.sprung(a))
-                            .font(.dm(.subheadline, weight: .semibold))
-                            .foregroundStyle(Color.tfTinte)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 36)
-                            .background(Color.tfKarte, in: Capsule())
-                            .overlay(Capsule().stroke(Color.tfLinie, lineWidth: 1))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(WerbungTexte.sprungLabel) \(WerbungTexte.sprung(a))")
-                }
-            }
+        // Passen die Chips nicht in eine Reihe (iPhone SE, größere Schrift), brechen sie in zwei Reihen um statt seitlich
+        // zu laufen: so ist kein Chip angeschnitten (Abnahme 1.1, Runde 2: „Drucke…“ auf dem SE)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { sprungChips(liste, leser) }
+            // iPhone SE: erst enger in einer Reihe, damit „Speichern“ beim Video im ersten Bildschirm bleibt
+            HStack(spacing: 6) { sprungChips(liste, leser, eng: true) }
+            SprungFluss(abstand: 8) { sprungChips(liste, leser) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("werbung-sprungleiste")
     }
 
-    /// Studio ohne Klarna dauerhaft: kurz sagen, was es gibt und was man tun kann
+    private func sprungChips(_ liste: [WerbungAbschnitt], _ leser: ScrollViewProxy, eng: Bool = false) -> some View {
+        ForEach(liste) { a in
+            Button { withAnimation { leser.scrollTo(a, anchor: .top) } } label: {
+                Text(WerbungTexte.sprung(a))
+                    .font(.dm(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.tfTinte)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: !schrift.isAccessibilitySize, vertical: true)
+                    .padding(.horizontal, eng ? 8 : 12)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: schrift.isAccessibilitySize ? nil : .infinity, minHeight: 44)
+                    .background(Color.tfKarte, in: Capsule())
+                    .overlay(Capsule().stroke(Color.tfLinie, lineWidth: 1))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(WerbungTexte.sprungLabel) \(WerbungTexte.sprung(a))")
+        }
+    }
+
+    /// Studio ohne Klarna-Material: kurz sagen, warum, was es gibt und was man tun kann.
+    /// Klarna dauerhaft, aber im Stripe-Konto aus: ehrlicher Hinweis + (Inhaber) „Bei Stripe ansehen“.
     private var ohneKlarnaKarte: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(WerbungTexte.ohneKlarnaTitel).font(.dm(.headline, weight: .bold)).foregroundStyle(Color.tfTinte)
-            Text(WerbungTexte.ohneKlarnaText).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+        let aus = werbung.klarnaFall == .klarnaAus
+        let inhaber = app.sitzung?.istInhaber == true
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(aus ? Texte.Konto11.klarnaAusTitel : WerbungTexte.ohneKlarnaTitel)
+                .font(.dm(.headline, weight: .bold)).foregroundStyle(Color.tfTinte)
                 .fixedSize(horizontal: false, vertical: true)
+            Text(aus ? (inhaber ? Texte.Konto11.klarnaAusInhaber : Texte.Konto11.klarnaAusTeam) : Texte.Konto11.ohneKlarnaText)
+                .font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+                .fixedSize(horizontal: false, vertical: true)
+            if aus && inhaber && portal.studio?.stripe?.verbunden == true {
+                Button { stripeOeffnen() } label: {
+                    HStack {
+                        Label(Texte.Mehr.stripeAnsehen, systemImage: "building.columns")
+                        if stripeLaedt { ProgressView() }
+                    }
+                }
+                .buttonStyle(.zweit)
+                .disabled(stripeLaedt)
+                .accessibilityIdentifier("werbung-klarna-stripe")
+                if let stripeFehler { FehlerZeile(text: stripeFehler) }
+            }
             Link(destination: StudioMehrAbschnitt.whatsappURL) {
                 Label(WerbungTexte.hilfeWhatsApp, systemImage: "message")
             }
@@ -173,6 +210,20 @@ struct WerbungView: View {
             .accessibilityHint("Öffnet WhatsApp")
         }
         .karte()
+    }
+
+    /// Stripe-Dashboard (nur Inhaber, Server prüft) im In-App-Safari, wie unter Konto → Dein Studio
+    private func stripeOeffnen() {
+        stripeLaedt = true
+        stripeFehler = nil
+        Task {
+            defer { stripeLaedt = false }
+            do {
+                SafariOeffner.oeffnen(try await APIClient.shared.stripeDashboardLink())
+            } catch {
+                stripeFehler = fehlerText(error)
+            }
+        }
     }
 }
 
@@ -266,5 +317,46 @@ struct GleichBreitOderUntereinander: Layout {
                 y += h + abstand
             }
         }
+    }
+}
+
+/// Chips nebeneinander, die in die nächste Reihe umbrechen, wenn die Breite nicht reicht (Sprungleiste bei großer Schrift).
+/// Ein Chip breiter als die Zeile bekommt die volle Breite und bricht innen um.
+struct SprungFluss: Layout {
+    var abstand: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let breite = proposal.width ?? .infinity
+        return anordnen(subviews, breite: breite).groesse
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let ergebnis = anordnen(subviews, breite: bounds.width)
+        for (i, rahmen) in ergebnis.rahmen.enumerated() {
+            subviews[i].place(at: CGPoint(x: bounds.minX + rahmen.minX, y: bounds.minY + rahmen.minY),
+                              proposal: ProposedViewSize(width: rahmen.width, height: rahmen.height))
+        }
+    }
+
+    private func anordnen(_ subviews: Subviews, breite: CGFloat) -> (rahmen: [CGRect], groesse: CGSize) {
+        var rahmen: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, reihenHoehe: CGFloat = 0, breiteste: CGFloat = 0
+        for sub in subviews {
+            var g = sub.sizeThatFits(.unspecified)
+            if g.width > breite {
+                g = sub.sizeThatFits(ProposedViewSize(width: breite, height: nil))
+                g.width = min(g.width, breite)
+            }
+            if x > 0, x + g.width > breite {
+                x = 0
+                y += reihenHoehe + abstand
+                reihenHoehe = 0
+            }
+            rahmen.append(CGRect(origin: CGPoint(x: x, y: y), size: g))
+            x += g.width + abstand
+            reihenHoehe = max(reihenHoehe, g.height)
+            breiteste = max(breiteste, x - abstand)
+        }
+        return (rahmen, CGSize(width: breite.isFinite ? breite : breiteste, height: y + reihenHoehe))
     }
 }

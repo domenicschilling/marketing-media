@@ -18,6 +18,14 @@ struct ZahlungslinkSheet: View {
     @State private var storniert = false
     @State private var fehler: String?
     @State private var bezahltZaehler = 0
+    /// Status-Abfrage fehlgeschlagen: „offen“ ist dann evtl. nicht mehr aktuell (DS: nie still einen alten Stand zeigen)
+    @State private var abgleichFehler: String?
+    @State private var stand = Date.now
+    /// false: Die 15 Minuten Live-Abfrage sind um, der Status wird nur noch auf Knopfdruck geprüft
+    @State private var prueftLive = true
+    /// Hochzählen startet die Live-Abfrage neu (zurück aus dem Hintergrund, „Jetzt prüfen“)
+    @State private var abfrageLauf = 0
+    @Environment(\.scenePhase) private var szene
 
     init(erstellt: ZahlungErstellt) {
         self.erstellt = erstellt
@@ -41,10 +49,11 @@ struct ZahlungslinkSheet: View {
             }
             .tfHintergrund()
             .navigationTitle(zahlung.istGutschein ? Texte.Zahlung.gutscheinTitel : Texte.Zahlung.titel)
+            .tfHarteKanteOben()  // Abnahme 1.1, Runde 3
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(Texte.Allgemein.fertig) { dismiss() }.font(.dm(.body, weight: .semibold))
+                    Button(Texte.Allgemein.fertig) { dismiss() }.font(.dm(.body, weight: .semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
             .alert(Texte.Zahlung.stornoFrage, isPresented: $stornoFrage) {
@@ -56,7 +65,16 @@ struct ZahlungslinkSheet: View {
         }
         .qrAnzeige()
         .sensoryFeedback(.success, trigger: bezahltZaehler)
-        .task { await abfragen() }
+        .task(id: abfrageLauf) {
+            prueftLive = true
+            if abfrageLauf > 0 { await neuLaden() }
+            await abfragen()
+            if !Task.isCancelled { prueftLive = false }
+        }
+        .onChange(of: szene) { _, neu in
+            // Zurück aus dem Hintergrund: sofort prüfen und die Live-Abfrage neu starten
+            if neu == .active && zahlung.istOffen && !storniert { abfrageLauf += 1 }
+        }
         .onChange(of: app.pushZahlung?.zaehler) { _, _ in
             if app.pushZahlung?.id == zahlung.id { Task { await neuLaden() } }
         }
@@ -69,42 +87,62 @@ struct ZahlungslinkSheet: View {
             if let h = erstellt.hinweis, !istStorniert { HinweisKarte(text: h) }
             if istStorniert {
                 HinweisKarte(text: Texte.Zahlung.istStorniert, symbol: "xmark.circle.fill")
+            } else if zahlung.istAusweichAngezahlt {
+                // Kunde hat stattdessen angezahlt: Link ist erledigt, kein QR mehr
+                HinweisKarte(text: zahlung.ausweich?.betragCent.flatMap { a in zahlung.restImStudioCent.map { Texte.Kasse11.angezahlt(anzahlung: a, rest: $0) } }
+                                ?? Texte.Kasse11.angezahltKurz, symbol: "checkmark.circle.fill")
+                    .accessibilityIdentifier("ausweich-angezahlt")
             } else {
                 QRCodeView(inhalt: erstellt.link, beschreibung: Texte.Zahlung.qrLabel(zahlung.betragCent))
                     .frame(maxWidth: 360)
             }
             VStack(spacing: 4) {
-                Text(Euro.text(zahlung.betragCent))
-                    .font(.luckiest(40, relativeTo: .largeTitle))
+                GrosserBetrag.text(Euro.text(zahlung.betragCent), groesse: 40)
                     .foregroundStyle(Color.tfTinte)
-                Text(([zahlung.artText, zahlung.titel, zahlung.kunde] as [String?]).verbunden())
+                // Beim Gutschein steht „Gutschein“ schon im Titel, die Art nicht doppelt
+                Text(([zahlung.istGutschein ? nil : zahlung.artText, zahlung.titel, zahlung.kunde] as [String?]).verbunden())
                     .font(.dm(.body))
                     .foregroundStyle(Color.tfLeise)
                     .multilineTextAlignment(.center)
             }
             if !storniert && zahlung.istOffen {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(Texte.Zahlung.wartet).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+                if prueftLive {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text(Texte.Zahlung.wartet).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+                    }
+                    .accessibilityElement(children: .combine)
+                } else {
+                    // Nach 15 Minuten kein Kreisel mehr, der so tut, als würde geprüft
+                    Text(Texte.Kasse11.nichtMehrAutomatisch)
+                        .font(.dm(.subheadline))
+                        .foregroundStyle(Color.tfLeise)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(Texte.Kasse11.jetztPruefen) { abfrageLauf += 1 }
+                        .buttonStyle(.zweit)
+                        .accessibilityIdentifier("jetzt-pruefen")
                 }
-                .accessibilityElement(children: .combine)
 
-                ShareLink(item: erstellt.whatsappText ?? erstellt.link) {
-                    Label(Texte.Zahlung.teilen, systemImage: "square.and.arrow.up")
+                // „Teilen“ groß, „Link kopieren“ als runder Knopf daneben wie bei der Werbung (Abnahme 1.1, Runde 3)
+                WerbeAktionen {
+                    ShareLink(item: erstellt.whatsappText ?? erstellt.link) {
+                        Label(Texte.Zahlung.teilen, systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.haupt)
+                } rund: {
+                    RundKnopf(label: kopiert ? Texte.Zahlung.kopiert : Texte.Zahlung.kopieren, symbol: kopiert ? "checkmark" : "link") {
+                        UIPasteboard.general.string = erstellt.link
+                        kopiert = true
+                    }
+                    .sensoryFeedback(.success, trigger: kopiert)
                 }
-                .buttonStyle(.haupt)
 
-                Button {
-                    UIPasteboard.general.string = erstellt.link
-                    kopiert = true
-                } label: {
-                    Label(kopiert ? Texte.Zahlung.kopiert : Texte.Zahlung.kopieren, systemImage: kopiert ? "checkmark" : "doc.on.doc")
-                }
-                .buttonStyle(.zweit)
-                .sensoryFeedback(.success, trigger: kopiert)
-
+                // Roter Textknopf statt Rahmen-Knopf: Stornieren ist die seltene Aktion (Abnahme 1.1, Runde 2)
                 Button(Texte.Zahlung.stornieren, role: .destructive) { stornoFrage = true }
-                    .buttonStyle(.gefahr)
+                    .font(.dm(.body, weight: .semibold))
+                    .foregroundStyle(Color.tfRot)
+                    .frame(maxWidth: .infinity, minHeight: 44)
 
                 // Nur im Demo-Studio (App-Prüfung bei Apple) und nach einem Testkauf (Apple-Sandbox): Testzahlung ohne Geld
                 if portal.studio?.hatTestkasse == true {
@@ -114,21 +152,24 @@ struct ZahlungslinkSheet: View {
                 }
             }
             if let fehler { FehlerZeile(text: fehler) }
+            if let abgleichFehler, zahlung.istOffen {
+                TeilFehlerZeile(text: abgleichFehler) { Task { await neuLaden() } }
+            }
         }
     }
 
     private var bezahltAnsicht: some View {
         VStack(spacing: 18) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 120))
+                .font(.system(size: 120))  // ds-ok: Zier-Symbol „bezahlt“ (120 pt), Text darunter wächst mit
                 .foregroundStyle(Color.tfGruen)
                 .symbolEffect(.bounce, value: bezahltZaehler)
                 .padding(.top, 30)
                 .accessibilityHidden(true)
-            Text(Texte.Zahlung.bezahlt(zahlung.betragCent))
-                .font(.luckiest(34, relativeTo: .largeTitle))
+            GrosserBetrag.text(Texte.Zahlung.bezahlt(zahlung.betragCent), groesse: 34)
                 .foregroundStyle(Color.tfTinte)
                 .multilineTextAlignment(.center)
+                .accessibilityLabel(Texte.Zahlung.bezahlt(zahlung.betragCent))  // VoiceOver liest normal, nicht „B-E-Z-A-H-L-T“
             if zahlung.status == "in_pruefung" {
                 Text(Texte.Zahlung.inPruefung).font(.dm(.body)).foregroundStyle(Color.tfLeise).multilineTextAlignment(.center)
             }
@@ -152,7 +193,16 @@ struct ZahlungslinkSheet: View {
     }
 
     private func neuLaden() async {
-        guard let a = try? await APIClient.shared.zahlung(zahlung.id, abgleich: true) else { return }
+        let a: ZahlungEinzeln
+        do {
+            a = try await APIClient.shared.zahlung(zahlung.id, abgleich: true)
+            stand = .now
+            abgleichFehler = nil
+        } catch {
+            if Task.isCancelled { return }
+            abgleichFehler = Texte.Fehler.aktualisierenFehlgeschlagen(stand.formatted(date: .omitted, time: .shortened))
+            return
+        }
         let warOffen = !zahlung.istBezahlt
         zahlung = a.zahlung
         portal.aktualisieren(a.zahlung)
@@ -193,6 +243,7 @@ struct TheckenQRView: View {
 
     private var adresse: String? { portal.studio?.zahlseite ?? Einstellungen.zahlseite }
     private var name: String { portal.studio?.name ?? Einstellungen.studioName ?? "" }
+    @Environment(\.dynamicTypeSize) private var schrift
 
     var body: some View {
         ZStack {
@@ -214,13 +265,17 @@ struct TheckenQRView: View {
                 Spacer(minLength: 0)
                 Text(name)
                     .font(.luckiest(34, relativeTo: .largeTitle))
+                    .textCase(.uppercase)
                     .foregroundStyle(Color.tfBlau)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.5)
                 if let adresse {
+                    // Große Schrift: QR etwas kleiner, damit die Anleitung ganz Platz hat
                     QRCodeView(inhalt: adresse, beschreibung: Texte.Theke.qrLabel(name))
-                        .frame(maxWidth: 420)
+                        .frame(minWidth: 220, maxWidth: schrift.isAccessibilitySize || schrift >= .xxLarge ? 300 : 420)
+                        // Der Kunde muss scannen können: der QR bekommt den Platz zuerst (vorher bei AX5 briefmarkengroß)
+                        .layoutPriority(1)
                 } else {
                     Text(Texte.Theke.fehlt).font(.dm(.body)).foregroundStyle(Color.tfBlau)
                 }
@@ -228,6 +283,9 @@ struct TheckenQRView: View {
                     .font(.dm(.title3, weight: .semibold))
                     .foregroundStyle(Color.tfBlau)
                     .multilineTextAlignment(.center)
+                    // Anzeige für den Kunden an der Theke: Schrift höchstens AX1, damit der QR groß bleibt
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)  // ds-ok: Kundenanzeige, QR hat Vorrang
+                    .minimumScaleFactor(0.7)
                 Spacer(minLength: 0)
                 Image(.wortmarke)
                     .resizable()

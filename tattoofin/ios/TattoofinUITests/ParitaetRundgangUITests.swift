@@ -4,10 +4,9 @@ import XCTest
 /// Je Bildschirm ein Bildschirmfoto als Anhang (p01-…), Export mit `xcrun xcresulttool export attachments`.
 /// Server-Port: TEST_RUNNER_TF_UI_API=http://localhost:<port>.
 ///  - testInhaber: Kasse mit Start-Bereich, Werbung (Video, Speichern, Beiträge, Name, Großansicht, Zahlseiten-QR, Druck), So geht's,
-///    Link mit „heute“, Nachweis-PDF, Einstellungen, Recht, Fragebogen, Aufsteller, Stripe, WhatsApp, zuletzt die Fotos-App.
+///    Link mit „heute“, Nachweis-PDF, Einstellungen, Recht, Fragebogen, kein Aufsteller, Stripe, WhatsApp, zuletzt die Fotos-App.
 ///  - testTeam: team@beispiel.test, Inhaber-Funktionen gesperrt.  - testOhneKlarna: ohne@beispiel.test, kein Raten-Material.
 ///  - testDunkelGross: Werbung + Einstellungen, dunkel (stellt der Test selbst ein) mit großer Schrift.
-///  - testZuletztAufstellerKauf (läuft nach testOhneKlarna, danach ist das Logo gesperrt): ohne@beispiel.test (Aufsteller nicht enthalten): Stripe-Checkout im Nachbau, Rückkehr, Prüfung.
 @MainActor
 final class ParitaetRundgangUITests: XCTestCase {
     private var praefix = "p"
@@ -36,7 +35,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         let schicken = app.buttons["Code schicken"]
         XCTAssertTrue(schicken.waitForExistence(timeout: 15))
         schicken.tap()
-        let code = app.textFields["6-stelliger Code"]
+        let code = app.textFields["Code mit 6 Ziffern"]
         XCTAssertTrue(code.waitForExistence(timeout: 10))
         code.tap()
         code.typeText("123456")
@@ -65,10 +64,13 @@ final class ParitaetRundgangUITests: XCTestCase {
     /// In kleinen Schritten scrollen, bis das Element frei sichtbar ist
     private func bisSichtbar(_ app: XCUIApplication, _ e: XCUIElement, hoch: Bool = true, versuche: Int = 30) {
         let f = app.windows.firstMatch
-        for _ in 0..<versuche where !frei(app, e) {
-            let a = f.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: hoch ? 0.7 : 0.35))
-            let b = f.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: hoch ? 0.35 : 0.7))
-            a.press(forDuration: 0.05, thenDragTo: b)
+        // Erst in die gewünschte Richtung, dann (falls die Liste schon daran vorbei gescrollt war, z. B. Konto-Tab auf dem SE) zurück
+        for richtung in [hoch, !hoch] {
+            for _ in 0..<versuche where !frei(app, e) {
+                let a = f.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: richtung ? 0.7 : 0.35))
+                let b = f.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: richtung ? 0.35 : 0.7))
+                a.press(forDuration: 0.05, thenDragTo: b)
+            }
         }
     }
 
@@ -76,7 +78,7 @@ final class ParitaetRundgangUITests: XCTestCase {
     private func nachOben(_ app: XCUIApplication, _ e: XCUIElement) {
         bisSichtbar(app, e)
         let f = app.windows.firstMatch
-        let ziel = (app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY : 60) + 20
+        let ziel = (app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY : 60) + 90  // Abstand zur Leiste: sonst trifft der Tipp die Leiste statt der Zeile
         let dy = e.frame.minY - ziel
         if dy > 40 {
             let start = f.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
@@ -133,7 +135,8 @@ final class ParitaetRundgangUITests: XCTestCase {
         app.tabBars.buttons["Kasse"].tap()
         let einrichtung = app.buttons["start-einrichtung"]
         XCTAssertTrue(einrichtung.waitForExistence(timeout: 15), "Checkliste fehlt")
-        XCTAssertTrue(etwas(app, "Diesen Monat").exists, "„Diesen Monat“ fehlt")
+        // Die Monatszeile steht nur unter Zahlungen, nicht mehr in der Kasse (Abnahme 1.1, Runde 2 und 4)
+        XCTAssertFalse(etwas(app, "Diesen Monat").exists, "„Diesen Monat“ steht noch in der Kasse")
         // Befund 14.11.: Der Start-Bereich darf den Knopf „Zahlungslink erstellen“ nicht aus dem ersten Bildschirm schieben
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(frei(app, knopf(app, "Zahlungslink erstellen")), "„Zahlungslink erstellen“ ist ohne Scrollen nicht sichtbar")
@@ -181,7 +184,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Springen zu QR-Code"].exists, "Sprungleiste fehlt")
         Thread.sleep(forTimeInterval: 1)
         foto("werbung-tab")
-        XCTAssertTrue(frei(app, knopf(app, "In Fotos speichern")), "„In Fotos speichern“ beim Video nicht im ersten Bildschirm")
+        XCTAssertTrue(frei(app, app.buttons["werbung-video-speichern"]), "„Speichern“ beim Video nicht im ersten Bildschirm")
         let poster = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Video abspielen")).firstMatch
         bisSichtbar(app, poster)
         poster.tap()
@@ -190,12 +193,12 @@ final class ParitaetRundgangUITests: XCTestCase {
         app.segmentedControls.buttons["Beitrag"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1.5)
         foto("werbevideo-format-feed")
-        let speichernVideo = knopf(app, "In Fotos speichern")
+        let speichernVideo = app.buttons["werbung-video-speichern"]
         bisSichtbar(app, speichernVideo)
         speichernVideo.tap()
         gespeichert(app, "werbevideo-gespeichert")
-        // Wie bei den Beiträgen: „Text kopieren“ kopiert sofort, „Text ansehen“ zeigt ihn (mit Fußnote, nur einmal)
-        let kopieren = knopf(app, "Text kopieren")
+        // Wie bei den Beiträgen: runder Knopf „Text kopieren“ kopiert sofort, „Text ansehen“ zeigt ihn (mit Fußnote, nur einmal)
+        let kopieren = app.buttons["werbung-video-kopieren"]
         bisSichtbar(app, kopieren)
         kopieren.tap()
         XCTAssertTrue(etwas(app, "Kopiert").waitForExistence(timeout: 5))
@@ -218,8 +221,8 @@ final class ParitaetRundgangUITests: XCTestCase {
         name.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         Thread.sleep(forTimeInterval: 0.5)
         name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
-        name.typeText("Tinte & Liebe")
-        app.buttons["Übernehmen"].tap()
+        // Abschicken über die Tastatur-Taste (der Knopf steht jetzt unter dem Feld, evtl. hinter der Tastatur)
+        name.typeText("Tinte & Liebe\n")
         Thread.sleep(forTimeInterval: 1)
         let neu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Bild 1 von 4")).firstMatch
         XCTAssertTrue(neu.waitForExistence(timeout: 40))
@@ -255,10 +258,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         let qrSpeichern = knopf(app, "QR-Code in Fotos speichern")
         nachOben(app, app.staticTexts["Deine Zahlseite"])
         foto("zahlseite-karte")
-        let holz = app.buttons["werbung-aufsteller"]
-        bisSichtbar(app, holz)
-        XCTAssertTrue(holz.exists, "Weg zum Holz-Aufsteller in der Zahlseiten-Karte fehlt")
-        foto("zahlseite-holz-aufsteller-zeile")
+        XCTAssertFalse(app.buttons["werbung-aufsteller"].exists, "Zeile QR-Aufsteller in der Zahlseiten-Karte ist noch da")
         bisSichtbar(app, qrSpeichern)
         qrSpeichern.tap()
         gespeichert(app, "zahlseite-qr-gespeichert")
@@ -303,7 +303,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         bisSichtbar(app, heute)
         if (heute.value as? String) == "0" { heute.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
         XCTAssertEqual(heute.value as? String, "1", "Schalter „heute“ lässt sich nicht einschalten")
-        XCTAssertTrue(app.staticTexts["gebuehr-hinweis"].exists, "Gebührenhinweis fehlt")
+        XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.exists, "Gebührenhinweis fehlt")
         app.swipeDown()
         Thread.sleep(forTimeInterval: 1)
         XCTAssertTrue(frei(app, knopf(app, "Zahlungslink erstellen")), "Mit Betrag: „Zahlungslink erstellen“ ohne Scrollen nicht sichtbar")
@@ -318,7 +318,7 @@ final class ParitaetRundgangUITests: XCTestCase {
 
     }
 
-    /// Teil 2 (nach testInhaber): Nachweis, Konto „Dein Studio“, Einstellungen, Recht, Fragebogen, Aufsteller, Stripe, WhatsApp, Fotos-App
+    /// Teil 2 (nach testInhaber): Nachweis, Konto „Dein Studio“, Einstellungen, Recht, Fragebogen, Stripe, WhatsApp, Fotos-App
     func testInhaberStudio() throws {
         praefix = "q"
         let app = starten(email: "studio@beispiel.test")
@@ -346,7 +346,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         let einst = knopf(app, "Einstellungen")
         nachOben(app, einst)
         foto("konto-dein-studio")
-        let whatsapp = etwas(app, "Hilfe per WhatsApp")
+        let whatsapp = etwas(app, "WhatsApp schreiben")
         bisSichtbar(app, whatsapp)
         foto("konto-dein-studio-unten")
 
@@ -380,7 +380,9 @@ final class ParitaetRundgangUITests: XCTestCase {
         foto("recht-lesen")
         app.buttons["Fertig"].tap()
         let best = app.buttons["recht-bestaetigen"]
-        if best.waitForExistence(timeout: 3) {
+        // Der Knopf kann unter der sichtbaren Fläche liegen (Liste lädt ihn erst beim Scrollen): erst suchen, dann bestätigen
+        if !best.waitForExistence(timeout: 3) && !etwas(app, "Gelesen und bestätigt").exists { bisSichtbar(app, best, versuche: 8) }
+        if best.exists {
             app.descendants(matching: .any)["recht-haken"].firstMatch.tap()
             bisSichtbar(app, best)
             best.tap()
@@ -402,29 +404,8 @@ final class ParitaetRundgangUITests: XCTestCase {
         foto("fragebogen-gesendet")
         zurueck(app)
 
-        // Aufsteller (Bamberg: im Paket enthalten → anfordern)
-        let auf = app.buttons["aufsteller"]
-        bisSichtbar(app, auf)
-        auf.tap()
-        XCTAssertTrue(app.segmentedControls.buttons["Dunkel"].waitForExistence(timeout: 15))
-        foto("aufsteller-vorschau-hell")
-        app.segmentedControls.buttons["Dunkel"].tap()
-        app.segmentedControls.buttons["Dein Logo"].tap()
-        Thread.sleep(forTimeInterval: 1)
-        foto("aufsteller-dunkel-logo")
-        app.segmentedControls.buttons["Studioname"].tap()
-        let bestellen = app.buttons["aufsteller-bestellen"]
-        bisSichtbar(app, bestellen)
-        foto("aufsteller-bestellen")
-        bestellen.tap()
-        let ja = app.alerts.buttons["Anfordern"]
-        if ja.waitForExistence(timeout: 5) {
-            foto("aufsteller-rueckfrage")
-            ja.tap()
-            XCTAssertTrue(etwas(app, "Bestellt").waitForExistence(timeout: 20))
-            foto("aufsteller-angefordert")
-        }
-        zurueck(app)
+        // Den QR-Aufsteller aus Holz gibt es nicht mehr (seit 1.1)
+        XCTAssertFalse(app.buttons["aufsteller"].exists, "Zeile QR-Aufsteller im Konto ist noch da")
 
         // Bei Stripe ansehen
         let stripe = knopf(app, "Bei Stripe ansehen")
@@ -445,16 +426,20 @@ final class ParitaetRundgangUITests: XCTestCase {
         let app = starten(email: "studio@beispiel.test")
         anmelden(app)
         app.tabBars.buttons["Konto"].tap()
-        let sgKonto = knopf(app, "So geht's")
-        nachOben(app, sgKonto)
+        // Nicht den Knopf „start-so-gehts“ der Kasse erwischen (bleibt im Baum, wenn der Kasse-Tab vorher offen war)
+        let sgKonto = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != %@", "So geht's", "start-so-gehts")).firstMatch
+        // Nur bis frei sichtbar (nachOben schob die Zeile auf dem iPhone 17 mit Schwung über den oberen Rand hinaus)
+        bisSichtbar(app, sgKonto)
+        Thread.sleep(forTimeInterval: 0.8)
+        if !frei(app, sgKonto) { bisSichtbar(app, sgKonto, hoch: false) }
         foto("konto-so-gehts-zeile")
         sgKonto.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Übersicht und Einrichtung")).firstMatch.waitForExistence(timeout: 10))
         foto("konto-so-gehts-offen")
         zurueck(app)
 
-        // Hilfe per WhatsApp: öffnet wa.me (Safari im Simulator, dort ohne WhatsApp)
-        let whatsapp = etwas(app, "Hilfe per WhatsApp")
+        // WhatsApp schreiben: öffnet wa.me (Safari im Simulator, dort ohne WhatsApp)
+        let whatsapp = etwas(app, "WhatsApp schreiben")
         bisSichtbar(app, whatsapp, hoch: false)
         whatsapp.tap()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
@@ -504,7 +489,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         let einst = knopf(app, "Einstellungen")
         nachOben(app, einst)
         foto("team-konto-dein-studio")
-        let whatsapp = etwas(app, "Hilfe per WhatsApp")
+        let whatsapp = etwas(app, "WhatsApp schreiben")
         bisSichtbar(app, whatsapp)
         XCTAssertFalse(app.buttons["aufsteller"].exists, "Team sieht den Aufsteller")
         XCTAssertFalse(knopf(app, "Fragebogen").exists, "Team sieht den Fragebogen")
@@ -535,7 +520,8 @@ final class ParitaetRundgangUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Deine Beiträge"].exists, "Ohne Klarna keine Beiträge")
         XCTAssertFalse(app.staticTexts["Zum Ausdrucken"].exists, "Ohne Klarna keine Druckvorlagen mit Raten")
         XCTAssertFalse(etwas(app, "Kreditaufnahme").exists, "Ohne Klarna keine Raten-Fußnote")
-        XCTAssertTrue(etwas(app, "fest freigeschaltet").exists, "Hinweis ohne Klarna fehlt")
+        XCTAssertTrue(etwas(app, "dauerhaft dabei").exists, "Hinweis ohne Klarna fehlt")
+        XCTAssertFalse(etwas(app, "fest freigeschaltet").exists, "Kein Versprechen „fest freigeschaltet“ mehr (1.1, texte-9)")
         XCTAssertTrue(etwas(app, "Hilfe per WhatsApp").exists, "Hilfe-Knopf ohne Klarna fehlt")
         foto("ohne-klarna-werbung")
         app.swipeUp()
@@ -554,7 +540,8 @@ final class ParitaetRundgangUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         app.tabBars.buttons["Konto"].tap()
         let einst = knopf(app, "Einstellungen")
-        nachOben(app, einst)
+        // Nur sichtbar machen, nicht ganz nach oben ziehen (auf dem SE rutschte die Zeile sonst unter die Leiste)
+        bisSichtbar(app, einst)
         foto("ohne-klarna-konto")
         einst.tap()
         XCTAssertTrue(app.staticTexts["Anzahlungsbedingungen"].waitForExistence(timeout: 10) || etwas(app, "ANZAHLUNGSBEDINGUNGEN").exists)
@@ -570,39 +557,8 @@ final class ParitaetRundgangUITests: XCTestCase {
             foto("abrechnungen")
             zurueck(app)
         }
-        let auf = app.buttons["aufsteller"]
-        bisSichtbar(app, auf)
-        auf.tap()
-        XCTAssertTrue(app.segmentedControls.buttons["Dunkel"].waitForExistence(timeout: 15))
-        XCTAssertFalse(etwas(app, "Kreditaufnahme").exists, "Ohne Klarna keine Raten-Zeile auf dem Aufsteller")
-        foto("ohne-klarna-aufsteller")
-        // Logo aus Fotos (PhotosPicker, läuft außerhalb der App): ein gespeichertes Bild wählen
-        let logoSeg = app.segmentedControls.buttons["Dein Logo"]
-        bisSichtbar(app, logoSeg)
-        logoSeg.tap()
-        let waehlen = app.buttons["logo-waehlen"]
-        XCTAssertTrue(waehlen.waitForExistence(timeout: 5))
-        bisSichtbar(app, waehlen)
-        waehlen.tap()
-        Thread.sleep(forTimeInterval: 3)
-        foto("aufsteller-logo-auswahl")
-        // Auswahl läuft in einem eigenen Prozess: ein Bild in der Raster-Ansicht antippen (2. Reihe, 2. Spalte)
-        Thread.sleep(forTimeInterval: 4)
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)).tap()
-        Thread.sleep(forTimeInterval: 2)
-        let hinzu = app.buttons["Hinzufügen"].firstMatch
-        if hinzu.exists { hinzu.tap() }
-        XCTAssertTrue(etwas(app, "Logo gespeichert").waitForExistence(timeout: 20) || etwas(app, "Anderes Logo").waitForExistence(timeout: 2),
-                      "Logo aus Fotos wird nicht übernommen")
-        foto("aufsteller-logo-gespeichert")
-        app.swipeDown(); app.swipeDown()
-        foto("aufsteller-mit-logo")
-        // Logo wieder löschen (Datenschutz: so lange gespeichert, wie man es braucht)
-        let loeschen = app.buttons["logo-entfernen"]
-        bisSichtbar(app, loeschen)
-        loeschen.tap()
-        XCTAssertTrue(etwas(app, "Logo gelöscht").waitForExistence(timeout: 15), "Logo lässt sich nicht löschen")
-        foto("aufsteller-logo-geloescht")
+        // Den QR-Aufsteller aus Holz gibt es nicht mehr (seit 1.1)
+        XCTAssertFalse(app.buttons["aufsteller"].exists, "Zeile QR-Aufsteller ist noch da")
     }
 
     // MARK: Dunkel + große Schrift
@@ -620,7 +576,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         app.tabBars.buttons["Werbung"].tap()
         XCTAssertTrue(app.staticTexts["Dein Werbevideo"].waitForExistence(timeout: 15))
         foto("dunkel-gross-werbung")
-        let speichern = knopf(app, "In Fotos speichern")
+        let speichern = app.buttons["werbung-video-speichern"]
         bisSichtbar(app, speichern)
         foto("dunkel-gross-werbevideo-knoepfe")
         let b = app.staticTexts["Deine Beiträge"]
@@ -644,39 +600,5 @@ final class ParitaetRundgangUITests: XCTestCase {
         foto("dunkel-gross-einstellungen-ausweg")
         app.swipeUp(); app.swipeUp()
         foto("dunkel-gross-einstellungen-unten")
-    }
-
-    // MARK: Aufsteller kaufen (Stripe-Checkout im Nachbau)
-
-    func testZuletztAufstellerKauf() throws {
-        // Ink Studio Coburg (Risikofrei): Aufsteller nicht im Paket → Kauf über Stripe-Checkout (Nachbau)
-        praefix = "a"
-        let app = starten(email: "ohne@beispiel.test")
-        anmelden(app)
-        app.tabBars.buttons["Konto"].tap()
-        let auf = app.buttons["aufsteller"]
-        bisSichtbar(app, auf)
-        auf.tap()
-        XCTAssertTrue(app.segmentedControls.buttons["Dunkel"].waitForExistence(timeout: 15))
-        foto("aufsteller-kauf-vorschau")
-        let bestellen = app.buttons["aufsteller-bestellen"]
-        bisSichtbar(app, bestellen)
-        foto("aufsteller-kauf-preis")
-        bestellen.tap()
-        let ja = app.alerts.buttons["Weiter zur Bezahlung"]
-        XCTAssertTrue(ja.waitForExistence(timeout: 5))
-        foto("aufsteller-kauf-rueckfrage")
-        ja.tap()
-        let bezahlen = app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Bezahlen")).firstMatch
-        XCTAssertTrue(bezahlen.waitForExistence(timeout: 20), "Checkout öffnet nicht")
-        Thread.sleep(forTimeInterval: 1)
-        foto("aufsteller-kauf-checkout")
-        bezahlen.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "Tattoofin-App")).firstMatch.waitForExistence(timeout: 20))
-        foto("aufsteller-kauf-rueckkehr-seite")
-        app.buttons["Fertig"].firstMatch.tap()
-        XCTAssertTrue(etwas(app, "Bestellt").waitForExistence(timeout: 20) || etwas(app, "Bezahlt").exists, "Nach der Rückkehr keine Bestätigung")
-        Thread.sleep(forTimeInterval: 1)
-        foto("aufsteller-kauf-bezahlt")
     }
 }

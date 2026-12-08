@@ -32,16 +32,28 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     /// Auch im Vordergrund als Banner zeigen; offenes Zahlungslink-Sheet lädt sofort neu.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+                                            willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        // Wie bei didReceive: Fassung mit Abschluss-Rückruf, Abschluss auf dem Haupt-Thread (sicherer als die async-Fassung)
         let f = Self.felder(notification)
-        await MainActor.run { AppState.shared.mitteilungErhalten(typ: f.typ, zahlungId: f.zahlungId) }
-        return [.banner, .list, .sound]
+        nonisolated(unsafe) let fertig = completionHandler
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { AppState.shared.mitteilungErhalten(typ: f.typ, zahlungId: f.zahlungId) }
+            fertig([.banner, .list, .sound])
+        }
     }
 
-    /// Angetippt: in den passenden Tab bzw. die Detailseite springen
+    /// Angetippt: in den passenden Tab bzw. die Detailseite springen.
+    /// Fassung mit Abschluss-Rückruf statt `async`: Die async-Fassung rief den Abschluss nicht auf dem Haupt-Thread auf, UIKit brach die
+    /// App dann ab (Absturz beim Antippen einer Mitteilung, wenn die App im Hintergrund war; gefunden im Simulator-Test 23.11.2026).
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            didReceive response: UNNotificationResponse) async {
+                                            didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
         let f = Self.felder(response.notification)
-        await MainActor.run { AppState.shared.mitteilungGeoeffnet(typ: f.typ, zahlungId: f.zahlungId, payoutId: f.payoutId) }
+        nonisolated(unsafe) let fertig = completionHandler
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated { AppState.shared.mitteilungGeoeffnet(typ: f.typ, zahlungId: f.zahlungId, payoutId: f.payoutId) }
+            fertig()
+        }
     }
 }

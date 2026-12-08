@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// Abschnitt „Dein Studio“ im Konto: Einstellungen, rechtliche Lage, Fragebogen, Abrechnungen (nur Provision über Stripe),
-/// QR-Aufsteller (nur Inhaber), Bei Stripe ansehen (nur Inhaber, Stripe verbunden), Hilfe per WhatsApp.
+/// Bei Stripe ansehen (nur Inhaber, Stripe verbunden). Die WhatsApp-Adresse (whatsappURL) nutzen Konto-Hilfe und Werbung.
 struct StudioMehrAbschnitt: View {
     @Environment(AppState.self) private var app
+    @Environment(\.dynamicTypeSize) private var schrift
     @State private var mehr = StudioMehrStore.shared
     @State private var stripeLaedt = false
     @State private var fehler: String?
@@ -22,7 +23,7 @@ struct StudioMehrAbschnitt: View {
     var body: some View {
         Section {
             NavigationLink { EinstellungenView() } label: {
-                zeile(Texte.Mehr.einstellungen, Texte.Mehr.einstellungenText, "gearshape")
+                zeile(Texte.Mehr.einstellungen, s?.keineAnzahlung == true ? Texte.Mehr.einstellungenTextOhneAnzahlung : Texte.Mehr.einstellungenText, "gearshape")
             }
             NavigationLink { RechtView() } label: {
                 zeile(Texte.Mehr.recht, rechtUnter, "scale.3d")
@@ -37,12 +38,6 @@ struct StudioMehrAbschnitt: View {
                     zeile(Texte.Mehr.abrechnungen, nil, "doc.text")
                 }
             }
-            if istInhaber {
-                NavigationLink { AufstellerView() } label: {
-                    zeile(Texte.Mehr.aufsteller, Texte.Mehr.aufstellerText, "qrcode")
-                }
-                .accessibilityIdentifier("aufsteller")
-            }
             if istInhaber && s?.stripe?.verbunden == true {
                 Button {
                     stripeOeffnen()
@@ -54,15 +49,10 @@ struct StudioMehrAbschnitt: View {
                 }
                 .disabled(stripeLaedt)
             }
-            Link(destination: Self.whatsappURL) {
-                zeile(Texte.Mehr.hilfeWhatsapp, Texte.Mehr.hilfeWhatsappText, "message")
-            }
-            .accessibilityHint("Öffnet WhatsApp")
+            // WhatsApp-Hilfe steht jetzt im Abschnitt „Hilfe“ des Kontos (Abnahme 1.1, Nr. 16), der Absatz darunter ist weg
             if let fehler { FehlerZeile(text: fehler) }
         } header: {
-            Text(Texte.Mehr.abschnitt)
-        } footer: {
-            Text(Texte.Mehr.nichtInDerApp)
+            ListenKopf(Texte.Mehr.abschnitt)  // eigene Farbe statt System-Grau (DS-Audit: Kontrast knapp)
         }
         .task { await mehr.laden(wennAelterAls: 30) }
     }
@@ -72,14 +62,29 @@ struct StudioMehrAbschnitt: View {
         return Texte.Mehr.rechtOffen
     }
 
+    /// Bei Bedienungshilfe-Größen ohne Symbol: Titel und Unterzeile bündig links über die volle Breite,
+    /// sonst brechen Wörter wie „Einstellungen“ mitten im Wort (Symbol und Pfeil fressen Breite)
+    @ViewBuilder
     private func zeile(_ titel: String, _ unter: String?, _ symbol: String) -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(titel).foregroundStyle(Color.tfTinte)
-                if let unter { Text(unter).font(.dm(.footnote)).foregroundStyle(Color.tfLeise) }
+        let text = VStack(alignment: .leading, spacing: 2) {
+            Text(titel).foregroundStyle(Color.tfTinte)
+                .fixedSize(horizontal: false, vertical: true)
+            if let unter {
+                Text(unter).font(.dm(.footnote)).foregroundStyle(Color.tfLeise)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(Color.tfAkzent)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // Höchstens AX2: sonst brechen Wörter wie „Einstellungen“ mitten im Wort
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)  // ds-ok: Zeilentitel, Wortbruch vermeiden
+        if schrift.isAccessibilitySize {
+            text.accessibilityElement(children: .combine)
+        } else {
+            Label {
+                text
+            } icon: {
+                Image(systemName: symbol).foregroundStyle(Color.tfAkzent)
+            }
         }
     }
 

@@ -2,10 +2,9 @@ import XCTest
 
 /// Ende zu Ende im Simulator gegen den lokalen Server (dev/app-lokal.mjs, Code 123456, Inhaber studio@beispiel.test):
 /// Kasse (heute im Studio, Gebührenhinweis) → Zahlungsdetail (Nachweis als PDF) → Konto „Dein Studio“ → Einstellungen speichern →
-/// Recht lesen und bestätigen → Fragebogen absenden → QR-Aufsteller (Vorschau, dunkel, anfordern bzw. Stripe-Checkout) → Stripe ansehen.
+/// Recht lesen und bestätigen → Fragebogen absenden → kein QR-Aufsteller mehr → Stripe ansehen.
 /// Bildschirmfotos als Anhänge (b01-… ), Export mit `xcrun xcresulttool export attachments`.
-/// Server-Port: TEST_RUNNER_TF_UI_API=http://localhost:<port>. TEST_RUNNER_TF_UI_AUFSTELLER_KAUF=1, wenn der Server den Aufsteller
-/// verkauft (AUFSTELLER_PAKETE=einmal): Dann läuft der Stripe-Checkout im Nachbau.
+/// Server-Port: TEST_RUNNER_TF_UI_API=http://localhost:<port>.
 @MainActor
 final class StudioMehrUITests: XCTestCase {
     private var praefix = ""
@@ -32,7 +31,7 @@ final class StudioMehrUITests: XCTestCase {
         let schicken = app.buttons["Code schicken"]
         XCTAssertTrue(schicken.waitForExistence(timeout: 15))
         schicken.tap()
-        let code = app.textFields["6-stelliger Code"]
+        let code = app.textFields["Code mit 6 Ziffern"]
         XCTAssertTrue(code.waitForExistence(timeout: 10))
         code.tap()
         code.typeText("123456")
@@ -47,7 +46,7 @@ final class StudioMehrUITests: XCTestCase {
         // Sichtbar heißt auch: nicht unter der schwebenden Tab-Leiste
         let leiste = app.tabBars.firstMatch
         let frei = { e.exists && e.isHittable && (!leiste.exists || e.frame.maxY < leiste.frame.minY - 4) }
-        for _ in 0..<versuche where !frei() { hoch ? app.swipeUp() : app.swipeDown() }
+        for _ in 0..<versuche where !frei() { hoch ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow) }  // langsam: ohne Schwung über die Zeile hinweg
     }
 
     /// Zeile mit Titel und Untertitel (VoiceOver liest „Titel, Untertitel“)
@@ -82,13 +81,22 @@ final class StudioMehrUITests: XCTestCase {
         XCTAssertTrue(heute.waitForExistence(timeout: 10), "Schalter „heute im Studio“ fehlt")
         for t in ["1", "2", "0"] { app.buttons[t].firstMatch.tap() }
         foto("b01-kasse-heute-gebuehr")
-        XCTAssertTrue(app.staticTexts["gebuehr-hinweis"].waitForExistence(timeout: 10), "Gebührenhinweis fehlt")
+        XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.waitForExistence(timeout: 10), "Gebührenhinweis fehlt")
 
         // Zahlungsdetail: Nachweis als PDF teilen
         if !kurz {
             app.tabBars.buttons["Zahlungen"].tap()
+            // Unabhängig von der Reihenfolge (z. B. nach dem Rundgang mit neuen Links): erst über die Suche, sonst scrollen
             let bezahlt = app.staticTexts["Jonas Beispiel"].firstMatch
-            XCTAssertTrue(bezahlt.waitForExistence(timeout: 10))
+            let suche = app.searchFields.firstMatch
+            if !suche.waitForExistence(timeout: 3) { app.collectionViews.firstMatch.swipeDown() }
+            if suche.waitForExistence(timeout: 5) {
+                suche.tap()
+                suche.typeText("Jonas")
+            } else {
+                bisSichtbar(app, bezahlt)
+            }
+            XCTAssertTrue(bezahlt.waitForExistence(timeout: 10), "Zahlung von Jonas Beispiel nicht gefunden")
             bezahlt.tap()
             let nachweis = app.buttons["nachweis-pdf"]
             bisSichtbar(app, nachweis)
@@ -110,16 +118,17 @@ final class StudioMehrUITests: XCTestCase {
         // Konto: Abschnitt „Dein Studio“
         app.tabBars.buttons["Konto"].tap()
         let einst = zeile(app, "Einstellungen")
-        bisSichtbar(app, einst)
+        // SE mit größter Schrift: das Konto ist sehr lang, 8 Wischer reichen nicht
+        bisSichtbar(app, einst, versuche: 25)
         XCTAssertTrue(einst.waitForExistence(timeout: 10), "Abschnitt „Dein Studio“ fehlt")
         foto("b03-konto-dein-studio")
         // Kleine Schritte (ein ganzer Wisch springt über den Abschnitt hinweg)
-        let whatsapp = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Hilfe per WhatsApp")).firstMatch
+        let whatsapp = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "WhatsApp schreiben")).firstMatch
         let liste = app.collectionViews.firstMatch
         for _ in 0..<8 where !(whatsapp.exists && whatsapp.isHittable && whatsapp.frame.maxY < app.tabBars.firstMatch.frame.minY - 4) {
             liste.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 0.05, thenDragTo: liste.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
         }
-        XCTAssertTrue(whatsapp.exists, "Hilfe per WhatsApp fehlt")
+        XCTAssertTrue(whatsapp.exists, "WhatsApp-Hilfe fehlt")
         foto("b03b-konto-dein-studio-unten")
 
         // Einstellungen: Ausweich-Anzahlung an, speichern
@@ -153,7 +162,11 @@ final class StudioMehrUITests: XCTestCase {
         foto("b07-recht-lesen")
         app.buttons["Fertig"].tap()
         let bestaetigen = app.buttons["recht-bestaetigen"]
-        if bestaetigen.waitForExistence(timeout: 3) {
+        // SE/größte Schrift: der Knopf liegt unter der sichtbaren Fläche, ist aber da, solange noch nicht bestätigt
+        var knopfDa = bestaetigen.waitForExistence(timeout: 3)
+        let schonBestaetigt = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gelesen und bestätigt")).firstMatch
+        for _ in 0..<10 where !knopfDa && !schonBestaetigt.exists { app.swipeUp(velocity: .slow); knopfDa = bestaetigen.exists }
+        if knopfDa {
             // Ohne Häkchen: Hinweis
             bisSichtbar(app, bestaetigen)
             bestaetigen.tap()
@@ -163,9 +176,12 @@ final class StudioMehrUITests: XCTestCase {
             foto("b07b-recht-bestaetigen")
             bestaetigen.tap()
         }
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Gelesen und bestätigt")).firstMatch.waitForExistence(timeout: 10)
-                      || app.otherElements.containing(NSPredicate(format: "label BEGINSWITH %@", "Gelesen und bestätigt")).firstMatch.exists,
-                      "Bestätigung fehlt")
+        let gelesen = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Gelesen und bestätigt")).firstMatch
+        // SE/große Schrift: die Bestätigung steht außerhalb des sichtbaren Bereichs
+        var bestaetigt = gelesen.waitForExistence(timeout: 10)
+        for _ in 0..<12 where !bestaetigt { app.swipeUp(velocity: .slow); bestaetigt = gelesen.exists }
+        for _ in 0..<12 where !bestaetigt { app.swipeDown(velocity: .slow); bestaetigt = gelesen.exists }
+        XCTAssertTrue(bestaetigt, "Bestätigung fehlt")
         foto("b08-recht-bestaetigt")
         zurueck(app)
 
@@ -178,51 +194,19 @@ final class StudioMehrUITests: XCTestCase {
         foto("b09-fragebogen")
         bisSichtbar(app, senden, versuche: 25)
         senden.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Danke, gespeichert")).firstMatch.waitForExistence(timeout: 10),
-                      "Fragebogen ohne Rückmeldung")
+        let danke = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Danke, gespeichert")).firstMatch
+        // Bei sehr großer Schrift steht die Rückmeldung außerhalb des sichtbaren Bereichs: erst warten, dann suchen
+        var gefunden = danke.waitForExistence(timeout: 10)
+        for _ in 0..<12 where !gefunden { app.swipeDown(); gefunden = danke.exists }
+        for _ in 0..<12 where !gefunden { app.swipeUp(); gefunden = danke.exists }
+        XCTAssertTrue(gefunden, "Fragebogen ohne Rückmeldung")
         foto("b10-fragebogen-gesendet")
         zurueck(app)
 
         if kurz { return }
 
-        // QR-Aufsteller: dunkles Holz, Vorschau, bestellen
-        let aufsteller = app.buttons["aufsteller"]
-        bisSichtbar(app, aufsteller)
-        aufsteller.tap()
-        XCTAssertTrue(app.segmentedControls.buttons["Dunkel"].waitForExistence(timeout: 15), "Aufsteller lädt nicht")
-        foto("b11-aufsteller-hell")
-        app.segmentedControls.buttons["Dunkel"].tap()
-        foto("b12-aufsteller-dunkel")
-        app.segmentedControls.buttons["Dein Logo"].tap()
-        XCTAssertTrue(app.buttons["logo-waehlen"].waitForExistence(timeout: 5))
-        foto("b13-aufsteller-logo-feld")
-        app.segmentedControls.buttons["Studioname"].tap()
-        let bestellen = app.buttons["aufsteller-bestellen"]
-        bisSichtbar(app, bestellen)
-        XCTAssertTrue(bestellen.waitForExistence(timeout: 5))
-        foto("b14-aufsteller-bestellen")
-        bestellen.tap()
-        let kauf = ProcessInfo.processInfo.environment["TF_UI_AUFSTELLER_KAUF"] == "1"
-        let ja = app.alerts.buttons[kauf ? "Weiter zur Bezahlung" : "Anfordern"]
-        XCTAssertTrue(ja.waitForExistence(timeout: 5), "Rückfrage vor der Bestellung fehlt")
-        foto("b15-aufsteller-frage")
-        ja.tap()
-        if kauf {
-            // Stripe-Checkout (Nachbau) in der Safari-Ansicht: bezahlen, dann „Fertig“ → App prüft
-            let bezahlen = app.buttons.containing(NSPredicate(format: "label CONTAINS[c] %@", "Bezahlen")).firstMatch
-            XCTAssertTrue(bezahlen.waitForExistence(timeout: 20), "Checkout öffnet nicht")
-            foto("b16-aufsteller-checkout")
-            bezahlen.tap()
-            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "Tattoofin-App")).firstMatch.waitForExistence(timeout: 20),
-                          "Rücksprung-Seite fehlt")
-            foto("b17-aufsteller-fertig-seite")
-            app.buttons["Fertig"].firstMatch.tap()
-        }
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Bestellt")).firstMatch.waitForExistence(timeout: 20)
-                      || app.otherElements.containing(NSPredicate(format: "label BEGINSWITH %@", "Bestellt")).firstMatch.exists,
-                      "Bestellung ohne Bestätigung")
-        foto("b18-aufsteller-bestellt")
-        zurueck(app)
+        // Den QR-Aufsteller aus Holz gibt es nicht mehr (seit 1.1)
+        XCTAssertFalse(app.buttons["aufsteller"].exists, "Zeile QR-Aufsteller ist noch da")
 
         // Bei Stripe ansehen (Safari-Ansicht)
         let stripe = zeile(app, "Bei Stripe ansehen")

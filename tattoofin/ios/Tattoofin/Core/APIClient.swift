@@ -20,7 +20,7 @@ struct APIFehler: Error, LocalizedError, Sendable, Equatable {
     /// Fehlerkörper des Servers lesen
     static func aus(status: Int, daten: Data) -> APIFehler {
         struct Koerper: Decodable { var error: String?; var code: String?; var restVersuche: Int?; var felder: [String]? }
-        let k = try? JSONDecoder().decode(Koerper.self, from: daten)
+        let k = try? JSONDecoder().decode(Koerper.self, from: daten)  // ds-ok: Fehlertext vom Server ist optional, sonst Standardmeldung
         let text = k?.error?.isEmpty == false ? k!.error! : (status >= 500 ? Texte.Fehler.server : Texte.Fehler.unbekannt)
         return APIFehler(status: status, meldung: text, code: k?.code, restVersuche: k?.restVersuche, felder: k?.felder)
     }
@@ -63,7 +63,10 @@ actor APIClient {
 
     /// Basis-URL: Startargument -TFApiBase <url> (für Tests) → Info.plist TFApiBasis (Debug localhost, Release tattoofin.de)
     static func basisURL() -> URL {
+        #if DEBUG
+        // Nur in Test-Builds: Im App-Store-Build lässt sich die Server-Adresse nicht per Startargument umbiegen (Abnahme 1.1, Runde 4)
         if let arg = UserDefaults.standard.string(forKey: "TFApiBase"), let u = URL(string: arg), u.scheme != nil { return u }
+        #endif
         if let s = Bundle.main.object(forInfoDictionaryKey: "TFApiBasis") as? String, let u = URL(string: s), u.scheme != nil { return u }
         #if DEBUG
         return URL(string: "http://localhost:8888")!
@@ -229,9 +232,10 @@ extension APIClient {
         try await senden("GET", "api/portal/gutschein-code", query: [URLQueryItem(name: "t", value: token)])
     }
 
-    func gutscheinEinloesen(_ id: String, notiz: String?) async throws -> Zahlung {
-        struct B: Encodable, Sendable { let notiz: String? }
-        return try await senden("POST", "api/portal/gutschein/\(id)/einloesen", body: B(notiz: notiz))
+    /// betrag nur bei teilbaren Gutscheinen (Euro-Text wie „12,50“); ohne betrag löst der Server den ganzen Rest ein
+    func gutscheinEinloesen(_ id: String, notiz: String?, betrag: String? = nil) async throws -> Zahlung {
+        struct B: Encodable, Sendable { let notiz: String?; let betrag: String? }
+        return try await senden("POST", "api/portal/gutschein/\(id)/einloesen", body: B(notiz: notiz, betrag: betrag))
     }
 
     func gutscheinEinloesungZuruecknehmen(_ id: String) async throws -> Zahlung {
