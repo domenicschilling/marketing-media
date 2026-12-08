@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { CFG, SECRETS, aboGesperrt, ZUGANG_GESPERRT_TEXT } from "./config.mjs";
 import { json, clean, clientIp, now, HttpError } from "./util.mjs";
 import { store, getStudio, normEmail, zaehleAtomar, belegePlatz, log, studiosPerEmail, AKTIV } from "./store.mjs";
-import { sign } from "./auth.mjs";
+import { sign, istAdminEmail } from "./auth.mjs";
 import { notify, notifyAdmin } from "./domain.mjs";
 import { mails } from "./emails.mjs";
 import { geraetAnlegen, rolleFuer } from "./app-geraete.mjs";
@@ -178,5 +178,7 @@ export async function geraetFertig(s, email, gd) {
   await log("app-anmeldung", { studioId: s.id, geraetId: geraet.id, platform: geraet.platform, rolle });
   // Hinweis an die Hauptadresse (Demo-Studio: notify schickt nichts)
   await notify(s, mails.appNeuesGeraet(s, { name: geraet.name, email: geraet.email, modell: geraet.modell }));
-  return { token, geraet: { id: geraet.id, name: geraet.name, platform: geraet.platform, rolle }, studio: { id: s.id, firma: s.firma, ort: s.ort || "" } };
+  // admin: Inhaber-Gerät mit Admin-Adresse (ADMIN_EMAILS) → die App zeigt den Admin-Bereich (/api/admin/* mit demselben Token, auth.mjs isAdmin)
+  const admin = rolle === "inhaber" && istAdminEmail(email);
+  return { token, geraet: { id: geraet.id, name: geraet.name, platform: geraet.platform, rolle }, studio: { id: s.id, firma: s.firma, ort: s.ort || "", ...(admin ? { admin: true } : {}) }, ...(admin ? { admin: true } : {}) };
 }

@@ -46,3 +46,11 @@ body.kunde{padding-bottom:30px}
 .raten-schritte li{background:#fff;border:2px solid var(--ink);border-radius:12px;padding:8px 6px;text-align:center;font-weight:700;font-size:13.5px;line-height:1.25}
 .raten-schritte span{display:grid;place-items:center;width:26px;height:26px;margin:0 auto 4px;border-radius:50%;background:var(--ink);color:var(--yellow);font:400 15px/1 var(--head)}
 @media (max-width:380px){.raten-schritte{grid-template-columns:1fr}.raten-schritte li{display:flex;align-items:center;gap:8px;text-align:left}.raten-schritte span{margin:0}}
+/* Trinkgeld auf der Zahlseite eines Zahlungslinks (App 1.2) */
+.tg{margin:0 0 14px}
+.tg>b{display:block;margin:0 0 8px}
+.tg .seg{border-radius:16px}
+.tg .seg span{border-radius:12px;padding:8px 4px;line-height:1.2}
+.tg .seg small{display:block;font-weight:500;font-size:12.5px;opacity:.85}
+.tg-eigen input{font-size:32px!important}
+.tg-summe{margin:6px 0 0;font-size:16px}

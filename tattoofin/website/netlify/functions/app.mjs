@@ -21,6 +21,9 @@
 //                                     Ausnahme bis Apple 1.0 freigegeben hat (Entscheidung Domenic 16.11.2026): Prüf-Studios (Demo/Review,
 //                                     Apple-Sandbox, Review-Adressen; domain.mjs istAufstellerPruefStudio) → 200 { aufsteller } wie früher (nur Inhaber).
 //   GET    /api/app/start            Einrichtungs-Checkliste für die App (ohne Paket/Preis; manuelle Punkte per POST /api/portal/checkliste)
+//                                     App 1.2: zusätzlich admin: true für Inhaber mit Admin-Adresse (dann gehen /api/admin/* mit demselben Token)
+//   App 1.2 (08.12.2026, _lib/app-kasse.mjs): GET /api/app/heute · POST /api/app/zahlung/:id/erinnert · GET /api/app/bericht?monat=YYYY-MM[&format=csv]
+//                                     POST /api/app/gutschein-bar · POST /api/app/terminal/token · POST /api/app/terminal/zahlung
 //   Code-Prüfung, Grenzen und Geräte-Anlage gemeinsam in _lib/app-code.mjs
 // Grenzen (atomar, store.zaehleAtomar/belegePlatz: jeder Versuch belegt einen eigenen Platz, parallele Anfragen zählen richtig):
 // Code-Mails 3 pro Adresse in 15 Min., 10 pro Adresse und Tag, 20 pro IP und Stunde; Anmelde-Versuche 30 pro IP und Stunde,
@@ -45,6 +48,8 @@ import { aj, fehler, hash, T, reviewFuer, codeIpErlaubt, codeAdresseErlaubt, akt
 import { appRegistrierungRoute } from "./_lib/app-registrierung.mjs";
 import { werbungFuer, werbungMitKlarna, AUFSTELLER_ENTFALLEN, aufstellerFuerPruefApp } from "./_lib/werbung.mjs";
 import { zahlungenVon } from "./_lib/store.mjs";
+import { heute, erinnert, bericht, gutscheinBar, terminalToken, terminalZahlung } from "./_lib/app-kasse.mjs";
+import { appAdminEmail } from "./_lib/auth.mjs";
 
 const berlinTag = (ms) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
 
@@ -228,7 +233,7 @@ async function startDaten(s, ich) {
     { id: "werbung", ok: Boolean(c.werbung), titel: "Ersten Instagram-Beitrag posten", text: klarna ? "Fertige Bilder und ein Video unter Werbung." : "Zum Beispiel mit dem QR-Code deiner Zahlseite unter Werbung.", ziel: "werbung", manuell: "werbung" },
   ].map((p) => ({ ...p, darf: !p.nurInhaber || ich.rolle === "inhaber" }));
   const fertig = punkte.filter((p) => p.ok).length;
-  return { checkliste: { punkte, fertig, gesamt: punkte.length, alleErledigt: fertig === punkte.length }, rolle: ich.rolle };
+  return { checkliste: { punkte, fertig, gesamt: punkte.length, alleErledigt: fertig === punkte.length }, rolle: ich.rolle, ...(appAdminEmail(s) ? { admin: true } : {}) };
 }
 
 // ---------------------------------------------------------------- Verteiler
@@ -343,6 +348,14 @@ async function route(req, context) {
   // Werbung + Hilfe (Inhaber und Team: beide posten für das Studio)
   if (bereich === "werbung" && !sub && m === "GET") return aj(werbungFuer(s));
   if (bereich === "start" && !sub && m === "GET") return aj(await startDaten(s, ich));
+
+  // Kasse (App 1.2): Heute, Erinnern (nur vermerken), Monatsbericht, Gutschein bar, Tap to Pay
+  if (bereich === "heute" && !sub && m === "GET") return aj(await heute(s));
+  if (bereich === "zahlung" && sub && teile[2] === "erinnert" && teile.length === 3 && m === "POST") return erinnert(s, sub);
+  if (bereich === "bericht" && !sub && m === "GET") return bericht(s, url);
+  if (bereich === "gutschein-bar" && !sub && m === "POST") return gutscheinBar(s, await body(req));
+  if (bereich === "terminal" && sub === "token" && m === "POST") return terminalToken(s);
+  if (bereich === "terminal" && sub === "zahlung" && m === "POST") return terminalZahlung(s, await body(req));
   // Prüf-Studios (App-Prüfung bei Apple): Aufsteller-Vorschau wie früher, ohne Preis. Nur bis Apple 1.0 freigegeben hat, dann entfernen
   // (Entscheidung Domenic 16.11.2026).
   if (bereich === "aufsteller" && !sub && m === "GET" && istAufstellerPruefStudio(s)) {

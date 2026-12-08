@@ -63,9 +63,12 @@ export function createSim({ load, save, pageBase, webhook }) {
     return out;
   }
 
+  // pm: card | klarna | apple_pay | google_pay (Karte mit Wallet, wie bei Stripe) | card_present (Tap to Pay / Stripe Terminal)
+  const pmDetails = (pm) => (["apple_pay", "google_pay"].includes(pm) ? { type: "card", card: { brand: "visa", last4: "4242", wallet: { type: pm } } }
+    : pm === "card_present" ? { type: "card_present", card_present: { brand: "visa", last4: "4242", read_method: "contactless_emv" } } : { type: pm });
   function charge(db, { amount, pm, fee, ziel }) {
     return {
-      id: rid("ch"), payment_method_details: { type: pm }, application_fee: fee ? rid("fee") : null, amount,
+      id: rid("ch"), payment_method_details: pmDetails(pm), application_fee: fee ? rid("fee") : null, amount,
       transfer: ziel ? rid("tr") : null, balance_transaction: { id: rid("txn"), fee: gebuehr(amount, pm) },
     };
   }
@@ -99,6 +102,17 @@ export function createSim({ load, save, pageBase, webhook }) {
         db.accountSessions.push({ account: p.account, components: p.components || {} });
         return as;
       }
+      // Stripe Terminal (Tap to Pay, App 1.2): Location und Connection Token je Konto (Stripe-Account-Header bzw. Plattform)
+      if (res1 === "terminal" && id1 === "locations" && method === "POST") {
+        db.terminalLocations = db.terminalLocations || {};
+        const l = { id: rid("tml"), object: "terminal.location", display_name: p.display_name, address: p.address || {}, metadata: p.metadata || {}, account: account || null };
+        db.terminalLocations[l.id] = l;
+        return done(l);
+      }
+      if (res1 === "terminal" && id1 === "connection_tokens" && method === "POST") {
+        if (p.location && db.terminalLocations?.[p.location]?.account !== (account || null)) throw new SimFehler(400, "No such location: " + p.location);
+        return { object: "terminal.connection_token", secret: rid("pst_test"), location: p.location || null, account: account || null };
+      }
       if (res1 === "payment_intents") {
         if (method === "POST" && !id1) {
           const ziel0 = account || p.on_behalf_of || p.transfer_data?.destination;
@@ -108,6 +122,7 @@ export function createSim({ load, save, pageBase, webhook }) {
             payment_method_types: p.payment_method_types || ["card"], description: p.description, metadata: p.metadata || {}, receipt_email: p.receipt_email,
             application_fee_amount: p.application_fee_amount ? Number(p.application_fee_amount) : null, on_behalf_of: p.on_behalf_of || null,
             transfer_data: p.transfer_data || null, transfer_group: p.transfer_group || null, account: account || null, refunded: 0,
+            capture_method: p.capture_method || "automatic",
           };
           pi.client_secret = pi.id + "_secret_" + crypto.randomBytes(6).toString("hex");
           db.paymentIntents[pi.id] = pi;
@@ -154,7 +169,8 @@ export function createSim({ load, save, pageBase, webhook }) {
         s.url = `${pageBase}/pay/${s.id}`;
         if (s.mode === "payment" || s.mode === "subscription") {
           const li = p.line_items[0];
-          const net = Number(li.price_data.unit_amount);
+          // Mehrere Posten (z. B. Trinkgeld als zweiter Posten, App 1.2): Summe aller Posten
+          const net = [].concat(p.line_items).reduce((a, x) => a + Number(x.price_data.unit_amount) * (Number(x.quantity) || 1), 0);
           s.amount_total = li.tax_rates ? Math.round(net * 1.19) : net;
           // Testwoche (wie Stripe): Abo mit trial_period_days → heute 0 €
           if (s.mode === "subscription" && (Number(s.subscription_data?.trial_period_days) > 0 || Number(s.subscription_data?.trial_end) > Date.now() / 1000)) s.amount_total = 0;
@@ -243,7 +259,7 @@ export function createSim({ load, save, pageBase, webhook }) {
   function bezahle(db, emit, pi, pm) {
     const ziel = pi.transfer_data?.destination;
     pi.status = "succeeded";
-    pi.payment_method_types = [pm];
+    pi.payment_method_types = [pmDetails(pm).type];
     pi.latest_charge = charge(db, { amount: pi.amount, pm, fee: pi.application_fee_amount, ziel });
     // Wie live bei Klarna: Transfer, Plattformgebühr und Gebühr hängt Stripe erst später an (Schalter /mock/klarna-verzoegert, danach /mock/nachtragen/<pi>)
     if (db.sim_klarna_verzoegert && pm === "klarna" && ziel) {
@@ -344,7 +360,7 @@ export function createSim({ load, save, pageBase, webhook }) {
         if (!pi || pi.client_secret !== form.client_secret) return { status: 404, json: { error: "Zahlung nicht gefunden" } };
         if (pi.status === "succeeded") return { json: { status: pi.status } };
         if (form.pm === "abgelehnt") { emit("payment_intent.payment_failed", { ...pi, last_payment_error: { message: "Karte abgelehnt (Simulation)" } }, pi.account || undefined); return { status: 402, json: { error: "Deine Karte wurde abgelehnt (Simulation)." } }; }
-        bezahle(db, emit, pi, form.pm === "klarna" ? "klarna" : "card");
+        bezahle(db, emit, pi, ["klarna", "apple_pay", "google_pay"].includes(form.pm) ? form.pm : "card");
         emit("payment_intent.succeeded", pi, pi.account || undefined);
         return { json: { status: pi.status } };
       });
@@ -398,6 +414,14 @@ export function createSim({ load, save, pageBase, webhook }) {
         if (!acc && status === "won") emit("charge.dispute.funds_reinstated", { ...d, status }, acc);
         emit("charge.dispute.closed", { ...d, status }, acc);
         return { ok: true };
+      }
+      // Tap to Pay: Karte am Handy des Studios vorgehalten → PaymentIntent (card_present) bezahlt + payment_intent.succeeded   POST /mock/terminal-zahlen/<pi>
+      if (art === "terminal-zahlen") {
+        const pi = db.paymentIntents[id];
+        if (!pi || ![].concat(pi.payment_method_types || []).includes("card_present")) return { error: "Kein Terminal-PaymentIntent" };
+        bezahle(db, emit, pi, "card_present");
+        emit("payment_intent.succeeded", pi, pi.account || undefined);
+        return { ok: true, status: pi.status };
       }
       if (art === "webhooks") { db.sim_webhooks_aus = query.get("an") !== "1"; return { ok: true, webhooksAus: db.sim_webhooks_aus }; }
       if (art === "session-fehler") { db.accounts[id].sim_session_fehler = query.get("stufe") || "voll"; return { ok: true }; }

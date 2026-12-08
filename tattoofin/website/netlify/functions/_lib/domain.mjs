@@ -24,7 +24,16 @@ export const STATUS = {
   abgebrochen: "Abgebrochen",
 };
 
-export const ZAHLART = { card: "Karte", klarna: "Klarna (Raten / später bezahlen)", sepa_debit: "SEPA-Lastschrift", paypal: "PayPal", link: "Link", apple_pay: "Apple Pay", google_pay: "Google Pay" };
+export const ZAHLART = { card: "Karte", klarna: "Klarna (Raten / später bezahlen)", sepa_debit: "SEPA-Lastschrift", paypal: "PayPal", link: "Link", apple_pay: "Apple Pay", google_pay: "Google Pay", tap_to_pay: "Tap to Pay", bar: "Bar" };
+// Zahlart aus dem Charge (App 1.2): Karte mit Wallet → apple_pay / google_pay, Karte am Gerät (Stripe Terminal, Tap to Pay) → tap_to_pay
+export function zahlartAusCharge(charge, pi) {
+  const d = charge?.payment_method_details || {};
+  if (d.type === "card_present" || d.type === "interac_present") return "tap_to_pay";
+  if (d.type === "card" && ["apple_pay", "google_pay"].includes(d.card?.wallet?.type)) return d.card.wallet.type;
+  return d.type || pi?.payment_method_types?.[0] || "";
+}
+// Was der Kunde insgesamt zahlt: Betrag + freiwilliges Trinkgeld (App 1.2). Trinkgeld geht zu 100 % an das Studio (keine Provision darauf).
+export const gesamtCent = (z) => (Number(z?.betragCent) || 0) + (Number(z?.trinkgeldCent) || 0);
 
 // Demo-Studios (App-Review, s.demo) bekommen nie Mails – auch nicht ihre „Kunden“.
 export async function notify(studio, mail, to) {
@@ -330,7 +339,8 @@ export async function checkoutFuer(studio, z, { nurKarte = false, extra = null, 
   const meta = { tattoofinZahlung: z.id, studioId: studio.id, ...(z.art === "gutschein" ? { typ: "gutschein" } : {}) };
   const opts = plattform ? {} : { account: studio.stripe.accountId };
   const zahlarten = zahlartenFuer(z, { nurKarte, studio });
-  const durch = durchFee(direkt, fee, z.betragCent, zahlarten);
+  // Stripe-Gebühr fällt auf den ganzen Zahlbetrag an (inkl. Trinkgeld); die Provision (fee) nur auf den Betrag ohne Trinkgeld
+  const durch = durchFee(direkt, fee, gesamtCent(z), zahlarten);
   const artikel = artikelText(studio, z);
   // Kunde vorab anlegen (Name + E-Mail vorausgefüllt). Klappt das nicht, sammelt Checkout die Angaben selbst.
   let customer = z.stripeCustomerId;
@@ -347,7 +357,8 @@ export async function checkoutFuer(studio, z, { nurKarte = false, extra = null, 
     : "";
   const params = {
     mode: "payment", locale: "de", client_reference_id: z.id, payment_method_types: zahlarten,
-    line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: z.betragCent, product_data: artikel } }],
+    line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: z.betragCent, product_data: artikel } },
+      ...(z.trinkgeldCent > 0 && z.art !== "gutschein" ? [{ quantity: 1, price_data: { currency: "eur", unit_amount: z.trinkgeldCent, product_data: { name: `Trinkgeld für ${studio.firma}`.slice(0, 200), description: "Freiwillig, geht vollständig an das Studio" } } }] : [])],
     ...(customer ? { customer, customer_update: { name: "auto", address: "auto" } } : { customer_email: z.email || undefined, customer_creation: "always" }),
     billing_address_collection: "required",
     phone_number_collection: { enabled: true },
@@ -447,11 +458,12 @@ export async function bezahlfeldFuer(studio, z) {
   const fee = plattformgebuehr(z.betragCent, studio);
   const meta = { tattoofinZahlung: z.id, studioId: studio.id };
   // Bestehenden, noch offenen PaymentIntent wiederverwenden (Kunde lädt die Seite neu), sonst neu anlegen
-  if (z.paymentIntentId && z.clientSecret && z.betragFuerPi === z.betragCent) {
+  const summe = gesamtCent(z);
+  if (z.paymentIntentId && z.clientSecret && z.betragFuerPi === summe) {
     return { clientSecret: z.clientSecret, stripeAccount: plattform ? null : studio.stripe.accountId, zahlarten: zahlartenFuer(z, { studio }) };
   }
-  const piParams = (arten, durch = durchFee(direkt, fee, z.betragCent, arten)) => ({
-    amount: z.betragCent, currency: "eur", payment_method_types: arten,
+  const piParams = (arten, durch = durchFee(direkt, fee, summe, arten)) => ({
+    amount: summe, currency: "eur", payment_method_types: arten,
     description: `${artikelText(studio, z).name} · ${z.kunde || "Kunde"}`.slice(0, 500),
     receipt_email: z.email || undefined, metadata: z.art === "gutschein" ? { ...meta, typ: "gutschein" } : meta,
     ...(plattform ? { ...feeFeld(fee), on_behalf_of: studio.stripe.accountId, transfer_data: { destination: studio.stripe.accountId }, transfer_group: z.id }
@@ -460,22 +472,69 @@ export async function bezahlfeldFuer(studio, z) {
   const piOpts = (schluessel) => ({ idempotencyKey: schluessel, ...(plattform ? {} : { account: studio.stripe.accountId }) });
   let pi;
   const arten = zahlartenFuer(z, { studio });
-  try { pi = await stripe("POST", "/payment_intents", piParams(arten), piOpts(`pi-${z.id}-${z.betragCent}-${arten.join("")}${z.kassenRunde ? "-r" + z.kassenRunde : ""}`)); }
+  try { pi = await stripe("POST", "/payment_intents", piParams(arten), piOpts(`pi-${z.id}-${summe}-${arten.join("")}${z.kassenRunde ? "-r" + z.kassenRunde : ""}`)); }
   catch (e) {
     if (!zahlartAbgelehnt(e) || arten.join() === "card") throw e;
     await zahlartFehlt(studio, z, e);
-    pi = await stripe("POST", "/payment_intents", piParams(["card"]), piOpts(`pi-karte-${z.id}-${z.betragCent}${z.kassenRunde ? "-r" + z.kassenRunde : ""}`));
+    pi = await stripe("POST", "/payment_intents", piParams(["card"]), piOpts(`pi-karte-${z.id}-${summe}${z.kassenRunde ? "-r" + z.kassenRunde : ""}`));
   }
   z.paymentIntentId = pi.id;
   z.clientSecret = pi.client_secret;
-  z.betragFuerPi = z.betragCent;
+  z.betragFuerPi = summe;
   z.abwicklung = plattform ? "plattform" : direkt ? "direkt" : "studio";
   z.weg = "bezahlfeld";
   z.gebuehrNettoCent = fee.nettoCent;
   z.gebuehrBruttoCent = fee.bruttoCent;
-  z.stripeGebuehrDurchCent = durchFee(direkt, fee, z.betragCent, pi.payment_method_types || arten);
+  z.stripeGebuehrDurchCent = durchFee(direkt, fee, summe, pi.payment_method_types || arten);
   await saveZahlung(z);
   return { clientSecret: pi.client_secret, stripeAccount: plattform ? null : studio.stripe.accountId, zahlarten: arten };
+}
+
+// Tap to Pay (Stripe Terminal, App 1.2): Konto für Terminal-Aufrufe (Connection Token, Location, PaymentIntent). Gleiche Abwicklung wie
+// das Bezahlfeld: Provision über das Plattformkonto → Plattform (on_behalf_of + transfer_data), sonst Direct Charge auf dem Studio-Konto.
+export const terminalOpts = (studio) => (plattformKassiert(studio) ? {} : { account: studio.stripe.accountId });
+
+// Terminal-Location des Studios (Stripe verlangt sie für Tap to Pay). Einmal anlegen und merken; wechselt die Abwicklung (anderes Konto),
+// neu anlegen. Adresse = Adresse der Zahlseite.
+export async function terminalLocation(studio) {
+  const opts = terminalOpts(studio);
+  const konto = opts.account || "plattform";
+  if (studio.terminalLocationId && studio.terminalLocationKonto === konto) return studio.terminalLocationId;
+  const loc = await stripe("POST", "/terminal/locations", {
+    display_name: String(studio.firma || "Studio").slice(0, 100),
+    address: { line1: studio.strasse || "", city: studio.ort || "", postal_code: studio.plz || "", country: String(studio.land || "DE").toUpperCase() },
+    metadata: { studioId: studio.id },
+  }, { ...opts, idempotencyKey: `tml-${studio.id}-${konto}` });
+  studio.terminalLocationId = loc.id;
+  studio.terminalLocationKonto = konto;
+  await saveStudio(studio);
+  return loc.id;
+}
+
+// PaymentIntent für Tap to Pay (card_present, sofort abgebucht). Provision wie bei Zahlungslinks nur auf den Betrag ohne Trinkgeld.
+export async function terminalZahlungAnlegen(studio, z) {
+  if (!darfKassieren(studio)) throw new HttpError(409, "Dein Zugang kann gerade keine Zahlungen annehmen.", "nicht_kassieren");
+  const plattform = plattformKassiert(studio);
+  const direkt = direktCharge(studio);
+  const fee = plattformgebuehr(z.betragCent, studio);
+  const summe = gesamtCent(z);
+  const durch = durchFee(direkt, fee, summe, ["card"]);
+  const pi = await stripe("POST", "/payment_intents", {
+    amount: summe, currency: "eur", payment_method_types: ["card_present"], capture_method: "automatic",
+    description: `${artikelText(studio, z).name} · ${z.kunde || "Kunde"}`.slice(0, 500),
+    metadata: { tattoofinZahlung: z.id, studioId: studio.id, quelle: "tap_to_pay" },
+    ...(plattform ? { ...feeFeld(fee), on_behalf_of: studio.stripe.accountId, transfer_data: { destination: studio.stripe.accountId }, transfer_group: z.id }
+      : direkt ? feeFeld(durch ? { bruttoCent: durch } : fee) : {}),
+  }, { ...terminalOpts(studio), idempotencyKey: `pi-ttp-${z.id}-${summe}` });
+  z.paymentIntentId = pi.id;
+  z.betragFuerPi = summe;
+  z.abwicklung = plattform ? "plattform" : direkt ? "direkt" : "studio";
+  z.weg = "terminal";
+  z.gebuehrNettoCent = fee.nettoCent;
+  z.gebuehrBruttoCent = fee.bruttoCent;
+  z.stripeGebuehrDurchCent = durch || 0;
+  await saveZahlung(z);
+  return pi;
 }
 
 const objId = (x) => (x && typeof x === "object" ? x.id : x || "");
@@ -600,7 +659,7 @@ async function zahlungBezahltAusfuehren(z, account) {
   let pi = null;
   try { pi = await stripe("GET", `/payment_intents/${z.paymentIntentId}`, { expand: ["latest_charge.balance_transaction"] }, { account }); } catch { /* Details optional */ }
   const charge = pi?.latest_charge && typeof pi.latest_charge === "object" ? pi.latest_charge : null;
-  z.zahlart = charge?.payment_method_details?.type || pi?.payment_method_types?.[0] || "";
+  z.zahlart = zahlartAusCharge(charge, pi);
   z.zahlartText = ZAHLART[z.zahlart] || z.zahlart;
   z.chargeId = charge?.id || "";
   z.applicationFeeId = objId(charge?.application_fee);
@@ -610,7 +669,7 @@ async function zahlungBezahltAusfuehren(z, account) {
   if (z.abwicklung === "plattform" && bt && typeof bt === "object") z.stripeGebuehrCent = bt.fee || 0;
   // Direct Charge: Stripe rechnet die Gebühr bei Konten, für die die Plattform die Gebühren trägt, mit der Plattform ab und weist sie auf dem
   // Studio-Konto evtl. nicht aus → dann Schätzung (nur für die Verrechnung bei Erstattungen, nicht für Geldflüsse)
-  if (z.abwicklung === "direkt") z.stripeGebuehrCent = (bt && typeof bt === "object" && bt.fee) || schaetzGebuehr(z.betragCent, z.zahlart);
+  if (z.abwicklung === "direkt") z.stripeGebuehrCent = (bt && typeof bt === "object" && bt.fee) || schaetzGebuehr(gesamtCent(z), z.zahlart);
   // Voraussichtlich verfügbar ab (nur wenn Stripe es schon liefert; bei Klarna erst später → dann beim Nachtragen)
   if (charge && z.abwicklung) { const va = await verfuegbarAbHolen(z, s, charge); if (va) z.verfuegbarAb = va; }
   z.status = "bezahlt";
@@ -639,7 +698,7 @@ export async function zahlungAbgleichen(s, z) {
   const account = kontoFuer(z, s);
   const opts = account ? { account } : {};
   try {
-    if (z.weg === "bezahlfeld" && z.paymentIntentId) {
+    if ((z.weg === "bezahlfeld" || z.weg === "terminal") && z.paymentIntentId) {
       const pi = await stripe("GET", `/payment_intents/${z.paymentIntentId}`, null, opts);
       if (pi.status === "succeeded") { await zahlungBezahlt(z, account); return true; }
       if (pi.status === "processing" && z.status !== "in_pruefung") { z.status = "in_pruefung"; await saveZahlung(z); }
@@ -697,7 +756,7 @@ export async function monatsabrechnung(monat, { dryRun = false } = {}) {
     const zahlungen = (await zahlungenVon(s.id)).filter((z) => ["bezahlt", "erstattet", "rueckgebucht"].includes(z.status) && (z.bezahltAm || "").slice(0, 7) === monat && (!umgestellt || provisionZahlung(z)));
     if (umgestellt && !zahlungen.length) continue;
     const positionen = zahlungen.map((z) => {
-      const betragCent = z.status === "rueckgebucht" ? 0 : z.betragCent - (z.erstattetCent || 0);
+      const betragCent = z.status === "rueckgebucht" ? 0 : gesamtCent(z) - (z.erstattetCent || 0);
       const provisionBruttoCent = provisionVerdient(z);
       return {
         zahlungId: z.id, datum: z.bezahltAm, kunde: z.kunde, beschreibung: z.beschreibung, art: z.art,

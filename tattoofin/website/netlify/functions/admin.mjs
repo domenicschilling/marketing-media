@@ -60,7 +60,7 @@ import { geraeteWiderrufen } from "./_lib/app-geraete.mjs";
 import { adminUebersicht } from "./_lib/admin-uebersicht.mjs";
 
 export default handler(async (req) => {
-  if (!isAdmin(req)) return fail("Nicht berechtigt", 401);
+  if (!(await isAdmin(req))) return fail("Nicht berechtigt", 401);
   const teile = new URL(req.url).pathname.replace(/^\/api\/admin\/?/, "").split("/").filter(Boolean);
   const [bereich, sid, aktion] = teile;
 

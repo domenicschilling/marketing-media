@@ -10,7 +10,8 @@
     "test:gutschein-chic": "node dev/gutschein-chic-test.mjs",
     "test:risikofrei-direkt": "node dev/risikofrei-direkt-test.mjs",
     "test:demo-reset": "node dev/demo-reset-test.mjs",
-    "test:gratismonat": "node dev/gratismonat-test.mjs"
+    "test:gratismonat": "node dev/gratismonat-test.mjs",
+    "test:app-1-2": "node dev/app-1-2-test.mjs"
   },
   "dependencies": {
     "@netlify/blobs": "^11.1.4",

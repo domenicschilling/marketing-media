@@ -183,7 +183,7 @@ export function nachrichtZahlung(z) {
   const wert = z.gutschein?.wertCent ? ` (Wert ${euro(z.gutschein.wertCent).replace(",00 €", " €")})` : "";
   const was = gutschein ? (z.gutschein?.aktion ? `Aktions-Gutschein Nr. ${z.gutschein.aktion.nr}${wert}` : z.gutschein?.empfaenger ? `Gutschein für ${z.gutschein.empfaenger}` : "Wertgutschein")
     : `${z.art === "anzahlung" || z.anzahlung ? "Anzahlung " : ""}${z.beschreibung || "Tattoo-Projekt"}`;
-  const text = `${euro(z.betragCent)} · ${was}`.slice(0, 160);
+  const text = `${euro(z.betragCent)}${z.trinkgeldCent > 0 ? ` + ${euro(z.trinkgeldCent)} Trinkgeld` : ""} · ${was}`.slice(0, 160);
   const vorname = String(z.kunde || "").trim().split(/\s+/)[0];
   return {
     titel: gutschein ? "Gutschein verkauft" : "Zahlung eingegangen", text, textMitName: vorname ? `${text} · ${vorname}`.slice(0, 180) : null,

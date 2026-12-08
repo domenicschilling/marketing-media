@@ -2,7 +2,10 @@
 import { CFG, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, istApple, appleCfg, sandboxKasse, testKasse, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, jetzt } from "./config.mjs";
 import { anzahlungAus, hatUmstellungsangebot, connectUrl, darfKassieren, studioAdresseDa, anzahlungsbedingungen, eingebettet, klarnaFuer, klarnaDauerhaft, STATUS, hatGarantie } from "./domain.mjs";
 import { gutscheinStatus, gutscheinUrl, gutscheinWertCent, aktuellerWertCent } from "./gutschein.mjs";
+import { appAdminEmail } from "./auth.mjs";
 
+// Trinkgeld-Einstellung des Studios (Standard an)
+export const trinkgeldAn = (s) => s?.trinkgeld !== false;
 export const zahlseite = (s) => `${CFG.siteUrl}/zahlen/${s.slug}`;
 // Kurzer Zahlungslink zum Teilen (seit 15.11.2026, mit Link-Vorschau, netlify/functions/teilen.mjs). /zahlung.html?z=<id> bleibt gültig.
 export const zahlungsLink = (id) => `${CFG.siteUrl}/z/${id}`;
@@ -18,6 +21,11 @@ export const fuerStudio = (z) => {
       // Für die iPhone-App (1.1, 23.11.2026): Teil-Einlösung möglich (POST /api/portal/gutschein/:id/einloesen { betrag }), Restwert
       teilbar: true, restCent: aktuellerWertCent(z) };
   }
+  // App 1.2: Trinkgeld und Gesamtpreis immer mitliefern (ältere Zahlungen: 0 bzw. null)
+  rest.trinkgeld = Boolean(z.trinkgeld);
+  rest.trinkgeldCent = z.trinkgeldCent || 0;
+  rest.gesamtpreisCent = z.gesamtpreisCent || null;
+  rest.erinnertAm = z.erinnertAm || null;
   return rest;
 };
 // Demo-Studio (App-Prüfung bei Apple): Stripe gilt als fertig eingerichtet (passt zu den Beispiel-Auszahlungen), keine Einrichtung
@@ -57,6 +65,10 @@ export const oeffentlich = (s) => ({
   ausweichAnzahlung: { an: Boolean(s.ausweichAnzahlung?.an) && !anzahlungAus(s), prozent: s.ausweichAnzahlung?.prozent || 30 },
   anzahlungAus: anzahlungAus(s),
   zahlartenHinweis: Boolean(s.zahlartenHinweis),
+  // App 1.2: Trinkgeld auf der Zahlseite der Zahlungslinks (Standard an; PATCH /api/portal/kontakt { trinkgeld })
+  trinkgeld: trinkgeldAn(s),
+  // App 1.2: Admin-Bereich in der App (nur mit App-Token eines Inhabers mit Admin-Adresse, auth.mjs appAdminEmail)
+  ...(appAdminEmail(s) ? { admin: true } : {}),
   umstellungAngebot: hatUmstellungsangebot(s) ? { monatNetto: s.umstellung.monatNetto,
     zugestimmtAm: s.umstellung.zustimmung?.monatNetto === s.umstellung.monatNetto ? s.umstellung.zustimmung.am || null : null } : null,
   altKonto: s.stripe?.altKonto ? { bis: s.stripe.altKonto.bis } : null,

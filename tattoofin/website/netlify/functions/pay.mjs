@@ -3,6 +3,8 @@
 //   GET  /api/pay?s=<studioSlug>               Infos zur Zahlseite des Studios (tattoofin.de/zahlen/<slug>)
 //   POST /api/pay { z, inhaltOk, bedingungen }                                       Zahlung für einen Zahlungslink starten
 //   POST /api/pay { s, betrag, kunde, email, beschreibung, sitzungen, anzahlung, inhaltOk, bedingungen }  Zahlung über die Zahlseite
+//   App 1.2 (Trinkgeld): Links mit trinkgeld: true zeigen Stufen 0 / 5 / 10 % / eigener Betrag. POST { z, …, trinkgeldCent } schlägt es auf den
+//   Zahlbetrag auf (Provision nur auf den Betrag ohne Trinkgeld). GET liefert zahlung.trinkgeld { stufen: [{ prozent, cent }], maxCent, cent }.
 // Antwort: { clientSecret, publishableKey, stripeAccount, simulation } → eingebettetes Bezahlfeld auf tattoofin.de
 //      oder { url } → Weiterleitung zum Stripe-Checkout (Standard live, solange TF_BEZAHLFELD nicht „an“ ist – siehe domain.mjs)
 // Absicherung fürs Studio (Rechtsprüfung durch Anwalt empfohlen): Der Kunde bestätigt vor dem Bezahlen per Häkchen den Inhalt
@@ -10,7 +12,7 @@
 import { CFG, BAUSTEINE_SIMULIERT, testKasse, endkundeZuText } from "./_lib/config.mjs";
 import { json, fail, body, clean, id, now, handler, isEmail, parseBetrag, euro, clientIp, datum } from "./_lib/util.mjs";
 import { getStudio, studioBy, zahlungBy, saveZahlung } from "./_lib/store.mjs";
-import { anzahlungAus, checkoutFuer, bezahlfeldFuer, darfKassieren, anzahlungsbedingungen, istAnzahlung, bezahlfeld, zahlungBezahlt, plattformKassiert, klarnaVersuch, zahlartenFuer, klarnaFuer, notify, zahlungAbgleichen, oeffentlicheAdresse } from "./_lib/domain.mjs";
+import { anzahlungAus, checkoutFuer, bezahlfeldFuer, darfKassieren, anzahlungsbedingungen, istAnzahlung, bezahlfeld, zahlungBezahlt, plattformKassiert, klarnaVersuch, zahlartenFuer, klarnaFuer, notify, zahlungAbgleichen, oeffentlicheAdresse, gesamtCent } from "./_lib/domain.mjs";
 import { mails } from "./_lib/emails.mjs";
 import { log } from "./_lib/store.mjs";
 import { stripe } from "./_lib/stripe.mjs";
@@ -49,6 +51,14 @@ export function bestaetigen(req, context, s, z) {
   if (istAnzahlung(z)) z.bedingungen = { akzeptiertAm: now(), text: anzahlungsbedingungen(s) };
 }
 
+// Trinkgeld (App 1.2): nur bei Links mit trinkgeld: true (beim Anlegen gewählt), nie bei Gutscheinen. 5 und 10 % vom Betrag, auf Cent gerundet.
+// Eigener Betrag höchstens so hoch wie der Betrag selbst (Schutz vor Vertippen) und nie über dem Höchstbetrag.
+export const trinkgeldMoeglich = (z) => z.trinkgeld === true && z.art !== "gutschein" && !z.gutschein?.shop && !z.ausweichVon;
+export const trinkgeldInfo = (z) => (trinkgeldMoeglich(z) ? {
+  stufen: [0, 5, 10].map((prozent) => ({ prozent, cent: Math.round(z.betragCent * prozent / 100) })),
+  maxCent: Math.max(0, Math.min(z.betragCent, CFG.maxBetragCent - z.betragCent)), cent: z.trinkgeldCent || 0,
+} : null);
+
 // Ausweg nach Klarna-Ablehnung: Anzahlung per Karte (nur wenn das Studio das erlaubt), Rest direkt im Studio.
 // Betrag: eingestellter Prozentsatz vom Gesamtbetrag, auf volle Euro gerundet, mindestens der Mindestbetrag.
 export function ausweichAngebot(s, z) {
@@ -64,7 +74,7 @@ async function starte(s, z, { nurKarte = false } = {}) {
   if (nurKarte) return json({ url: await checkoutFuer(s, z, { nurKarte: true }) });
   if (bezahlfeld()) {
     const r = await bezahlfeldFuer(s, z);
-    return json({ ...r, publishableKey: CFG.stripePublishableKey || null, simulation: BAUSTEINE_SIMULIERT, zahlung: z.id, betragCent: z.betragCent });
+    return json({ ...r, publishableKey: CFG.stripePublishableKey || null, simulation: BAUSTEINE_SIMULIERT, zahlung: z.id, betragCent: gesamtCent(z), trinkgeldCent: z.trinkgeldCent || 0 });
   }
   return json({ url: await checkoutFuer(s, z) });
 }
@@ -97,7 +107,8 @@ export default handler(async (req, context) => {
         zahlung: { id: z.id, betragCent: z.betragCent, beschreibung: z.beschreibung, sitzungen: z.sitzungen || "", kunde: (z.kunde || "").split(" ")[0], status: z.status, art: z.art, zahlart: z.zahlart || "", restCent: z.restCent || 0,
           empfaenger: z.gutschein?.empfaenger || "", wertCent: z.gutschein?.wertCent || null, zahlarten: zahlartenFuer(z, { studio: s }), ausweichAnzahlungId: z.ausweich?.anzahlungId || null,
           anzahlungBezahlt: schonBezahltDurchAusweich(z) ? { betragCent: z.ausweich.betragCent, restCent: Math.max(0, z.betragCent - (z.ausweich.betragCent || 0)) } : null,
-          gutscheinHinweis: z.art !== "gutschein" && gutscheinWort(z.beschreibung, z.sitzungen) ? GUTSCHEIN_HINWEIS : "" },
+          gutscheinHinweis: z.art !== "gutschein" && gutscheinWort(z.beschreibung, z.sitzungen) ? GUTSCHEIN_HINWEIS : "",
+          trinkgeld: trinkgeldInfo(z), trinkgeldCent: z.trinkgeldCent || 0 },
         klarnaAbgelehnt: Boolean(klarna || z.klarnaAbgelehnt),
         ausweich: ausweichAngebot(s, z),
       });
@@ -146,7 +157,15 @@ export default handler(async (req, context) => {
     if (b.ausweich === "karte" && z.kundeBestaetigt) return starte(s, z, { nurKarte: true });
     if (istAnzahlung(z) && !b.bedingungen) return fail(NICHT_BESTAETIGT);
     if (!b.inhaltOk) return fail(INHALT_FEHLT);
+    // Trinkgeld (freiwillig): nur bei Links mit Trinkgeld; ohne Angabe 0
+    const tg = trinkgeldInfo(z);
+    if (tg) {
+      const t = b.trinkgeldCent === undefined || b.trinkgeldCent === null || b.trinkgeldCent === "" ? 0 : Number(b.trinkgeldCent);
+      if (!Number.isInteger(t) || t < 0 || t > tg.maxCent) return fail(`Bitte ein Trinkgeld bis ${euro(tg.maxCent)} eingeben.`);
+      z.trinkgeldCent = t;
+    } else delete z.trinkgeldCent;
     bestaetigen(req, context, s, z);
+    if (z.trinkgeldCent > 0) z.kundeBestaetigt.inhalt += ` Dazu gebe ich freiwillig ${euro(z.trinkgeldCent)} Trinkgeld (zusammen ${euro(gesamtCent(z))}).`;
     await saveZahlung(z);
     // Ausweg „mit Karte zahlen“: gleicher Betrag, nur Karte (Klarna wird nicht noch einmal vorausgewählt)
     return starte(s, z, { nurKarte: b.ausweich === "karte" });

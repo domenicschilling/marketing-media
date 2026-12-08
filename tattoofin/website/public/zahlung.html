@@ -38,6 +38,13 @@
       </ul></div>
     <div id="bed" class="bed hidden"><b>Anzahlungsbedingungen des Studios</b><p id="bed-text"></p>
       <label class="haken"><input type="checkbox" id="bed-ok"> <span>Ich bin mit den Anzahlungsbedingungen des Studios einverstanden.</span></label></div>
+    <!-- Trinkgeld (freiwillig, nur wenn das Studio es beim Link eingeschaltet hat). Geht vollständig an das Studio. -->
+    <div id="tg" class="tg hidden">
+      <b>Trinkgeld (freiwillig)</b>
+      <div class="seg tg-stufen" role="radiogroup" aria-label="Trinkgeld" id="tg-stufen"></div>
+      <div id="tg-eigen-box" class="betrag-feld tg-eigen hidden"><input type="text" inputmode="decimal" id="tg-eigen" placeholder="0" aria-label="Eigenes Trinkgeld in Euro" autocomplete="off"><span>€</span></div>
+      <p class="tg-summe">Du zahlst <b id="tg-summe"></b></p>
+    </div>
     <label class="haken"><input type="checkbox" id="inhalt-ok"> <span id="inhalt-text"></span></label>
     <button class="btn gold big w100" id="weiter" disabled>Weiter zum Bezahlen</button>
     <p class="klein muted" style="margin:8px 0 0;text-align:center">Du wirst zu Stripe weitergeleitet und gibst dort Rechnungsadresse und Telefonnummer an.</p>
@@ -94,6 +101,21 @@
   if (d.studio.aktiv === false) { $("schritt1").classList.add("hidden"); B.meldung("Bei " + d.studio.firma + " ist die Online-Zahlung derzeit nicht möglich. Bitte wende dich direkt an das Studio.", "info"); return; }
   if (z.gutscheinHinweis) $("gutschein-hinweis").innerHTML = '<div class="alert-a info">' + TF.esc(z.gutscheinHinweis) + "</div>";
   B.ratenHinweis($("raten-hinweis"), { klarna: (z.zahlarten || []).indexOf("klarna") >= 0, zahlartenHinweis: d.studio.zahlartenHinweis });
+  // Trinkgeld: Stufen 0 / 5 / 10 % mit Betrag oder eigener Betrag, darunter „Du zahlst …“
+  var tg = z.trinkgeld, tgCent = 0;
+  function tgWahl() {
+    var w = (document.querySelector('input[name="tg"]:checked') || {}).value || "0";
+    $("tg-eigen-box").classList.toggle("hidden", w !== "eigen");
+    tgCent = w === "eigen" ? Math.max(0, B.betragCent($("tg-eigen").value)) : (tg.stufen.filter(function (x) { return String(x.prozent) === w; })[0] || { cent: 0 }).cent;
+    $("tg-summe").textContent = TF.euro(z.betragCent + tgCent, true) + (tgCent ? " (davon " + TF.euro(tgCent, true) + " Trinkgeld)" : "");
+  }
+  if (tg) {
+    $("tg-stufen").innerHTML = tg.stufen.map(function (x) {
+      return '<label><input type="radio" name="tg" value="' + x.prozent + '"' + (x.prozent === 0 ? " checked" : "") + "><span>" + (x.prozent ? x.prozent + " %<small>" + TF.esc(TF.euro(x.cent, true)) + "</small>" : "Keins<small>0 €</small>") + "</span></label>";
+    }).join("") + '<label><input type="radio" name="tg" value="eigen"><span>Eigener<small>Betrag</small></span></label>';
+    $("tg-stufen").addEventListener("change", tgWahl); $("tg-eigen").addEventListener("input", tgWahl);
+    $("tg").classList.remove("hidden"); tgWahl();
+  }
   $("weiter").disabled = false;
   if (q.get("abbruch")) {
     var aw = $("ausweg");
@@ -128,7 +150,8 @@
     ev.preventDefault();
     if (anz && !$("bed-ok").checked) return B.meldung("Bitte bestätige die Anzahlungsbedingungen.");
     if (!$("inhalt-ok").checked) return B.meldung("Bitte bestätige kurz, dass Studio, Projekt und Betrag stimmen.");
-    B.starte({ z: zid, bedingungen: anz && $("bed-ok").checked, inhaltOk: true }, { beschreibung: z.beschreibung, anzahlung: anz, kunde: z.kunde });
+    if (tg && tgCent > tg.maxCent) return B.meldung("Bitte ein Trinkgeld bis " + TF.euro(tg.maxCent, true) + " eingeben.");
+    B.starte({ z: zid, bedingungen: anz && $("bed-ok").checked, inhaltOk: true, trinkgeldCent: tg ? tgCent : undefined }, { beschreibung: z.beschreibung, anzahlung: anz, kunde: z.kunde });
   });
 })();
 </script>

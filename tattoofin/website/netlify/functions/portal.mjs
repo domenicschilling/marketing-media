@@ -9,7 +9,12 @@
 //   PATCH  /api/portal/kontakt             Benachrichtigungs-E-Mail bzw. Anzahlungsbedingungen ändern
 //   POST   /api/portal/adresse             { strasse, plz, ort } Adresse deiner Zahlseite bestätigen bzw. eintragen (Karte im Studio-Bereich,
 //                                          seit der einfachen Anmeldung 16.11.2026; vorbefüllt aus dem Stripe-Konto). PLZ 5 Ziffern nur bei DE.
-//   POST   /api/portal/erstattung/:id      Kundenzahlung (Provision) ganz oder teilweise erstatten { betrag }
+//   POST   /api/portal/erstattung/:id      Kundenzahlung ganz oder teilweise erstatten { betrag | betragCent, grund?, grundText? }
+//                                          Web: nur Provision (sonst eigenes Stripe-Dashboard). App 1.2 (nur Inhaber, 403 nur_inhaber): alle
+//                                          Zahlungen mit Stripe-Zahlung, grund Pflicht (abgesagt | falscher_betrag | doppelt | anderer), höchstens
+//                                          noch nicht Erstattetes inkl. Trinkgeld → { ok, zahlung, zurueckUeber: "klarna"|"karte", betragCent, ausstehend }
+//   POST   /api/portal/zahlung             App 1.2 zusätzlich: { trinkgeld?: bool (Standard: Studio-Einstellung), gesamtpreisCent? | gesamtpreis? }
+//   PATCH  /api/portal/kontakt             App 1.2 zusätzlich: { trinkgeld: bool } (Trinkgeld auf der Zahlseite, Standard an)
 //   POST   /api/portal/stripe-dashboard    Login-Link ins Stripe-Express-Dashboard (Auszahlungen) – nur noch Notlösung
 //   POST   /api/portal/stripe-session      Sitzung für eingebettete Stripe-Bausteine (Einrichtung, Auszahlungen, Konto)
 //   POST   /api/portal/konto-status        Stripe-Konto neu abfragen (nach der eingebetteten Einrichtung)
@@ -34,7 +39,7 @@
 //   GET    /api/portal/gutschein-code?t=<token>   Gutschein per QR-Code (Token aus gutschein.html?t=…) finden (nur eigene)
 //   GET    /api/portal/zahlung/:id[?abgleich=1]   eine Zahlung (App); abgleich: Status bei Stripe nachsehen (höchstens alle 10 s)
 // Anmeldung: Session-Cookie (Dashboard) ODER App-Token „Authorization: Bearer tfa_…“ (Tattoofin-App, siehe _lib/auth.mjs).
-// Mit App-Token gesperrt (403 nur_web): stripe-session, rechnungen, umstellung, erstattung, extra
+// Mit App-Token gesperrt (403 nur_web): stripe-session, rechnungen, umstellung, extra (erstattung seit App 1.2 erlaubt, nur Inhaber)
 // (Apple-Richtlinie 3.1: keine Käufe/Abschlüsse digitaler Leistungen in der App, Extras mit Preisen nicht in der App; in Version 1 kein
 // Geldrückfluss aus der App), außerdem DELETE kuendigung (eine Kündigung zurücknehmen = Abo fortsetzen, nur im Dashboard; Kündigen und
 // Löschen bleiben in der App, Apple 5.1.1(v)).
@@ -51,8 +56,8 @@ import { saveStudio, zahlungenVon, getZahlung, saveZahlung, abrechnungenVon, get
 import { currentStudio, clearCookie } from "./_lib/auth.mjs";
 import { geraeteWiderrufen } from "./_lib/app-geraete.mjs";
 import { stripe, dashboardLink, accountSession, ensureConnectedAccount } from "./_lib/stripe.mjs";
-import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, gratisWeiterCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen } from "./_lib/domain.mjs";
-import { fuerStudio, oeffentlich, zahlungsLink } from "./_lib/studio-ansicht.mjs";
+import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, gratisWeiterCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen, gesamtCent } from "./_lib/domain.mjs";
+import { fuerStudio, oeffentlich, zahlungsLink, trinkgeldAn } from "./_lib/studio-ansicht.mjs";
 import { randomBytes } from "node:crypto";
 import { KLARNA_NAME, PFLICHTSATZ_STUDIO, gutscheinWort, GUTSCHEIN_HINWEIS } from "./_lib/klarna-texte.mjs";
 import { materialLinks, werbungMitKlarna, AUFSTELLER_ENTFALLEN, aufstellerFuerPruefApp } from "./_lib/werbung.mjs";
@@ -104,9 +109,9 @@ const CHECK_MANUELL = ["app", "werbung", "theke"];
 import { mails } from "./_lib/emails.mjs";
 
 // Mit App-Token gesperrte Bereiche (nur im Dashboard)
-const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "erstattung", "extra", "weiter"];
+const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "extra", "weiter"];
 // Mit App-Token einer Team-Adresse gesperrt (nur der Inhaber darf das; im Web gilt das Cookie wie bisher)
-const NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "recht", "fragebogen", "adresse"];
+const NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "recht", "fragebogen", "adresse", "erstattung"];
 
 // Abo-Sperre (Domenic 30.11.2026): Bei unbezahltem Tattoofin-Abo (config.aboGesperrt) sieht das Studio im Dashboard nur noch den Hinweis.
 // Offen bleiben nur: Abmelden, offene Rechnung bezahlen / Zahlungsmittel ändern (Stripe-Kundenportal, nur Web), Kündigen und Kündigung
@@ -122,6 +127,65 @@ export const ABO_GESPERRT_TITEL = "Dein Abo ist nicht bezahlt";
 const sperrAntwort = (s) => (s._app
   ? { error: ZUGANG_GESPERRT_TEXT, code: "zugang_gesperrt" }
   : { error: ABO_GESPERRT_TITEL, code: "abo_gesperrt", sperre: sperreOeffentlich(s), firma: s.firma || "", kuendigung: s.kuendigung ? { zum: s.kuendigung.zum || null } : null });
+
+// ---- Erstattung (Web und App) ----
+export const ERSTATTUNG_GRUENDE = { abgesagt: "Termin abgesagt", falscher_betrag: "Falscher Betrag", doppelt: "Doppelt bezahlt", anderer: "Anderer Grund" };
+const erstattungsBetrag = (b) => {
+  if (b.betragCent !== undefined && b.betragCent !== null && b.betragCent !== "") { const n = Number(b.betragCent); return Number.isInteger(n) ? n : NaN; }
+  return parseBetrag(b.betrag);
+};
+async function erstatten(s, zid, b) {
+  const app = Boolean(s._app);
+  const z = await getZahlung(s.id, zid);
+  if (!z) return fail("Nicht gefunden", 404);
+  const grund = clean(b.grund, 30), grundText = clean(b.grundText, 300);
+  if (app && !ERSTATTUNG_GRUENDE[grund]) return json({ error: "Bitte wähle einen Grund.", code: "grund" }, 400);
+  if (grund && !ERSTATTUNG_GRUENDE[grund]) return fail("Unbekannter Grund.");
+  if (!app && !provisionZahlung(z)) return fail("Erstattungen machst du direkt in deinem Stripe-Dashboard.");
+  if (z.status !== "bezahlt") return fail("Nur bezahlte Zahlungen können erstattet werden.");
+  if (z.rueckbuchung && !z.rueckbuchung.abgeschlossenAm) return fail("Zu dieser Zahlung läuft eine Rückbuchung. Eine Erstattung ist erst nach Abschluss möglich.");
+  const rest = gesamtCent(z) - (z.erstattetCent || 0);
+  const betragCent = erstattungsBetrag(b);
+  if (!(betragCent > 0 && betragCent <= rest)) return json({ error: `Bitte einen Betrag bis ${(rest / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 })} € eingeben.`, code: "betrag", maxCent: rest }, 400);
+  const zurueckUeber = z.zahlart === "klarna" ? "klarna" : "karte";
+  const eintrag = { am: now(), betragCent, ...(grund ? { grund, grundText: grundText || ERSTATTUNG_GRUENDE[grund] } : {}), durch: app ? "app:" + s._app.geraetId : "web" };
+  // Ohne Stripe-Zahlung: Testzahlung im Demo-/Testkauf-Studio (App-Prüfung) wird nur vermerkt, Bar/sonstige Zahlungen gehen nicht über Stripe
+  if (!z.paymentIntentId) {
+    if (!(z.demoZahlung && testKasse(s))) return json({ error: "Diese Zahlung lief nicht über Stripe. Gib das Geld bitte direkt zurück.", code: "nicht_stripe" }, 409);
+    z.erstattetCent = (z.erstattetCent || 0) + betragCent;
+    if (z.erstattetCent >= gesamtCent(z)) z.status = "erstattet";
+    z.erstattungen = [...(z.erstattungen || []), eintrag];
+    if (grund) { z.erstattungGrund = grund; z.erstattungGrundText = eintrag.grundText; }
+    await saveZahlung(z);
+    await log("erstattung", { studioId: s.id, zahlungId: z.id, betragCent, grund, test: true });
+    return json({ ok: true, zahlung: fuerStudio(z), zurueckUeber, betragCent, ausstehend: false });
+  }
+  // Grund VOR dem Stripe-Aufruf speichern (danach schreibt der Webhook charge.refunded die Zahlung), bei Fehler wieder entfernen
+  z.erstattungen = [...(z.erstattungen || []), eintrag];
+  if (grund) { z.erstattungGrund = grund; z.erstattungGrundText = eintrag.grundText; }
+  await saveZahlung(z);
+  // Destination Charge: reverse_transfer holt den Betrag beim Studio zurück. Direct Charge (RISIKOFREI_DIRECT bzw. eigenes Stripe-Konto des Studios):
+  // Die Erstattung läuft auf dem Studio-Konto (Stripe-Account-Header), Stripe bucht sie dort ab, die Plattformgebühr verrechnet der Webhook.
+  const aufStudioKonto = z.abwicklung === "direkt" || z.abwicklung === "studio" || (!z.abwicklung && !provisionZahlung(z));
+  let refund;
+  try {
+    refund = await stripe("POST", "/refunds", {
+      payment_intent: z.paymentIntentId, amount: betragCent, ...(aufStudioKonto ? {} : { reverse_transfer: true }), refund_application_fee: false,
+      metadata: { tattoofinZahlung: z.id, studioId: s.id, quelle: app ? "app" : "portal", ...(grund ? { grund } : {}) },
+    }, { idempotencyKey: `re-${z.id}-${z.erstattetCent || 0}-${betragCent}`, ...(aufStudioKonto ? { account: s.stripe.accountId } : {}) });
+  } catch (e) {
+    const frisch = await getZahlung(s.id, z.id);
+    if (frisch) { frisch.erstattungen = (frisch.erstattungen || []).filter((x) => x.am !== eintrag.am); await saveZahlung(frisch); }
+    await log("erstattung-fehler", { studioId: s.id, zahlungId: z.id, betragCent, fehler: String(e.message).slice(0, 160) });
+    return json({ error: "Stripe hat die Rückzahlung nicht angenommen: " + String(e.message).slice(0, 160), code: "stripe" }, 502);
+  }
+  // Status, Provision und E-Mail an das Studio aktualisiert der Webhook „charge.refunded“
+  await log("erstattung", { studioId: s.id, zahlungId: z.id, betragCent, grund: grund || null, quelle: app ? "app" : "portal" });
+  const neu = (await getZahlung(s.id, z.id)) || z;
+  // ausstehend: Stripe hat angenommen, der Webhook hat erstattetCent noch nicht nachgetragen (die App lädt die Zahlung später neu)
+  const ausstehend = (neu.erstattetCent || 0) < (z.erstattetCent || 0) + betragCent;
+  return json({ ok: true, zahlung: fuerStudio(neu), zurueckUeber, betragCent, ausstehend, refundId: refund?.id || null, refundStatus: refund?.status || null });
+}
 
 export default handler(async (req, context) => {
   const s = await currentStudio(req);
@@ -150,10 +214,10 @@ export default handler(async (req, context) => {
       // Extras mit Preisen nicht in der App (Apple 3.1.1/3.1.3)
       extras: s._app ? [] : EXTRAS,
       kpis: {
-        umsatzMonatCent: imMonat.reduce((a, z) => a + z.betragCent, 0), zahlungenMonat: imMonat.length,
+        umsatzMonatCent: imMonat.reduce((a, z) => a + gesamtCent(z), 0), zahlungenMonat: imMonat.length,
         provisionMonatBruttoCent: imMonat.reduce((a, z) => a + provisionVerdient(z), 0),
-        auszahlungMonatCent: imMonat.reduce((a, z) => a + z.betragCent - (z.erstattetCent || 0) - provisionVerdient(z), 0),
-        umsatzGesamtCent: bezahlt.reduce((a, z) => a + z.betragCent, 0), offen: zahlungen.filter((z) => z.status === "offen").length,
+        auszahlungMonatCent: imMonat.reduce((a, z) => a + gesamtCent(z) - (z.erstattetCent || 0) - provisionVerdient(z), 0),
+        umsatzGesamtCent: bezahlt.reduce((a, z) => a + gesamtCent(z), 0), offen: zahlungen.filter((z) => z.status === "offen").length,
         anteilKlarna: bezahlt.length ? Math.round(100 * bezahlt.filter((z) => z.zahlart === "klarna").length / bezahlt.length) : 0,
       },
       ratenText: ratenWhatsapp({ vorname: "[Name]", projekt: "[Motiv]", betrag: "[Betrag]", link: "[Zahlungslink]", firma: s.firma, klarna: klarnaFuer(s) }),
@@ -179,6 +243,15 @@ export default handler(async (req, context) => {
       if (gutschein && !email) return fail("Bitte die E-Mail des Käufers eintragen – dorthin schicken wir den Gutschein.");
       // Gutschein-Wörter im normalen Projektfeld: Klarna aus (Stripe/Klarna schließen Gutscheine/Guthaben aus), Hinweis auf die Gutschein-Funktion
       const gutscheinImProjekt = !gutschein && gutscheinWort(b.beschreibung, b.sitzungen);
+      // App 1.2: Trinkgeld (Standard = Studio-Einstellung, nie bei Gutscheinen) und Gesamtpreis des Tattoos (bei Anzahlung: Rest = Gesamtpreis − Anzahlung)
+      const trinkgeld = !gutschein && (typeof b.trinkgeld === "boolean" ? b.trinkgeld : trinkgeldAn(s));
+      const gpRoh = b.gesamtpreisCent ?? (b.gesamtpreis !== undefined && b.gesamtpreis !== "" && b.gesamtpreis !== null ? parseBetrag(b.gesamtpreis) : undefined);
+      let gesamtpreisCent = null;
+      if (!gutschein && gpRoh !== undefined && gpRoh !== null && gpRoh !== "") {
+        gesamtpreisCent = Math.round(Number(gpRoh));
+        if (!Number.isFinite(gesamtpreisCent) || gesamtpreisCent < betragCent || gesamtpreisCent > 100 * CFG.maxBetragCent) return fail("Der Gesamtpreis muss mindestens so hoch sein wie der Betrag.", 400);
+      }
+      const restCent = b.art === "anzahlung" && gesamtpreisCent && gesamtpreisCent > betragCent ? gesamtpreisCent - betragCent : 0;
       const z = {
         ...(gutscheinImProjekt ? { nurKarte: true } : {}),
         ...(b.heute === true && !gutschein && b.art !== "anzahlung" ? { heute: true } : {}),
@@ -186,6 +259,8 @@ export default handler(async (req, context) => {
         betragCent, kunde: clean(b.kunde, 80), email, beschreibung: gutschein ? "Wertgutschein" : clean(b.beschreibung, 120) || "Tattoo-Projekt", sitzungen: gutschein ? "" : clean(b.sitzungen, 60),
         gebuehrNettoCent: fee.nettoCent, gebuehrBruttoCent: fee.bruttoCent,
         ...(gutschein ? { gutschein: { empfaenger: clean(b.empfaenger, 80), nachricht: clean(b.nachricht, 240) } } : {}),
+        trinkgeld, ...(gesamtpreisCent ? { gesamtpreisCent } : {}), ...(restCent ? { restCent } : {}),
+        ...(s._app ? { erstelltVon: s._app.geraetId } : {}),
       };
       await saveZahlung(z);
       const link = zahlungsLink(z.id);
@@ -274,28 +349,9 @@ export default handler(async (req, context) => {
 
   // Erstattung bei Provision: Tattoofin hat kassiert, also läuft die Erstattung über die Plattform.
   // reverse_transfer holt den Betrag anteilig vom Studio-Konto zurück; die Provision verrechnet der Webhook (charge.refunded).
-  if (bereich === "erstattung" && sub && req.method === "POST") {
-    const z = await getZahlung(s.id, sub);
-    if (!z) return fail("Nicht gefunden", 404);
-    if (!provisionZahlung(z)) return fail("Erstattungen machst du direkt in deinem Stripe-Dashboard.");
-    if (z.status !== "bezahlt") return fail("Nur bezahlte Zahlungen können erstattet werden.");
-    if (z.rueckbuchung && !z.rueckbuchung.abgeschlossenAm) return fail("Zu dieser Zahlung läuft eine Rückbuchung. Eine Erstattung ist erst nach Abschluss möglich.");
-    const b = await body(req);
-    const rest = z.betragCent - (z.erstattetCent || 0);
-    const betragCent = parseBetrag(b.betrag);
-    if (!(betragCent > 0 && betragCent <= rest)) return fail(`Bitte einen Betrag bis ${(rest / 100).toLocaleString("de-DE", { minimumFractionDigits: 2 })} € eingeben.`);
-    // Destination Charge: reverse_transfer holt den Betrag beim Studio zurück. Direct Charge (RISIKOFREI_DIRECT): Die Erstattung läuft auf dem
-    // Studio-Konto (Stripe-Account-Header), Stripe bucht sie dort ab, die Plattformgebühr verrechnet der Webhook.
-    const direkt = z.abwicklung === "direkt";
-    await stripe("POST", "/refunds", {
-      payment_intent: z.paymentIntentId, amount: betragCent, ...(direkt ? {} : { reverse_transfer: true }), refund_application_fee: false,
-      metadata: { tattoofinZahlung: z.id, studioId: s.id, quelle: "portal" },
-    }, { idempotencyKey: `re-${z.id}-${z.erstattetCent || 0}-${betragCent}`, ...(direkt ? { account: s.stripe.accountId } : {}) });
-    // Status, Provision und E-Mail an das Studio aktualisiert der Webhook „charge.refunded“
-    await log("erstattung", { studioId: s.id, zahlungId: z.id, betragCent });
-    return json({ ok: true });
-  }
-
+  // App 1.2 (Geld zurückgeben, nur Inhaber): auch Zahlungen auf dem eigenen Stripe-Konto des Studios (Kauf/Monatlich: Direct Charge,
+  // Stripe-Account-Header) und mit Grund. Klarna läuft über denselben Stripe-Refund (Klarna erstattet dem Kunden).
+  if (bereich === "erstattung" && sub && req.method === "POST") return erstatten(s, sub, await body(req));
   if (bereich === "stripe-dashboard" && req.method === "POST") {
     if (!s.stripe?.accountId) return fail("Noch kein Stripe-Konto verbunden.", 409);
     return json({ url: await dashboardLink(s) });
@@ -337,6 +393,8 @@ export default handler(async (req, context) => {
     }
     // Hinweis zu den Zahlarten auf der Zahlseite: entscheidet allein das Studio (Standard: aus)
     if (b.zahlartenHinweis !== undefined) s.zahlartenHinweis = Boolean(b.zahlartenHinweis);
+    // Trinkgeld auf der Zahlseite der Zahlungslinks (App 1.2, Standard an). Gilt für neue Links; jeder Link merkt sich die Wahl beim Anlegen.
+    if (typeof b.trinkgeld === "boolean") s.trinkgeld = b.trinkgeld;
     await saveStudio(s);
     return json(oeffentlich(s));
   }

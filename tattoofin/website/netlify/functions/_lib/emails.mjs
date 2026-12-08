@@ -327,11 +327,13 @@ export const mails = {
     title: `Zahlung eingegangen: ${euro(z.betragCent)}`,
     body: rows([
       ["Kunde", esc(z.kunde)], ["Projekt", esc(z.beschreibung)], ["Betrag", euro(z.betragCent) + (z.gutschein?.wertCent ? " (bezahlt)" : "")],
+      // Trinkgeld (App 1.2): geht ganz an das Studio, keine Provision darauf
+      ["Trinkgeld", z.trinkgeldCent > 0 ? euro(z.trinkgeldCent) + " (geht ganz an dich)" : ""],
       ["Gutscheinwert", z.gutschein?.wertCent ? euro(z.gutschein.wertCent) + " bis " + datum(z.gutschein.bonusBis) + ", danach " + euro(z.betragCent) : ""],
       ["Gutschein-Code", z.gutschein?.code ? esc(z.gutschein.code) + (z.gutschein.empfaenger ? " (für " + esc(z.gutschein.empfaenger) + ")" : "") + ", gültig bis " + datum(z.gutschein.gueltigBis) : ""],
       ["Zahlungsart", esc(z.zahlartText || z.zahlart || "")],
       ["Tattoofin " + provisionSatz(s) + " % (alles inklusive)", istProv(z) ? euro(z.gebuehrBruttoCent) : ""],
-      ["Auszahlung an dich", istProv(z) ? "<b>" + euro(z.betragCent - z.gebuehrBruttoCent) + "</b>" : ""],
+      ["Auszahlung an dich", istProv(z) ? "<b>" + euro(z.betragCent + (z.trinkgeldCent || 0) - z.gebuehrBruttoCent) + "</b>" : ""],
     ]) + p(istProv(z)
       ? "Stripe zahlt den Betrag auf dein Bankkonto aus. Bei neuen Konten dauert das 7 Tage ab der Zahlung, danach in der Regel wenige Werktage." + verfuegbarSatz(z) + " Weitere Gebühren fallen für dich nicht an: Die Kosten des Zahlungsanbieters sind in den " + provisionSatz(s) + " % enthalten."
       : "Die Auszahlung auf dein Konto übernimmt Stripe nach deinem Auszahlungsplan. Bei neuen Konten dauert das 7 Tage ab der Zahlung, danach in der Regel wenige Werktage." + verfuegbarSatz(z) + " Gebühren des Zahlungsanbieters siehst du im Stripe-Dashboard."),

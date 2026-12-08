@@ -143,13 +143,23 @@ export function ansichtCookie(studioId, adminEmail) {
   return `${COOKIE}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${2 * 3600}${secure}`;
 }
 
-// Admin: entweder ADMIN_TOKEN (Bearer, Rückfall) oder Admin-Sitzung per E-Mail-Login
-export function isAdmin(req) {
+// Admin aus der App (App 1.2, 08.12.2026): gültiges App-Token eines Inhaber-Geräts, dessen Anmelde-Adresse (= Hauptadresse des Studios)
+// in der Admin-Liste steht (ADMIN_EMAILS/ADMIN_EMAIL). Team-Geräte nie. Gibt die Admin-Adresse zurück oder null.
+export const appAdminEmail = (s) => (s?._app?.rolle === "inhaber" && istAdminEmail(s._app.email) ? normEmail(s._app.email) : null);
+// Admin-Adresse je Anfrage merken (für adminName, das synchron bleibt)
+const appAdminJeAnfrage = new WeakMap();
+
+// Admin: ADMIN_TOKEN (Bearer, Rückfall), Admin-Sitzung per E-Mail-Login oder App-Token eines Admin-Inhabers (siehe appAdminEmail)
+export async function isAdmin(req) {
   const h = req.headers.get("authorization") || "";
   const t = h.startsWith("Bearer ") ? h.slice(7) : "";
   // App-Tokens (tfa_…) sind nie der Admin-Token
   const perToken = !t.startsWith("tfa_") && Boolean(SECRETS.adminToken) && t.length === SECRETS.adminToken.length &&
     crypto.timingSafeEqual(Buffer.from(t), Buffer.from(SECRETS.adminToken));
-  return perToken || Boolean(adminVonCookie(req));
+  if (perToken || adminVonCookie(req)) return true;
+  if (!t.startsWith("tfa_")) return false;
+  const email = appAdminEmail(await appStudio(req));
+  if (email) appAdminJeAnfrage.set(req, email);
+  return Boolean(email);
 }
-export const adminName = (req) => adminVonCookie(req) || "admin-token";
+export const adminName = (req) => adminVonCookie(req) || appAdminJeAnfrage.get(req) || "admin-token";
