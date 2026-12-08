@@ -26,6 +26,7 @@ struct AboView: View {
     @Environment(PortalStore.self) private var portal
     @Environment(\.purchase) private var purchase
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
     @State private var kauft = false
     @State private var stelltHer = false
     @State private var wartet = false
@@ -54,18 +55,19 @@ struct AboView: View {
     private var erneuern: Bool { modus == .erneuern }
 
     var body: some View {
-        Group {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel("Abo")
+        } rechts: {
+            EmptyView()
+        } inhalt: {
             if let p = abo.produkt {
                 inhalt(p)
             } else if abo.produktFehler && !abo.produktLaedt {
-                FehlerAnsicht(text: Texte.Abo.ladeFehler) { Task { await abo.produktLaden() } }
+                LadeFehlerB(text: Texte.Abo.ladeFehler) { Task { await abo.produktLaden() } }
             } else {
-                LadeAnsicht()
+                LadenB()
             }
         }
-        .tfHintergrund()
-        .navigationTitle(erneuern ? Texte.Abo.erneuernTitel : Texte.Registrieren.navTitel)
-        .navigationBarTitleDisplayMode(.inline)
         .task {
             if abo.produkt == nil { await abo.produktLaden() }
             if let p = abo.produkt { gratis = await Self.gratisDauer(p) }
@@ -78,65 +80,63 @@ struct AboView: View {
     }
 
     private func inhalt(_ p: Product) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                kopf(p)
-                preis(p)
-                leistungen
+        VStack(alignment: .leading, spacing: 16) {
+            if erneuern { Text(Texte.Abo.erneuernTitel).bText(15, .semibold, farbe: .bLeise) }
+            kopf(p)
+            preis(p)
+            leistungen
 
-                if wartet { HinweisKarte(text: Texte.Abo.wartet, symbol: "clock.fill") }
-                if let hinweis { HinweisKarte(text: hinweis, symbol: "info.circle.fill") }
-                if let fehler { FehlerZeile(text: fehler) }
+            if wartet { HinweisB(symbol: "clock", text: Texte.Abo.wartet) }
+            if let hinweis { HinweisB(symbol: "info.circle", text: hinweis) }
+            if let fehler { FehlerZeile(text: fehler) }
 
-                Button {
-                    if let o = offenerKauf { Task { await bestaetigen(tx: o.tx, jws: o.jws) } } else { kaufen(p) }
-                } label: {
-                    if kauft { ProgressView().tint(Color.tfBlau) } else {
-                        Text(offenerKauf != nil ? Texte.Allgemein.nochmal : gratis.map(Texte.Abo.kaufenGratis) ?? Texte.Abo.kaufen)
-                    }
+            Button {
+                if let o = offenerKauf { Task { await bestaetigen(tx: o.tx, jws: o.jws) } } else { kaufen(p) }
+            } label: {
+                if kauft { ProgressView().tint(Color.tfBlau) } else {
+                    Text(offenerKauf != nil ? Texte.Allgemein.nochmal : gratis.map(Texte.Abo.kaufenGratis) ?? Texte.Abo.kaufen)
                 }
-                .buttonStyle(.haupt)
-                .disabled(kauft || stelltHer || kaufUUID == nil)
-                .accessibilityIdentifier("abo-kaufen")
-
-                Text(gratis.map { Texte.Abo.kleingedrucktGratis($0, preis: p.displayPrice) } ?? Texte.Abo.kleingedruckt)
-                    .accessibilityIdentifier("abo-kleingedruckt")
-                    .font(.dm(.footnote))
-                    .foregroundStyle(Color.tfLeise)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    linkKnopf(Texte.Abo.vertragLink, symbol: "signature") { seite = .vertrag }
-                    linkKnopf(Texte.Abo.datenschutzLink, symbol: "hand.raised") { seite = .datenschutz }
-                    linkKnopf(Texte.Abo.eulaLink, symbol: "safari") { openURL(AboKonstanten.eulaURL) }
-                }
-
-                Button {
-                    wiederherstellen()
-                } label: {
-                    if stelltHer { ProgressView() } else { Text(Texte.Abo.wiederherstellen) }
-                }
-                .buttonStyle(.zweit)
-                .disabled(kauft || stelltHer)
-                .accessibilityIdentifier("abo-wiederherstellen")
             }
-            .padding(20)
+            .buttonStyle(.hauptB)
+            .disabled(kauft || stelltHer || kaufUUID == nil)
+            .accessibilityIdentifier("abo-kaufen")
+
+            Text(gratis.map { Texte.Abo.kleingedrucktGratis($0, preis: p.displayPrice) } ?? Texte.Abo.kleingedruckt)
+                .accessibilityIdentifier("abo-kleingedruckt")
+                .bText(13, farbe: .bLeise)
+                .fixedSize(horizontal: false, vertical: true)
+
+            VStack(alignment: .leading, spacing: 0) {
+                linkKnopf(Texte.Abo.vertragLink, symbol: "signature") { seite = .vertrag }
+                linkKnopf(Texte.Abo.datenschutzLink, symbol: "hand.raised") { seite = .datenschutz }
+                linkKnopf(Texte.Abo.eulaLink, symbol: "safari") { openURL(AboKonstanten.eulaURL) }
+            }
+
+            Button {
+                wiederherstellen()
+            } label: {
+                if stelltHer { ProgressView() } else { Text(Texte.Abo.wiederherstellen) }
+            }
+            .buttonStyle(.zweitB)
+            .disabled(kauft || stelltHer)
+            .accessibilityIdentifier("abo-wiederherstellen")
         }
     }
 
     private func kopf(_ p: Product) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 14) {
             Image(.figur)
                 .resizable()
                 .scaledToFit()
-                .frame(width: 76, height: 76)
+                .frame(width: 52, height: 52)
                 .padding(8)
-                .background(Color.tfGelb, in: Circle())
+                .background(Color.bGelb, in: Circle())
+                .overlay(Circle().stroke(Color.tfBlau, lineWidth: 2))
                 .accessibilityHidden(true)
-            Ueberschrift(p.displayName.isEmpty ? Texte.Abo.titel : p.displayName)
-            Text(zeitraum(p))
-                .font(.dm(.body, weight: .semibold))
-                .foregroundStyle(Color.tfLeise)
+            VStack(alignment: .leading, spacing: 2) {
+                BlattTitelB(p.displayName.isEmpty ? Texte.Abo.titel : p.displayName)
+                Text(zeitraum(p)).bText(15, .semibold, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -144,28 +144,31 @@ struct AboView: View {
         VStack(alignment: .leading, spacing: 4) {
             if let g = gratis {
                 Text(Texte.Abo.gratisAbzeichen(g))
-                    .font(.dm(.subheadline, weight: .bold))
-                    .foregroundStyle(Color.tfTinte)
+                    .bText(14, .bold, farbe: .tfBlau)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
-                    .background(Color.tfGelb, in: Capsule())
+                    .background(Color.bGelb, in: Capsule())
                     .padding(.bottom, 4)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                GrosserBetrag.text(p.displayPrice, groesse: 40)
-                    .foregroundStyle(Color.tfTinte)
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                Text(Texte.Abo.proMonat)
-                    .font(.dm(.title3, weight: .semibold))
-                    .foregroundStyle(Color.tfTinte)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(p.displayPrice).bText(40, .heavy)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    Text(Texte.Abo.proMonat).bText(18, .semibold)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(p.displayPrice).bText(40, .heavy)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                    Text(Texte.Abo.proMonat).bText(18, .semibold)
+                }
             }
             Text(gratis.map { "\(Texte.Abo.inklMwSt) · \(Texte.Abo.danach($0))" } ?? Texte.Abo.inklMwSt)
-                .font(.dm(.subheadline))
-                .foregroundStyle(Color.tfLeise)
+                .bText(14, farbe: .bLeise)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .karte()
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.bGelbHell, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(gratis.map { "\(Texte.Abo.gratisAbzeichen($0)). Danach \(p.displayPrice) \(Texte.Abo.proMonat), \(Texte.Abo.inklMwSt)" }
             ?? "\(p.displayPrice) \(Texte.Abo.proMonat), \(Texte.Abo.inklMwSt)")
@@ -173,35 +176,19 @@ struct AboView: View {
     }
 
     private var leistungen: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(Texte.Abo.leistungenLabel)
-                .font(.dm(.headline, weight: .bold))
-                .foregroundStyle(Color.tfTinte)
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(Texte.Abo.leistungenLabel).bText(17, .bold).accessibilityAddTraits(.isHeader)
             ForEach(Texte.Abo.leistungen, id: \.self) { l in
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(Color.tfGruen)
-                        .accessibilityHidden(true)
-                    Text(l)
-                        .font(.dm(.body))
-                        .foregroundStyle(Color.tfTinte)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
+                PunktB(text: l, symbol: "checkmark.circle.fill", symbolFarbe: .bGruen)
             }
         }
-        .karte()
     }
 
     private func linkKnopf(_ titel: String, symbol: String, aktion: @escaping () -> Void) -> some View {
         Button(action: aktion) {
             Label(titel, systemImage: symbol)
-                .font(.dm(.subheadline, weight: .semibold))
-                .frame(minHeight: 44, alignment: .leading)
         }
-        .foregroundStyle(Color.tfAkzent)
-        .buttonStyle(.plain)
+        .buttonStyle(.textB)
     }
 
     private func zeitraum(_ p: Product) -> String {

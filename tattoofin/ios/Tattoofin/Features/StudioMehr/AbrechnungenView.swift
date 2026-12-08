@@ -11,63 +11,70 @@ struct AbrechnungenView: View {
         return p.rounded() == p ? String(Int(p)) : p.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "de_DE")))
     }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        Group {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(Texte.Abrechnungen.titel)
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
             if mehr.studio != nil {
                 liste
             } else if let f = mehr.fehler {
-                FehlerAnsicht(text: f) { Task { await mehr.laden() } }
+                LadeFehlerB(text: f) { Task { await mehr.laden() } }
             } else {
-                LadeAnsicht()
+                LadenB()
             }
         }
-        .tfHintergrund()
-        .navigationTitle(Texte.Abrechnungen.titel)
-        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await mehr.laden() }
         .task { await mehr.laden() }
         .sheet(item: $rechnung) { StudioSafariAnsicht(url: $0.url).ignoresSafeArea() }
     }
 
-    private var liste: some View {
-        TFListe {
-            if mehr.abrechnungen.isEmpty {
-                LeerAnsicht(titel: Texte.Abrechnungen.titel, text: Texte.Abrechnungen.leer, symbol: "doc.text")
-                    .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    ForEach(mehr.abrechnungen) { a in zeile(a) }
-                } footer: {
-                    Text(Texte.Abrechnungen.fuss).font(.dm(.footnote))
+    @ViewBuilder private var liste: some View {
+        if mehr.abrechnungen.isEmpty {
+            LeerB(titel: Texte.Abrechnungen.titel, text: Texte.Abrechnungen.leer, symbol: "doc.text")
+        } else {
+            VStack(spacing: 0) {
+                ForEach(mehr.abrechnungen) { a in
+                    LinieB()
+                    zeile(a).padding(.vertical, 12)
                 }
+                LinieB()
             }
+            AbsatzB(Texte.Abrechnungen.fuss, groesse: 13).padding(.top, 10)
         }
-        .font(.dm(.body))
-        .scrollContentBackground(.hidden)
-        .refreshable { await mehr.laden() }
     }
 
     private func zeile(_ a: Abrechnung) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(a.monatText).font(.dm(.headline)).foregroundStyle(Color.tfTinte)
-                Spacer()
-                Text(Texte.Abrechnungen.zahlungen(a.anzahl)).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+        VStack(alignment: .leading, spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(a.monatText).bText(18, .bold)
+                    Spacer()
+                    Text(Texte.Abrechnungen.zahlungen(a.anzahl)).bText(14, farbe: .bLeise)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(a.monatText).bText(18, .bold)
+                    Text(Texte.Abrechnungen.zahlungen(a.anzahl)).bText(14, farbe: .bLeise)
+                }
             }
-            WertZeile(titel: Texte.Abrechnungen.umsatz, wert: Euro.text(a.umsatzCent ?? 0))
-            WertZeile(titel: Texte.Abrechnungen.tattoofin(prozent), wert: Euro.text(a.provisionBruttoCent ?? 0))
-            WertZeile(titel: Texte.Abrechnungen.anDich, wert: Euro.text(a.anDichCent))
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            WertZeileUmbruchB(titel: Texte.Abrechnungen.umsatz, wert: Euro.text(a.umsatzCent ?? 0))
+            WertZeileUmbruchB(titel: Texte.Abrechnungen.tattoofin(prozent), wert: Euro.text(a.provisionBruttoCent ?? 0))
+            WertZeileUmbruchB(titel: Texte.Abrechnungen.anDich, wert: Euro.text(a.anDichCent))
             if let s = a.rechnungUrl, let u = URL(string: s), u.scheme == "https" {
                 Button {
                     rechnung = SafariZiel(url: u)
                 } label: {
                     Label(Texte.Abrechnungen.rechnung(a.rechnungNr), systemImage: "doc.text")
-                        .font(.dm(.subheadline, weight: .semibold))
                 }
-                .foregroundStyle(Color.tfAkzent)
-                .buttonStyle(.borderless)
+                .buttonStyle(PillenKnopfB())
+                .padding(.top, 6)
             }
         }
-        .padding(.vertical, 4)
     }
 }
 

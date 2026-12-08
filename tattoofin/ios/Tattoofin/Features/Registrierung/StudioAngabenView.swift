@@ -5,6 +5,7 @@ struct StudioAngabenView: View {
     let weiter: () -> Void
 
     @Environment(RegistrierungModell.self) private var reg
+    @Environment(\.dismiss) private var dismiss
     @State private var gezeigt = false
     @FocusState private var fokus: StudioFeld?
 
@@ -12,16 +13,16 @@ struct StudioAngabenView: View {
 
     var body: some View {
         ScrollViewReader { leser in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Ueberschrift(Texte.Registrieren.angabenTitel)
-                Text(Texte.Registrieren.angabenEinleitung)
-                    .font(.dm(.body))
-                    .foregroundStyle(Color.tfLeise)
-                    .fixedSize(horizontal: false, vertical: true)
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(Texte.Registrieren.angabenTitel)
+        } rechts: {
+            FigurRundB()
+        } inhalt: {
+            VStack(alignment: .leading, spacing: 14) {
+                AbsatzB(Texte.Registrieren.angabenEinleitung, groesse: 16)
                 Text(reg.email)
-                    .font(.dm(.body, weight: .semibold))
-                    .foregroundStyle(Color.tfTinte)
+                    .bText(16, .semibold)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("\(Texte.Anmelden.emailLabel): \(reg.email)")
 
                 VStack(alignment: .leading, spacing: 14) {
@@ -33,15 +34,15 @@ struct StudioAngabenView: View {
                         .id(f)
                     }
                 }
-                .karte()
+                .padding(.top, 4)
 
                 if gezeigt && !fehler.isEmpty { FehlerZeile(text: Texte.Registrieren.fehlerOben) }
 
                 Button(Texte.Registrieren.weiter) { weiterTippen() }
-                    .buttonStyle(.haupt)
+                    .buttonStyle(.hauptB)
                     .accessibilityIdentifier("angaben-weiter")
+                    .padding(.top, 6)
             }
-            .padding(20)
             // Platz unter dem letzten Feld für Tastatur-Leiste und Vorschlagsleiste
             .padding(.bottom, 60)
         }
@@ -55,9 +56,6 @@ struct StudioAngabenView: View {
             }
         }
         }
-        .tfHintergrund()
-        .navigationTitle(Texte.Registrieren.navTitel)
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear { if !reg.serverFelder.isEmpty { gezeigt = true } }
         .toolbar {
             // Ziffern- und Telefontastatur haben keine Eingabetaste
@@ -65,7 +63,7 @@ struct StudioAngabenView: View {
                 Spacer()
                 if let f = fokus, [.plz, .telefon, .studioTelefon].contains(f) {
                     Button(Texte.Registrieren.weiter) { naechstes(nach: f) }
-                        .font(.dm(.body, weight: .semibold))
+                        .bText(16, .semibold)
                 }
             }
         }
@@ -105,10 +103,9 @@ struct StudioFeldEingabe: View {
     var absenden: () -> Void = {}
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(feld.label).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                .accessibilityHidden(true)
-            TextField(feld.label, text: $text, prompt: tfPlatzhalter(feld.platzhalter))
+        VStack(alignment: .leading, spacing: 5) {
+            FeldTitelB(feld.label)
+            TextField(feld.label, text: $text, prompt: bPlatzhalter(feld.platzhalter))
                 .textContentType(feld.inhaltTyp)
                 .keyboardType(feld.tastatur)
                 .textInputAutocapitalization(feld.grossschreibung)
@@ -116,10 +113,7 @@ struct StudioFeldEingabe: View {
                 .submitLabel(.next)
                 .focused(fokus, equals: feld)
                 .onSubmit(absenden)
-                .font(.dm(.body))
-                .padding(12)
-                .background(Color.tfHintergrund, in: RoundedRectangle(cornerRadius: 12))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(fehler == nil ? Color.tfFeldRahmen : Color.tfRot, lineWidth: 1.5))
+                .feldB(fehler: fehler != nil)
                 .accessibilityLabel(feld.label)
                 .accessibilityHint(fehler ?? "")
                 .accessibilityIdentifier("feld-\(feld.rawValue)")

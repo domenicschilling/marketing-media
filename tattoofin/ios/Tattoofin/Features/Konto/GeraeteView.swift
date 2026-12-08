@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Bildschirm 16: Angemeldete Geräte. Inhaber können jedes Gerät abmelden, Team-Mitglieder nur ihre eigenen.
+/// Bildschirm 16 (Gestaltung B): Angemeldete Geräte. Inhaber können jedes Gerät abmelden, Team-Mitglieder nur ihre eigenen.
 /// Den Namen dieses Geräts kann man ändern (iOS liefert Apps nur „iPhone“, nicht den eigenen Gerätenamen).
 struct GeraeteView: View {
     @Environment(AppState.self) private var app
@@ -15,33 +15,35 @@ struct GeraeteView: View {
     private var istInhaber: Bool { app.sitzung?.istInhaber ?? false }
 
     @Environment(\.dynamicTypeSize) private var schrift
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        TFListe {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(Texte.Konto.geraete)
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
             if let geraete {
-                Section {
-                    if geraete.isEmpty { Text(Texte.Geraete.leer).foregroundStyle(Color.tfLeise) }
+                AbsatzB(Texte.Geraete.hinweis).padding(.bottom, 10)
+                VStack(spacing: 0) {
+                    LinieB()
+                    if geraete.isEmpty {
+                        Text(Texte.Geraete.leer).bText(15, farbe: .bLeise)
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                        LinieB()
+                    }
                     ForEach(geraete) { g in
                         zeile(g)
-                            .swipeActions(edge: .trailing) {
-                                if darfAbmelden(g) {
-                                    Button(Texte.Geraete.abmelden, role: .destructive) { abmeldenFrage = g }
-                                }
-                            }
+                        LinieB()
                     }
-                } footer: {
-                    ListenFuss(Texte.Geraete.hinweis)
                 }
-            } else if fehler == nil {
-                LadeAnsicht().listRowBackground(Color.clear)
+                if let fehler { FehlerZeile(text: fehler).padding(.top, 12) }
+            } else if let fehler {
+                LadeFehlerB(text: fehler) { Task { await laden() } }
+            } else {
+                LadenB()
             }
-            if let fehler { Section { FehlerZeile(text: fehler) } }
         }
-        .font(.dm(.body))
-        .scrollContentBackground(.hidden)
-        .tfHintergrund()
-        .navigationTitle(Texte.Konto.geraete)
-        .tfHarteKanteOben()  // Abnahme 1.1, Runde 3
-        .navigationBarTitleDisplayMode(.inline)
         .task {
             switch await PushManager.shared.status() {
             case .authorized, .provisional, .ephemeral: iosErlaubt = true
@@ -72,14 +74,15 @@ struct GeraeteView: View {
                 neuerName = g.name ?? ""
                 umbenennen = true
             } label: {
-                Text(Texte.Geraete.umbenennen).fixedSize().frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                Text(Texte.Geraete.umbenennen)
             }
-            .foregroundStyle(Color.tfTinte)
+            .buttonStyle(PillenKnopfB())
         }
         if darfAbmelden(g) {
             Button(role: .destructive) { abmeldenFrage = g } label: {
-                Text(Texte.Geraete.abmelden).fixedSize().frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                Text(Texte.Geraete.abmelden).foregroundStyle(Color.bRot)
             }
+            .buttonStyle(PillenKnopfB())
         }
     }
 
@@ -88,47 +91,50 @@ struct GeraeteView: View {
     }
 
     private func zeile(_ g: Geraet) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // Bei großer Schrift steht der Chip unter dem Namen statt daneben (Runde 3: Chip zweizeilig bei AX5)
-            let kopf = schrift.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
-            kopf {
-                Text(g.name ?? Texte.Geraete.ohneName).font(.dm(.body, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                if g.diesesGeraet == true {
-                    Text(Texte.Geraete.diesesGeraet)
-                        .font(.dm(.caption, weight: .bold))
-                        .foregroundStyle(Color.tfBlau)
-                        .lineLimit(1)
-                        .padding(.horizontal, 8).padding(.vertical, 2)
-                        .background(Color.tfGelb, in: Capsule())
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        HStack(alignment: .top, spacing: 12) {
+            if !schrift.isAccessibilitySize {
+                Initialen(name: nil, groesse: 42, symbol: "iphone")
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                // Bei großer Schrift steht das Abzeichen unter dem Namen statt daneben
+                let kopf = schrift.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+                kopf {
+                    Text(g.name ?? Texte.Geraete.ohneName).bText(16, .semibold).fixedSize(horizontal: false, vertical: true)
+                    if g.diesesGeraet == true {
+                        Abzeichen(text: Texte.Geraete.diesesGeraet, art: .offen)
+                    }
                 }
+                // Technische Kennungen wie „iPhone18,3“ sagen dem Studio nichts → weglassen
+                let geraetText = [Optional(g.plattformText), g.modell.flatMap { $0.range(of: #"^[A-Za-z]+\d+,\d+$"#, options: .regularExpression) == nil ? $0 : nil }]
+                    .compactMap { $0 }.joined(separator: " · ")
+                if !geraetText.isEmpty { Text(geraetText).bText(14, farbe: .bLeise) }
+                if let e = g.email {
+                    Text(Texte.Geraete.angemeldetMit(Umbruch.email(e, gross: schrift.isAccessibilitySize))).bText(14, farbe: .bLeise)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // Der Server schreibt „zuletzt aktiv“ höchstens stündlich; dieses Gerät ist gerade in Benutzung
+                if g.diesesGeraet == true {
+                    Text(Texte.Geraete.geradeAktiv).bText(13, farbe: .bLeise)
+                } else if let z = Datum.relativ(g.zuletztAm) {
+                    Text(Texte.Geraete.zuletzt(z)).bText(13, farbe: .bLeise)
+                }
+                let nichtErlaubt = g.diesesGeraet == true && !iosErlaubt
+                let an = !nichtErlaubt && g.push == true && (g.mitteilungen?.zahlungen == true || g.mitteilungen?.auszahlungen == true)
+                Label {
+                    Text(nichtErlaubt ? Texte.Geraete.pushNichtErlaubt : (an ? Texte.Geraete.pushAn : Texte.Geraete.pushAus)).bText(13, farbe: .bLeise)
+                } icon: {
+                    Image(systemName: an ? "bell.fill" : "bell.slash").foregroundStyle(Color.bLeise)
+                }
+                // Knöpfe: nebeneinander, wenn sie passen, sonst untereinander; jede Tippfläche mindestens 44 pt
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { knoepfe(g) }
+                    VStack(alignment: .leading, spacing: 8) { knoepfe(g) }
+                }
+                .padding(.top, 4)
             }
-            // Technische Kennungen wie „iPhone18,3“ sagen dem Studio nichts → weglassen
-            Text([g.plattformText, g.modell.flatMap { $0.range(of: #"^[A-Za-z]+\d+,\d+$"#, options: .regularExpression) == nil ? $0 : nil }]
-                    .compactMap { $0 }.joined(separator: " · "))
-                .font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
-            if let e = g.email { Text(Texte.Geraete.angemeldetMit(Umbruch.email(e, gross: schrift.isAccessibilitySize))).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise) }
-            // Der Server schreibt „zuletzt aktiv“ höchstens stündlich; dieses Gerät ist gerade in Benutzung
-            if g.diesesGeraet == true {
-                Text(Texte.Geraete.geradeAktiv).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
-            } else if let z = Datum.relativ(g.zuletztAm) {
-                Text(Texte.Geraete.zuletzt(z)).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
-            }
-            let nichtErlaubt = g.diesesGeraet == true && !iosErlaubt
-            let an = !nichtErlaubt && g.push == true && (g.mitteilungen?.zahlungen == true || g.mitteilungen?.auszahlungen == true)
-            Label(nichtErlaubt ? Texte.Geraete.pushNichtErlaubt : (an ? Texte.Geraete.pushAn : Texte.Geraete.pushAus),
-                  systemImage: an ? "bell.fill" : "bell.slash")
-                .font(.dm(.caption))
-                .foregroundStyle(Color.tfLeise)
-            // Knöpfe: nebeneinander, wenn sie passen, sonst untereinander; jede Tippfläche mindestens 44 pt (Runde 3)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 20) { knoepfe(g) }
-                VStack(alignment: .leading, spacing: 0) { knoepfe(g) }
-            }
-            .font(.dm(.subheadline, weight: .semibold))
-            .buttonStyle(.borderless)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 12)
     }
 
     private func laden() async {

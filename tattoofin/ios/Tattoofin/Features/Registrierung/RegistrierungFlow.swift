@@ -53,6 +53,7 @@ struct RegistrierenEmailView: View {
     let wiederhergestellt: (WiederherstellenErgebnis) -> Void
 
     @Environment(RegistrierungModell.self) private var reg
+    @Environment(\.dismiss) private var dismiss
     @State private var email = ""
     @State private var sendet = false
     @State private var stelltHer = false
@@ -65,20 +66,20 @@ struct RegistrierenEmailView: View {
 
     var body: some View {
         ScrollViewReader { leser in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                MarkenKopf().padding(.top, 12)
-                Ueberschrift(Texte.Registrieren.titel)
-                Text(Texte.Registrieren.einleitung)
-                    .font(.dm(.body))
-                    .foregroundStyle(Color.tfLeise)
-                    .fixedSize(horizontal: false, vertical: true)
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(Texte.Registrieren.navTitel)
+        } rechts: {
+            FigurRundB()
+        } inhalt: {
+            VStack(alignment: .leading, spacing: 16) {
+                BlattTitelB(Texte.Registrieren.titel)
+                AbsatzB(Texte.Registrieren.einleitung, groesse: 16)
 
-                if let h = reg.registrierHinweis { HinweisKarte(text: h, symbol: "info.circle.fill") }
+                if let h = reg.registrierHinweis { HinweisB(symbol: "info.circle", text: h) }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(Texte.Anmelden.emailLabel).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                    TextField(Texte.Anmelden.emailLabel, text: $email, prompt: tfPlatzhalter(Texte.Anmelden.emailPlatzhalter))
+                VStack(alignment: .leading, spacing: 5) {
+                    FeldTitelB(Texte.Anmelden.emailLabel)
+                    TextField(Texte.Anmelden.emailLabel, text: $email, prompt: bPlatzhalter(Texte.Anmelden.emailPlatzhalter))
                         .accessibilityLabel(Texte.Anmelden.emailLabel)
                         .textContentType(.emailAddress)
                         .keyboardType(.emailAddress)
@@ -87,7 +88,7 @@ struct RegistrierenEmailView: View {
                         .submitLabel(.send)
                         .focused($fokus)
                         .onSubmit { if gueltig { senden() } }
-                        .tfTextfeld()  // ein Eingabefeld-Bauteil für die ganze App (Abnahme 1.1, Nr. 17)
+                        .feldB()
                         .accessibilityIdentifier("reg-email")
                 }
 
@@ -98,16 +99,14 @@ struct RegistrierenEmailView: View {
                 } label: {
                     if sendet { ProgressView().tint(Color.tfBlau) } else { Text(Texte.Anmelden.codeSchicken) }
                 }
-                .buttonStyle(.haupt)
+                .buttonStyle(.hauptB)
                 .disabled(!gueltig || sendet)
                 .accessibilityIdentifier("reg-code-schicken")
                 .id("reg-code-schicken")
 
-                Text(Texte.Anmelden.keinPasswort)
-                    .font(.dm(.footnote))
-                    .foregroundStyle(Color.tfLeise)
+                AbsatzB(Texte.Anmelden.keinPasswort, groesse: 13)
 
-                if let hinweis { HinweisKarte(text: hinweis, symbol: "info.circle.fill") }
+                if let hinweis { HinweisB(symbol: "info.circle", text: hinweis) }
 
                 Button {
                     wiederherstellen()
@@ -116,15 +115,12 @@ struct RegistrierenEmailView: View {
                         if stelltHer { ProgressView() }
                         Text(Texte.Registrieren.wiederherstellenLink)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .font(.dm(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.tfAkzent)
+                .buttonStyle(TextKnopfB(mitte: true))
                 .disabled(stelltHer)
 
                 if !fokus { RechtsFuss() }
             }
-            .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: fokus) { _, neu in
@@ -136,9 +132,6 @@ struct RegistrierenEmailView: View {
             }
         }
         }
-        .tfHintergrund()
-        .navigationTitle(Texte.Registrieren.navTitel)
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             if email.isEmpty {
                 email = reg.email.isEmpty ? EmailView.vorbelegung : reg.email

@@ -15,11 +15,16 @@ struct SoGehtsView: View {
         return k.filter { $0.name != WerbungRegeln.SoGehts.ohneName }
     }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        ScrollView {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(WerbungTexte.soGehtsTitel)
+        } rechts: {
+            EmptyView()
+        } inhalt: {
             VStack(alignment: .leading, spacing: 16) {
-                Text(WerbungTexte.soGehtsText).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
-                    .fixedSize(horizontal: false, vertical: true)
+                AbsatzB(WerbungTexte.soGehtsText)
 
                 Group {
                     if let p = spieler.player, !spieler.status.fehler {
@@ -33,11 +38,13 @@ struct SoGehtsView: View {
                                 } placeholder: {
                                     Image(.figur).resizable().scaledToFit().frame(width: 90).opacity(0.6)
                                 }
-                                Image(systemName: spieler.status.fehler ? "arrow.clockwise.circle.fill" : "play.circle.fill")
-                                    .font(.system(size: 64))  // ds-ok: Abspielsymbol auf dem Video (64 pt), Knopf hat Beschriftung
-                                    .symbolRenderingMode(.palette)
-                                    .foregroundStyle(Color.tfBlau, Color.tfGelb)
-                                    .shadow(radius: 6)
+                                Image(systemName: spieler.status.fehler ? "arrow.clockwise" : "play.fill")
+                                    .font(.system(size: 28, weight: .bold))  // ds-ok: Abspielsymbol auf dem Video, Knopf hat Beschriftung
+                                    .foregroundStyle(Color.tfBlau)
+                                    .frame(width: 76, height: 76)
+                                    .background(Color.bGelb, in: Circle())
+                                    .overlay(Circle().stroke(Color.tfBlau, lineWidth: 2))
+                                    .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
                             }
                         }
                         .buttonStyle(.plain)
@@ -46,61 +53,52 @@ struct SoGehtsView: View {
                 }
                 .aspectRatio(9.0 / 16.0, contentMode: .fit)
                 .frame(maxHeight: 520)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.tfLinie, lineWidth: 1))
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .frame(maxWidth: .infinity)
 
                 if spieler.status.fehler { FehlerZeile(text: WerbungTexte.videoFehler) }
 
                 VStack(alignment: .leading, spacing: 0) {
                     // Ohne Zahl: Das Video zählt seine Kapitel selbst (mit dem Web-Kapitel), das passt sonst nicht zusammen
-                    Text(WerbungTexte.kapitel)
-                        .font(.dm(.headline, weight: .bold)).foregroundStyle(Color.tfTinte)
-                        .padding(.bottom, 6)
-                        .accessibilityAddTraits(.isHeader)
+                    UeberB(WerbungTexte.kapitel, groesse: 18)
                     ForEach(Array(kapitel.enumerated()), id: \.element.id) { i, k in
                         let an = spieler.laeuft && aktuell == i
+                        LinieB()
                         Button { starten(ab: k.ab) } label: {
                             HStack(spacing: 12) {
                                 Text(Self.zeit(k.ab))
-                                    .font(.dm(.subheadline, weight: .semibold).monospacedDigit())
-                                    .foregroundStyle(an ? Color.tfBlau : Color.tfLeise)
-                                    .frame(minWidth: 40, alignment: .leading)
+                                    .bText(14, .semibold, farbe: an ? .tfBlau : .bLeise)
+                                    .padding(.horizontal, 8)
+                                    .frame(minWidth: 52, minHeight: 28)
+                                    .background(an ? Color.bGelb : Color.bFlaeche, in: Capsule())
                                 Text(k.name)
-                                    .font(.dm(.body, weight: an ? .bold : .regular))
-                                    .foregroundStyle(an ? Color.tfBlau : Color.tfTinte)
+                                    .bText(16, an ? .bold : .regular)
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
-                                if an { Image(systemName: "speaker.wave.2.fill").foregroundStyle(Color.tfBlau).accessibilityHidden(true) }
+                                if an { Image(systemName: "speaker.wave.2.fill").foregroundStyle(Color.bText).accessibilityHidden(true) }
                             }
-                            .padding(.vertical, 10)
-                            .padding(.horizontal, 10)
-                            .background(an ? Color.tfGelbHell : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .frame(minHeight: 52)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("\(k.name), ab \(Self.gesprochen(k.ab))")
                         .accessibilityAddTraits(an ? .isSelected : [])
                     }
+                    LinieB()
                 }
-                .karte()
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(info?.hinweis ?? WerbungTexte.soGehtsFuss).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
-                    // Raten-Fußnote nur mit Klarna dauerhaft (Server: soGehts.fussnote), sonst ein kurzer Satz
+                    Text(info?.hinweis ?? WerbungTexte.soGehtsFuss).bText(12, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
+                    // Klarna-Fußnote nur mit Klarna dauerhaft (Server: soGehts.fussnote), sonst ein kurzer Satz
                     if werbung.klarnaMaterial {
                         KlarnaFussnote(text: info?.fussnote ?? WerbungTexte.fussnote)
                     } else {
-                        Text(info?.ohneKlarna ?? WerbungTexte.soGehtsOhneKlarna).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
+                        Text(info?.ohneKlarna ?? WerbungTexte.soGehtsOhneKlarna).bText(12, farbe: .bLeise)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
-            .padding(16)
         }
-        .tfHintergrund()
-        .navigationTitle(WerbungTexte.soGehtsTitel)
-        .navigationBarTitleDisplayMode(.inline)
         .task { await werbung.laden() }
         .onDisappear { spieler.anhalten() }
     }

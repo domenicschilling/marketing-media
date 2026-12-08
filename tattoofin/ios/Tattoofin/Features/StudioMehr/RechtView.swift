@@ -16,19 +16,24 @@ struct RechtView: View {
     private var bestaetigt: Bool { stand?.aktuell == true }
     private var istInhaber: Bool { app.sitzung?.istInhaber ?? false }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        Group {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel("Rechtliches")
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
             if mehr.studio != nil {
                 inhalt
             } else if let f = mehr.fehler {
-                FehlerAnsicht(text: f) { Task { await mehr.laden() } }
+                LadeFehlerB(text: f) { Task { await mehr.laden() } }
             } else {
-                LadeAnsicht()
+                LadenB()
             }
         }
-        .tfHintergrund()
-        .navigationTitle(Texte.Recht.titel)
-        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await mehr.laden() }
         .sheet(isPresented: $lesen) { RechtsAnsicht(seite: .recht) }
         .task {
             await mehr.laden()
@@ -36,81 +41,67 @@ struct RechtView: View {
         }
     }
 
-    private var inhalt: some View {
-        TFFormular {
-            Section {
-                Button {
-                    lesen = true
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "doc.text.magnifyingglass")
-                            .font(.title2)
-                            .foregroundStyle(Color.tfAkzent)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(Texte.Recht.lesen).font(.dm(.body, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                            Text(Texte.Recht.lesenText).font(.dm(.footnote)).foregroundStyle(Color.tfLeise)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .accessibilityIdentifier("recht-lesen")
+    @ViewBuilder private var inhalt: some View {
+        BlattTitelB(Texte.Recht.titel).padding(.bottom, 10)
+        VStack(spacing: 0) {
+            LinieB()
+            Button {
+                lesen = true
+            } label: {
+                KontoZeileB(symbol: "doc.text.magnifyingglass", titel: Texte.Recht.lesen, unter: Texte.Recht.lesenText) { Pfeil() }
             }
-
-            if bestaetigt, let s = stand {
-                Section {
-                    Label(Texte.Recht.bestaetigt(Datum.tag(s.am) ?? "–", s.version ?? "–"), systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(Color.tfGruen)
-                        .font(.dm(.body, weight: .semibold))
-                    if danke { Text(Texte.Recht.danke).font(.dm(.footnote)).foregroundStyle(Color.tfLeise) }
-                }
-            } else if !istInhaber {
-                Section {
-                    HinweisKarte(text: Texte.Mehr.rechtNurInhaber, symbol: "person.fill")
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-            } else {
-                Section {
-                    if stand != nil {
-                        HinweisKarte(text: Texte.Recht.neueVersion, symbol: "arrow.triangle.2.circlepath")
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                    }
-                    Toggle(isOn: $haken) {
-                        Text(Texte.Recht.haken).font(.dm(.body)).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .toggleStyle(HakenStil())
-                    .accessibilityIdentifier("recht-haken")
-                    .onChange(of: haken) { _, an in if an { fehler = nil } }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(Texte.Recht.name).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                        TextField(Texte.Recht.name, text: $name, prompt: tfPlatzhalter(Texte.Recht.name))
-                            .accessibilityLabel(Texte.Recht.name)
-                            .textContentType(.name)
-                            .textInputAutocapitalization(.words)
-                            .autocorrectionDisabled()
-                            .font(.dm(.body))
-                    }
-                    if let fehler { FehlerZeile(text: fehler) }
-                    Button {
-                        bestaetigen()
-                    } label: {
-                        if arbeitet { ProgressView().tint(Color.tfBlau) } else { Text(Texte.Recht.bestaetigen) }
-                    }
-                    .buttonStyle(.haupt)
-                    .disabled(arbeitet)
-                    .accessibilityIdentifier("recht-bestaetigen")
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                } header: {
-                    Text(Texte.Recht.bestaetigenTitel)
-                }
-            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("recht-lesen")
+            LinieB()
         }
-        .font(.dm(.body))
-        .scrollContentBackground(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        .refreshable { await mehr.laden() }
+
+        if bestaetigt, let s = stand {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "checkmark.seal.fill").foregroundStyle(Color.bGruen).accessibilityHidden(true)
+                Text(Texte.Recht.bestaetigt(Datum.tag(s.am) ?? "–", s.version ?? "–")).bText(16, .semibold, farbe: .bGruen)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.bGruenHell, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .padding(.top, 18)
+            if danke { AbsatzB(Texte.Recht.danke, groesse: 14).padding(.top, 8) }
+        } else if !istInhaber {
+            HinweisB(symbol: "person.fill", text: Texte.Mehr.rechtNurInhaber).padding(.top, 18)
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                UeberB(Texte.Recht.bestaetigenTitel)
+                if stand != nil {
+                    HinweisB(symbol: "arrow.triangle.2.circlepath", text: Texte.Recht.neueVersion)
+                }
+                Toggle(isOn: $haken) {
+                    Text(Texte.Recht.haken).bText(16).fixedSize(horizontal: false, vertical: true)
+                }
+                .toggleStyle(HakenStilB())
+                .accessibilityIdentifier("recht-haken")
+                .onChange(of: haken) { _, an in if an { fehler = nil } }
+                VStack(alignment: .leading, spacing: 5) {
+                    FeldTitelB(Texte.Recht.name)
+                    TextField(Texte.Recht.name, text: $name, prompt: bPlatzhalter(Texte.Recht.name))
+                        .accessibilityLabel(Texte.Recht.name)
+                        .textContentType(.name)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .feldB()
+                }
+                if let fehler { FehlerZeile(text: fehler) }
+                Button {
+                    bestaetigen()
+                } label: {
+                    if arbeitet { ProgressView().tint(Color.tfBlau) } else { Text(Texte.Recht.bestaetigen) }
+                }
+                .buttonStyle(.hauptB)
+                .disabled(arbeitet)
+                .accessibilityIdentifier("recht-bestaetigen")
+            }
+            .padding(.top, 18)
+        }
     }
 
     private func bestaetigen() {
@@ -136,28 +127,5 @@ struct RechtView: View {
                 fehler = fehlerText(error)
             }
         }
-    }
-}
-
-/// Häkchen statt Schalter (für Bestätigungen)
-struct HakenStil: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Button {
-            configuration.isOn.toggle()
-        } label: {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: configuration.isOn ? "checkmark.square.fill" : "square")
-                    .font(.title2)
-                    .foregroundStyle(configuration.isOn ? Color.tfGruen : Color.tfLeise)
-                    .accessibilityHidden(true)
-                configuration.label.foregroundStyle(Color.tfTinte)
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isToggle)
-        .accessibilityValue(configuration.isOn ? Texte.Allgemein.ja : Texte.Allgemein.nein)
     }
 }

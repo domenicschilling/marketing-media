@@ -22,39 +22,37 @@ struct BestaetigungenView: View {
 
     var body: some View {
         @Bindable var reg = reg
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Ueberschrift(Texte.Registrieren.bestaetigungenTitel)
-                Text(Texte.Registrieren.bestaetigungenEinleitung)
-                    .font(.dm(.body))
-                    .foregroundStyle(Color.tfLeise)
-                    .fixedSize(horizontal: false, vertical: true)
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel("Bestätigen")
+        } rechts: {
+            FigurRundB()
+        } inhalt: {
+            VStack(alignment: .leading, spacing: 16) {
+                BlattTitelB(Texte.Registrieren.bestaetigungenTitel)
+                AbsatzB(Texte.Registrieren.bestaetigungenEinleitung, groesse: 16)
 
                 StudioFeldEingabe(feld: .unterzeichner, text: $reg.daten.unterzeichner, fehler: unterzeichnerFehler, fokus: $fokus) {
                     fokus = nil
                 }
-                .karte()
 
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 0) {
+                    LinieB()
                     schalter(Texte.Registrieren.unternehmer, an: $reg.bestaetigt.unternehmer, id: "unternehmer")
-                    Divider().overlay(Color.tfLinie)
+                    LinieB()
                     schalter(Texte.Registrieren.kmu, an: $reg.bestaetigt.kmu, id: "kmu")
-                    Divider().overlay(Color.tfLinie)
+                    LinieB()
                     schalter(Texte.Registrieren.vertrag, an: $reg.bestaetigt.vertrag, id: "vertrag") {
                         lesenKnopf(Texte.Registrieren.vertragLesen, .vertrag)
                     }
-                    Divider().overlay(Color.tfLinie)
+                    LinieB()
                     schalter(Texte.Registrieren.avv, an: $reg.bestaetigt.avv, id: "avv") {
                         lesenKnopf(Texte.Registrieren.avvLesen, .avv)
                     }
+                    LinieB()
                 }
-                .karte()
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(Texte.Registrieren.datenschutzHinweis)
-                        .font(.dm(.subheadline))
-                        .foregroundStyle(Color.tfLeise)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    AbsatzB(Texte.Registrieren.datenschutzHinweis, groesse: 14)
                     lesenKnopf(Texte.Registrieren.datenschutzLesen, .datenschutz)
                 }
 
@@ -65,16 +63,12 @@ struct BestaetigungenView: View {
                 } label: {
                     if sendet { ProgressView().tint(Color.tfBlau) } else { Text(Texte.Registrieren.weiterZumAbo) }
                 }
-                .buttonStyle(.haupt)
+                .buttonStyle(.hauptB)
                 .disabled(sendet)
                 .accessibilityIdentifier("weiter-zum-abo")
             }
-            .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
-        .tfHintergrund()
-        .navigationTitle(Texte.Registrieren.navTitel)
-        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $seite) { RechtsAnsicht(seite: $0) }
     }
 
@@ -85,20 +79,19 @@ struct BestaetigungenView: View {
 
     private func schalter<Zusatz: View>(_ text: String, an: Binding<Bool>, id: String,
                                         @ViewBuilder zusatz: () -> Zusatz) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 4) {
             Toggle(isOn: an) {
-                Text(text)
-                    .font(.dm(.body))
-                    .foregroundStyle(Color.tfTinte)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(text).bText(16).fixedSize(horizontal: false, vertical: true)
             }
-            .tint(Color.tfGruen)
+            .tint(Color.bGruen)
+            .frame(minHeight: 52)
             .accessibilityIdentifier("schalter-\(id)")
             zusatz()
             if gezeigt && !an.wrappedValue {
                 FehlerZeile(text: Texte.Registrieren.bitteBestaetigen)
             }
         }
+        .padding(.vertical, 8)
     }
 
     private func lesenKnopf(_ titel: String, _ s: Rechtsseite) -> some View {
@@ -106,11 +99,8 @@ struct BestaetigungenView: View {
             seite = s
         } label: {
             Label(titel, systemImage: "doc.text")
-                .font(.dm(.subheadline, weight: .semibold))
-                .frame(minHeight: 44)
         }
-        .foregroundStyle(Color.tfAkzent)
-        .buttonStyle(.plain)
+        .buttonStyle(.textB)
     }
 
     private func absenden() {

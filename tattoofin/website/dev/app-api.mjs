@@ -255,11 +255,11 @@ try {
   // ==================================================================================================
   teil("Sperren: nur_web und nur_inhaber");
   const nurWeb = [];
-  for (const [m, u] of [["POST", "/api/portal/stripe-session"], ["POST", "/api/portal/rechnungen"], ["POST", "/api/portal/umstellung"], ["POST", "/api/portal/erstattung/zl_x"], ["POST", "/api/portal/extra"]]) {
+  for (const [m, u] of [["POST", "/api/portal/stripe-session"], ["POST", "/api/portal/rechnungen"], ["POST", "/api/portal/umstellung"], ["POST", "/api/portal/extra"]]) {
     const r = await call(m, u, { token: tA, body: {} });
     nurWeb.push(r.status === 403 && r.data.code === "nur_web" && r.data.error === "Das geht nur im Dashboard.");
   }
-  check(nurWeb.every(Boolean), "Mit App-Token gesperrt (403 nur_web): stripe-session, rechnungen, umstellung, erstattung, extra", nurWeb.join(","));
+  check(nurWeb.every(Boolean), "Mit App-Token gesperrt (403 nur_web): stripe-session, rechnungen, umstellung, extra (Geld zurück geht seit App 1.2 auch in der App)", nurWeb.join(","));
   check((await call("POST", "/api/portal/stripe-session", { cookie: A.cookie })).status === 200, "Im Dashboard (Cookie) geht stripe-session weiter");
   const teamPut = await call("PUT", "/api/app/team", { token: tLisaB, body: { emails: [] } });
   const teamLoesch = await call("POST", "/api/app/konto-loeschen", { token: tLisaB, body: { bestaetigung: "LÖSCHEN" } });

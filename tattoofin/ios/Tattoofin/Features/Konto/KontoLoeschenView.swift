@@ -23,20 +23,20 @@ struct KontoLoeschenView: View {
     private var eingabeFalsch: Bool { !normiert.isEmpty && !"LÖSCHEN".hasPrefix(normiert) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(istInhaber ? "Konto löschen" : "Zugang")
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
+            VStack(alignment: .leading, spacing: 16) {
                 if istInhaber {
                     if let ergebnis { erledigt(ergebnis) } else { formular }
                 } else {
                     teamAnsicht
                 }
             }
-            .padding(20)
         }
         .scrollDismissesKeyboard(.interactively)
-        .tfHintergrund()
-        .navigationTitle(istInhaber ? Texte.Loeschen.titel : Texte.Team.zugangEntfernen)
-        .navigationBarTitleDisplayMode(.inline)
         .manageSubscriptionsSheet(isPresented: $aboVerwalten)
         // Wie in TeamView: erst nachfragen, rückgängig machen kann es nur der Inhaber
         .alert(Texte.Team.zugangEntfernenFrage, isPresented: $zugangFrage) {
@@ -50,53 +50,44 @@ struct KontoLoeschenView: View {
     /// Hinweis: Apple-Abo zusätzlich in den Einstellungen des Apple-Accounts kündigen
     private var appleKarte: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HinweisKarte(text: Texte.Loeschen.appleHinweis, schrift: .dm(.body, weight: .semibold))
+            HinweisB(symbol: "exclamationmark.triangle", text: Texte.Loeschen.appleHinweis)
             Button {
                 aboVerwalten = true
             } label: {
                 Label(Texte.Loeschen.appleKuendigen, systemImage: "creditcard")
             }
-            .buttonStyle(.zweit)
+            .buttonStyle(.zweitB)
             .accessibilityIdentifier("abo-bei-apple-kuendigen")
         }
     }
 
     private var formular: some View {
         Group {
-            Ueberschrift(Texte.Loeschen.ueberschrift, groesse: 26)
-            ForEach(istApple ? Texte.Loeschen.punkteApple : Texte.Loeschen.punkte, id: \.self) { p in
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "circle.fill").font(.system(size: 6)).padding(.top, 8).accessibilityHidden(true)  // ds-ok: Aufzählungspunkt, für VoiceOver ausgeblendet
-                    Text(p).font(.dm(.body)).fixedSize(horizontal: false, vertical: true)
+            BlattTitelB(Texte.Loeschen.ueberschrift)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(istApple ? Texte.Loeschen.punkteApple : Texte.Loeschen.punkte, id: \.self) { p in
+                    PunktB(text: p)
                 }
-                .foregroundStyle(Color.tfTinte)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(Texte.Loeschen.grund).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                TextField(Texte.Loeschen.grund, text: $grund, prompt: tfPlatzhalter(Texte.Loeschen.grundPlatzhalter), axis: .vertical)
+            VStack(alignment: .leading, spacing: 5) {
+                FeldTitelB(Texte.Loeschen.grund)
+                TextField(Texte.Loeschen.grund, text: $grund, prompt: bPlatzhalter(Texte.Loeschen.grundPlatzhalter), axis: .vertical)
                     .accessibilityLabel(Texte.Loeschen.grund)
                     .lineLimit(2...5)
-                    .font(.dm(.body))
-                    .padding(12)
-                    .background(Color.tfKarte, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.tfFeldRahmen, lineWidth: 1.5))
+                    .feldB()
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(Texte.Loeschen.bestaetigen).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
+            VStack(alignment: .leading, spacing: 5) {
+                FeldTitelB(Texte.Loeschen.bestaetigen)
                 // Platzhalter in normaler Stärke, damit er nicht wie schon eingetippt aussieht; Rahmen erst bei falscher Eingabe rot
-                TextField(Texte.Loeschen.bestaetigen, text: $eingabe, prompt: tfPlatzhalter(Texte.Loeschen.bestaetigenPlatzhalter))
+                TextField(Texte.Loeschen.bestaetigen, text: $eingabe, prompt: bPlatzhalter(Texte.Loeschen.bestaetigenPlatzhalter))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                    .font(.dm(.body, weight: eingabe.isEmpty ? .regular : .semibold))
-                    .padding(12)
-                    .background(Color.tfKarte, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(eingabeFalsch ? Color.tfRot : Color.tfFeldRahmen, lineWidth: 1.5))
+                    .feldB(fehler: eingabeFalsch, gewicht: eingabe.isEmpty ? .regular : .semibold)
                     .accessibilityLabel(Texte.Loeschen.bestaetigen)
                     .accessibilityIdentifier("loeschen-bestaetigen")
                 if !bestaetigt {
                     Text(eingabeFalsch ? Texte.Loeschen.eingabeFalsch : Texte.Loeschen.knopfNochGrau)
-                        .font(.dm(.footnote, weight: eingabeFalsch ? .semibold : .regular))
-                        .foregroundStyle(eingabeFalsch ? Color.tfRot : Color.tfLeise)
+                        .bText(13, eingabeFalsch ? .semibold : .regular, farbe: eingabeFalsch ? .bRot : .bLeise)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -107,34 +98,38 @@ struct KontoLoeschenView: View {
             } label: {
                 if arbeitet { ProgressView() } else { Text(Texte.Loeschen.knopf) }
             }
-            .buttonStyle(.gefahr)
+            .buttonStyle(.gefahrB)
             .disabled(!bestaetigt || arbeitet)
         }
     }
 
     private func erledigt(_ e: KontoLoeschenAntwort) -> some View {
         Group {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 56)).foregroundStyle(Color.tfGruen).accessibilityHidden(true)  // ds-ok: Zier-Symbol Erfolg (56 pt), Text wächst mit
-            Ueberschrift(Texte.Loeschen.erledigtTitel, groesse: 26)
-            VStack(alignment: .leading, spacing: 8) {
-                if let d = Datum.tag(e.kuendigungZum) { WertZeile(titel: Texte.Loeschen.vertragEndet, wert: d) }
-                if let d = Datum.tag(e.loeschungAb) { WertZeile(titel: Texte.Loeschen.loeschungAb, wert: d) }
+            Image(systemName: "checkmark")
+                .font(.system(size: 30, weight: .bold))  // ds-ok: Zier-Symbol Erfolg, Text darunter wächst mit
+                .foregroundStyle(Color.bGruen)
+                .frame(width: 64, height: 64)
+                .background(Color.bGruenHell, in: Circle())
+                .accessibilityHidden(true)
+            BlattTitelB(Texte.Loeschen.erledigtTitel)
+            VStack(spacing: 0) {
+                if let d = Datum.tag(e.kuendigungZum) { WertZeileB(titel: Texte.Loeschen.vertragEndet, wert: d); LinieB() }
+                if let d = Datum.tag(e.loeschungAb) { WertZeileB(titel: Texte.Loeschen.loeschungAb, wert: d); LinieB() }
             }
-            .karte()
-            Text(Texte.Loeschen.erledigtText).font(.dm(.body)).foregroundStyle(Color.tfTinte).fixedSize(horizontal: false, vertical: true)
+            AbsatzB(Texte.Loeschen.erledigtText, groesse: 16, farbe: .bText)
             if e.appleAbo == true || istApple { appleKarte }
             Button(Texte.Loeschen.zumKonto) { dismiss() }
-                .buttonStyle(.zweit)
+                .buttonStyle(.zweitB)
         }
     }
 
     private var teamAnsicht: some View {
         Group {
-            Ueberschrift(Texte.Team.zugangEntfernen, groesse: 26)
-            Text(Texte.Team.zugangEntfernenErklaerung).font(.dm(.body)).foregroundStyle(Color.tfTinte).fixedSize(horizontal: false, vertical: true)
+            BlattTitelB(Texte.Team.zugangEntfernen)
+            AbsatzB(Texte.Team.zugangEntfernenErklaerung, groesse: 16, farbe: .bText)
             if let fehler { FehlerZeile(text: fehler) }
             Button(Texte.Team.zugangEntfernen) { zugangFrage = true }
-                .buttonStyle(.gefahr)
+                .buttonStyle(.gefahrB)
                 .disabled(arbeitet)
                 .accessibilityIdentifier("zugang-entfernen")
         }

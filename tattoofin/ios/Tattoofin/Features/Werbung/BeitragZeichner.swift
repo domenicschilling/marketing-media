@@ -151,6 +151,7 @@ final class KitSchemaHandler: NSObject, WKURLSchemeHandler {
     @font-face{font-family:'Luckiest Guy';font-style:normal;font-weight:400;src:url(/assets/fonts/LuckiestGuy.woff2) format('woff2')}
     @font-face{font-family:'DM Sans';font-style:normal;font-weight:400 800;src:url(/assets/fonts/DMSans.woff2) format('woff2')}
     </style>
+    <script>window.TF_OHNE_QR = true;</script>
     <script src="/js/klarna-texte.js"></script>
     <script src="/js/werbung-texte.js"></script>
     <script src="/js/qrcode.min.js"></script>

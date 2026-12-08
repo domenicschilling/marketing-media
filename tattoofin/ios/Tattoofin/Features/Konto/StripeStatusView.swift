@@ -64,11 +64,11 @@ struct StripeKontoZeile: View {
     }
 }
 
-/// Unterseite mit den drei Punkten, „Neu prüfen“ und (falls nötig) dem Weg zur Stripe-Einrichtung
+/// Unterseite (Gestaltung B) mit den drei Punkten, „Neu prüfen“ und (falls nötig) dem Weg zur Stripe-Einrichtung
 struct StripeStatusView: View {
     @Environment(PortalStore.self) private var portal
-    @Environment(\.dynamicTypeSize) private var schrift
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
     @State private var prueft = false
     @State private var fehler: String?
 
@@ -77,69 +77,53 @@ struct StripeStatusView: View {
     var body: some View {
         let st = studio?.stripe
         let zustand = StripeZustand(studio: studio)
-        TFListe {
-            Section {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(Texte.AbnahmeG5.stripe)
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
+            Abzeichen(text: zustand.text, art: zustand == .bereit ? .bezahlt : (zustand == .test ? .neutral : .offen))
+                .padding(.bottom, 10)
+                .accessibilityIdentifier(zustand == .test ? "stripe-testmodus" : "stripe-zeile")
+            VStack(spacing: 0) {
+                LinieB()
                 if zustand == .test {
-                    Label(Texte.Konto.stripeTestmodus, systemImage: "testtube.2")
-                        .foregroundStyle(Color.tfTinte)
-                } else {
-                    statusZeile(Texte.Konto.stripeVerbunden, st?.verbunden == true)
-                    statusZeile(Texte.Konto.stripeFreigegeben, st?.freigegeben == true)
-                    statusZeile(Texte.Konto.stripeAuszahlungen, st?.auszahlungen == true)
-                }
-            } footer: {
-                ListenFuss(zustand == .test ? Texte.AbnahmeG5.stripeTestHinweis : Texte.AbnahmeG5.stripeSeiteHinweis)
-            }
-            Section {
-                Button {
-                    pruefen()
-                } label: {
-                    HStack {
-                        Label(Texte.Konto.neuPruefen, systemImage: "arrow.clockwise")
-                        if prueft { Spacer(); ProgressView() }
+                    HStack(spacing: 10) {
+                        Image(systemName: "testtube.2").foregroundStyle(Color.bText).accessibilityHidden(true)
+                        Text(Texte.Konto.stripeTestmodus).bText(16, .semibold).fixedSize(horizontal: false, vertical: true)
                     }
-                }
-                .foregroundStyle(Color.tfTinte)
-                .disabled(prueft)
-                if let fehler { FehlerZeile(text: Texte.Konto11.nichtGeprueft(fehler)) }
-                if let u = studio?.connectUrl.flatMap(URL.init(string:)), st?.freigegeben != true, studio?.istTestmodus != true {
-                    Button { openURL(u) } label: { Label(Texte.Kasse.stripeOeffnen, systemImage: "safari") }
-                        .foregroundStyle(Color.tfTinte)
+                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    LinieB()
+                } else {
+                    StatusZeileB(titel: Texte.Konto.stripeVerbunden, ok: st?.verbunden == true)
+                    LinieB()
+                    StatusZeileB(titel: Texte.Konto.stripeFreigegeben, ok: st?.freigegeben == true)
+                    LinieB()
+                    StatusZeileB(titel: Texte.Konto.stripeAuszahlungen, ok: st?.auszahlungen == true)
+                    LinieB()
                 }
             }
-        }
-        .font(.dm(.body))
-        .scrollContentBackground(.hidden)
-        .tfHintergrund()
-        .navigationTitle(Texte.AbnahmeG5.stripe)
-        .tfHarteKanteOben()  // Abnahme 1.1, Runde 3
-        .navigationBarTitleDisplayMode(.inline)
-    }
+            AbsatzB(zustand == .test ? Texte.AbnahmeG5.stripeTestHinweis : Texte.AbnahmeG5.stripeSeiteHinweis, groesse: 14)
+                .padding(.top, 10)
 
-    /// Passt Titel und Häkchen nicht nebeneinander (große Schrift), steht das Zeichen vorn in fester Spalte
-    private func statusZeile(_ titel: String, _ ok: Bool) -> some View {
-        let zeichen = Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle")
-            .foregroundStyle(ok ? Color.tfGruen : Color.tfLeise)
-        return Group {
-            if schrift.isAccessibilitySize {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    zeichen.frame(width: 28)
-                    Text(titel).foregroundStyle(Color.tfTinte)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } else {
-                HStack {
-                    Text(titel).foregroundStyle(Color.tfTinte)
-                    Spacer(minLength: 12)
-                    zeichen
+            if let u = studio?.connectUrl.flatMap(URL.init(string:)), st?.freigegeben != true, studio?.istTestmodus != true {
+                Button { openURL(u) } label: { Label(Texte.Kasse.stripeOeffnen, systemImage: "safari") }
+                    .buttonStyle(.hauptB)
+                    .padding(.top, 20)
+            }
+            Button {
+                pruefen()
+            } label: {
+                HStack(spacing: 8) {
+                    if prueft { ProgressView() }
+                    Label(Texte.Konto.neuPruefen, systemImage: "arrow.clockwise")
                 }
             }
+            .buttonStyle(.zweitB)
+            .disabled(prueft)
+            .padding(.top, 12)
+            if let fehler { FehlerZeile(text: Texte.Konto11.nichtGeprueft(fehler)).padding(.top, 8) }
         }
-        // Höchstens AX2 wie zeilenLabel im Konto: sonst bricht „Auszahlungen“ mitten im Wort (Abnahme 1.1, Nr. 5)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)  // ds-ok: Zeilentitel, Wortbruch vermeiden
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(titel): \(ok ? Texte.Allgemein.ja : Texte.Allgemein.nein)")
     }
 
     private func pruefen() {

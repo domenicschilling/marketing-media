@@ -40,8 +40,8 @@ struct ScannerView: View {
             ZStack {
                 switch modus {
                 case .pruefen:
-                    Color.black.ignoresSafeArea()
-                    ProgressView().tint(.white)
+                    Color.bBlatt.ignoresSafeArea()
+                    ProgressView()
                 case .vision:
                     VisionScanner(gefunden: { melden($0) }, fehlgeschlagen: { modus = .manuell(Texte.Scanner.kameraFehler) })
                         .ignoresSafeArea()
@@ -90,52 +90,60 @@ struct ScannerView: View {
         VStack {
             Spacer()
             Text(Texte.Scanner.anleitung)
-                .font(.dm(.body, weight: .semibold))
-                .foregroundStyle(.white)
+                .bText(16, .semibold)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(14)
-                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 14))
+                .background(Color.bBlatt, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.bGelb, lineWidth: 2))
                 .padding(.bottom, 40)
                 .padding(.horizontal, 20)
         }
         .accessibilityElement(children: .combine)
     }
 
+    /// Ohne Kamera: Code von Hand eintippen (Gestaltung B)
     private func manuell(_ grund: String) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HinweisKarte(text: grund, symbol: "camera.fill")
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel("Code")
+        } rechts: {
+            EmptyView()
+        } inhalt: {
+            VStack(alignment: .leading, spacing: 14) {
+                HinweisB(symbol: "camera", text: grund)
                 if grund == Texte.Scanner.keineErlaubnis, let u = URL(string: UIApplication.openSettingsURLString) {
                     Button {
                         openURL(u)
                     } label: {
                         Label(Texte.GutscheinWert.kameraErlauben, systemImage: "gearshape")
                     }
-                    .buttonStyle(.zweit)
+                    .buttonStyle(.zweitB)
                     .accessibilityHint(Texte.GutscheinWert.kameraErlaubenHinweis)
                 }
-                Text(Texte.Gutscheine.codeEingeben).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                TextField(Texte.Gutscheine.codeEingeben, text: $code, prompt: tfPlatzhalter(Texte.Gutscheine.codePlatzhalter))
-                    .accessibilityLabel(Texte.Gutscheine.codeEingeben)
-                    .font(.system(.title2, design: .monospaced).weight(.semibold))
-                    .textInputAutocapitalization(.characters)
-                    .autocorrectionDisabled()
-                    .keyboardType(.asciiCapable)
-                    .padding(14)
-                    .background(Color.tfKarte, in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.tfFeldRahmen, lineWidth: 1.5))
-                    .onChange(of: code) { _, neu in
-                        let f = GutscheinCode.formatieren(neu)
-                        if f != neu { code = f }
-                    }
-                    .onSubmit { if GutscheinCode.vollstaendig(code) { melden(.code(code)) } }
+                VStack(alignment: .leading, spacing: 5) {
+                    FeldTitelB(Texte.Gutscheine.codeEingeben)
+                    TextField(Texte.Gutscheine.codeEingeben, text: $code, prompt: bPlatzhalter(Texte.Gutscheine.codePlatzhalter))
+                        .accessibilityLabel(Texte.Gutscheine.codeEingeben)
+                        .font(.system(.title2, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(Color.bText)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .keyboardType(.asciiCapable)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 56)
+                        .background(Color.bFlaeche, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .onChange(of: code) { _, neu in
+                            let f = GutscheinCode.formatieren(neu)
+                            if f != neu { code = f }
+                        }
+                        .onSubmit { if GutscheinCode.vollstaendig(code) { melden(.code(code)) } }
+                }
                 Button(Texte.Gutscheine.suchen) { melden(.code(code)) }
-                    .buttonStyle(.haupt)
+                    .buttonStyle(.hauptB)
                     .disabled(!GutscheinCode.vollstaendig(code))
             }
-            .padding(20)
         }
-        .tfHintergrund()
+        .scrollDismissesKeyboard(.interactively)
     }
 
     private func melden(_ t: ScanTreffer) {

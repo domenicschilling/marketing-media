@@ -23,120 +23,115 @@ struct EinstellungenView: View {
     private var istInhaber: Bool { app.sitzung?.istInhaber ?? false }
     private var studio: StudioMehr? { mehr.studio }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        Group {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(Texte.Einst.titel)
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
             if studio != nil {
                 formular
             } else if let f = mehr.fehler {
-                FehlerAnsicht(text: f) { Task { await mehr.laden() } }
+                LadeFehlerB(text: f) { Task { await mehr.laden() } }
             } else {
-                LadeAnsicht()
+                LadenB()
             }
         }
-        .tfHintergrund()
-        .navigationTitle(Texte.Einst.titel)
-        .tfHarteKanteOben()  // Abnahme 1.1, Runde 3
-        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable {
+            await mehr.laden()
+            uebernehmen()
+        }
         .task {
             await mehr.laden()
             uebernehmen()
         }
     }
 
-    private var formular: some View {
-        TFFormular {
-            if !istInhaber {
-                Section {
-                    HinweisKarte(text: Texte.Einst.nurInhaber, symbol: "person.fill")
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-            }
+    @ViewBuilder private var formular: some View {
+        if !istInhaber {
+            HinweisB(symbol: "person.fill", text: Texte.Einst.nurInhaber).padding(.bottom, 16)
+        }
 
-            // Studio ohne Anzahlung (anzahlungAus): Anzahlungsbedingungen und Ausweg ausblenden wie im Web
-            if studio?.keineAnzahlung == true {
-                Section {
-                    HinweisKarte(text: Texte.Kasse11.keineAnzahlung, symbol: "info.circle.fill")
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("keine-anzahlung")
-                }
-            } else {
-            Section {
-                Text(Texte.Einst.anzahlungText).font(.dm(.footnote)).foregroundStyle(Color.tfLeise)
-                TextField(Texte.Einst.anzahlungFeld, text: $bedingungen, prompt: tfPlatzhalter(Texte.Einst.anzahlungFeld), axis: .vertical)
+        // Studio ohne Anzahlung (anzahlungAus): Anzahlungsbedingungen und Ausweg ausblenden wie im Web
+        if studio?.keineAnzahlung == true {
+            HinweisB(symbol: "info.circle", text: Texte.Kasse11.keineAnzahlung)
+                .accessibilityIdentifier("keine-anzahlung")
+                .padding(.bottom, 8)
+        } else {
+            bereich(Texte.Einst.anzahlungTitel, text: Texte.Einst.anzahlungText) {
+                TextField(Texte.Einst.anzahlungFeld, text: $bedingungen, prompt: bPlatzhalter(Texte.Einst.anzahlungFeld), axis: .vertical)
                     .lineLimit(4...12)
                     .textInputAutocapitalization(.sentences)
-                    .font(.dm(.body))
+                    .feldB()
                     .onChange(of: bedingungen) { _, neu in if neu.count > 1000 { bedingungen = String(neu.prefix(1000)) } }
                     .accessibilityLabel(Texte.Einst.anzahlungFeld)
                     .disabled(!istInhaber)
                 Text(Texte.Einst.zeichen(bedingungen.count) + (bedingungen.leerAlsNil != nil && bedingungen.count < 30 ? " · " + Texte.Einst.anzahlungKurz : ""))
-                    .font(.dm(.caption))
-                    .foregroundStyle(Color.tfLeise)
+                    .bText(12, farbe: .bLeise)
+                    .fixedSize(horizontal: false, vertical: true)
                 speichernZeile(.bedingungen) {
                     .init(anzahlungsbedingungen: bedingungen.trimmingCharacters(in: .whitespacesAndNewlines))
                 }
-            } header: {
-                Text(Texte.Einst.anzahlungTitel)
             }
-            }
+        }
 
-            if studio?.hatKlarna == true {
-                if studio?.keineAnzahlung != true {
-                Section {
-                    Text(Texte.Einst.ausweichText).font(.dm(.footnote)).foregroundStyle(Color.tfLeise)
-                    Toggle(Texte.Einst.ausweichAn, isOn: $ausweichAn).disabled(!istInhaber)
+        if studio?.hatKlarna == true {
+            if studio?.keineAnzahlung != true {
+                LinieB().padding(.vertical, 18)
+                bereich(Texte.Einst.ausweichTitel, text: Texte.Einst.ausweichText) {
+                    SchalterB(titel: Texte.Einst.ausweichAn, an: $ausweichAn).disabled(!istInhaber)
                     Stepper(value: $ausweichProzent, in: 10...50, step: 5) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(Texte.Einst.ausweichHoehe)
-                            Text(Texte.Einst.prozent(ausweichProzent)).font(.dm(.subheadline, weight: .semibold))
+                            Text(Texte.Einst.ausweichHoehe).bText(16, .semibold)
+                            Text(Texte.Einst.prozent(ausweichProzent)).bText(14, farbe: .bLeise)
                         }
                     }
+                    .frame(minHeight: 52)
                     .disabled(!ausweichAn || !istInhaber)
                     .accessibilityValue(Texte.Einst.prozent(ausweichProzent))
                     speichernZeile(.ausweich) {
                         .init(ausweichAnzahlung: .init(an: ausweichAn, prozent: ausweichProzent))
                     }
-                } header: {
-                    Text(Texte.Einst.ausweichTitel)
-                }
-                }
-
-                Section {
-                    Text(Texte.Einst.hinweisText).font(.dm(.footnote)).foregroundStyle(Color.tfLeise)
-                    Toggle(Texte.Einst.hinweisAn, isOn: $hinweisAn).disabled(!istInhaber)
-                    speichernZeile(.hinweis) { .init(zahlartenHinweis: hinweisAn) }
-                } header: {
-                    Text(Texte.Einst.hinweisTitel)
-                } footer: {
-                    // Pflichtsatz wie im Web (klein, aber lesbar)
-                    Text(KlarnaTexte.pflichtsatz).font(.dm(.caption2)).foregroundStyle(Color.tfLeise)
                 }
             }
 
-            Section {
-                TextField(Texte.Einst.emailFeld, text: $email, prompt: tfPlatzhalter(Texte.Einst.emailFeld))
+            LinieB().padding(.vertical, 18)
+            bereich(Texte.Einst.hinweisTitel, text: Texte.Einst.hinweisText) {
+                SchalterB(titel: Texte.Einst.hinweisAn, an: $hinweisAn).disabled(!istInhaber)
+                speichernZeile(.hinweis) { .init(zahlartenHinweis: hinweisAn) }
+                // Pflichtsatz wie im Web (klein, aber lesbar)
+                Text(KlarnaTexte.pflichtsatz).bText(12, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+
+        LinieB().padding(.vertical, 18)
+        bereich(Texte.Einst.emailTitel, text: nil) {
+            VStack(alignment: .leading, spacing: 5) {
+                FeldTitelB(Texte.Einst.emailFeld)
+                TextField(Texte.Einst.emailFeld, text: $email, prompt: bPlatzhalter(Texte.Einst.emailFeld))
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .font(.dm(.body))
+                    .feldB(fehler: fehler[.email] != nil)
                     .accessibilityLabel(Texte.Einst.emailFeld)
                     .disabled(!istInhaber)
-                speichernZeile(.email, pruefen: { emailOK ? nil : Texte.Einst.emailFalsch }) {
-                    .init(email: email.trimmingCharacters(in: .whitespaces).lowercased())
-                }
-            } header: {
-                Text(Texte.Einst.emailTitel)
+            }
+            speichernZeile(.email, pruefen: { emailOK ? nil : Texte.Einst.emailFalsch }) {
+                .init(email: email.trimmingCharacters(in: .whitespaces).lowercased())
             }
         }
-        .font(.dm(.body))
-        .scrollContentBackground(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        .refreshable {
-            await mehr.laden()
-            uebernehmen()
+    }
+
+    /// Ein Bereich: Überschrift, kurzer Text, dann Felder
+    private func bereich<Inhalt: View>(_ titel: String, text: String?, @ViewBuilder inhalt: () -> Inhalt) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(titel).bText(19, .bold).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+            if let text { AbsatzB(text, groesse: 14) }
+            inhalt()
         }
     }
 
@@ -156,15 +151,16 @@ struct EinstellungenView: View {
             if let meldung = pruefen?() { fehler[b] = meldung; return }
             speichern(b, aenderung())
         } label: {
-            HStack {
+            HStack(spacing: 8) {
+                if arbeitet == b { ProgressView() }
                 if erledigt == b {
-                    Label(Texte.Einst.gespeichert, systemImage: "checkmark.circle.fill").foregroundStyle(Color.tfGruen)
+                    Label(Texte.Einst.gespeichert, systemImage: "checkmark.circle.fill")
                 } else {
-                    Text(Texte.Einst.speichern).font(.dm(.body, weight: .semibold)).foregroundStyle(Color.tfTinte)
+                    Text(Texte.Einst.speichern)
                 }
-                if arbeitet == b { Spacer(); ProgressView() }
             }
         }
+        .buttonStyle(ZweitKnopfB(farbe: erledigt == b ? .bGruen : .bText))
         .disabled(arbeitet != nil)
         .accessibilityIdentifier("speichern-\(b)")
         .sensoryFeedback(.success, trigger: erledigt == b)

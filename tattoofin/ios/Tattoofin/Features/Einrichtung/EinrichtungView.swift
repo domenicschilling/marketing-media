@@ -12,44 +12,46 @@ struct EinrichtungView: View {
     @State private var pushSchonEntschieden: Bool?
 
     var body: some View {
-        VStack(spacing: 0) {
+        GelbSeite {
+            SeitenTitel("Einrichten")
+        } rechts: {
+            EmptyView()
+        } kopf: {
             HStack(spacing: 6) {
                 ForEach(0..<2, id: \.self) { i in
-                    Capsule().fill(i <= seite ? Color.tfAkzent : Color.tfLinie).frame(height: 5)
+                    Capsule().fill(i <= seite ? Color.bKopfText : Color.bKopfText.opacity(0.25)).frame(height: 5)
                 }
             }
-            .padding(.horizontal, 20)
             .padding(.top, 12)
             .accessibilityElement()
             .accessibilityLabel(Texte.Einrichtung.schritt(seite + 1, von: 2))
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    if seite == 0 { seiteFaceID } else { seiteMitteilungen }
-                }
-                .padding(20)
+        } inhalt: {
+            VStack(alignment: .leading, spacing: 16) {
+                if seite == 0 { seiteFaceID } else { seiteMitteilungen }
             }
         }
-        .tfHintergrund()
         .animation(.easeInOut, value: seite)
         .task { pushSchonEntschieden = await PushManager.shared.status() != .notDetermined }
     }
 
+    /// Großes Symbol im grauen Kreis über der Überschrift
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 34, weight: .semibold))  // ds-ok: Zier-Symbol, Text darunter wächst mit
+            .foregroundStyle(Color.bText)
+            .frame(width: 80, height: 80)
+            .background(Color.bGelbHell, in: Circle())
+            .padding(.top, 8)
+            .accessibilityHidden(true)
+    }
+
     private var seiteFaceID: some View {
         Group {
-            Image(systemName: sperre.artName == "Touch ID" ? "touchid" : "faceid")
-                .font(.system(size: 64))  // ds-ok: Zier-Symbol Face ID (64 pt), Text daneben wächst mit
-                .foregroundStyle(Color.tfAkzent)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 30)
-                .accessibilityHidden(true)
-            Ueberschrift(Texte.Einrichtung.faceIDTitel(sperre.artName))
-            Text(Texte.Einrichtung.faceIDText(sperre.artName))
-                .font(.dm(.body))
-                .foregroundStyle(Color.tfTinte)
-                .fixedSize(horizontal: false, vertical: true)
+            symbol(sperre.artName == "Touch ID" ? "touchid" : "faceid")
+            BlattTitelB(Texte.Einrichtung.faceIDTitel(sperre.artName))
+            AbsatzB(Texte.Einrichtung.faceIDText(sperre.artName), groesse: 16, farbe: .bText)
             if !sperre.verfuegbar {
-                HinweisKarte(text: Texte.Sperre.nichtVerfuegbar, symbol: "lock.slash")
+                HinweisB(symbol: "lock.slash", text: Texte.Sperre.nichtVerfuegbar)
             }
             Button {
                 arbeitet = true
@@ -61,14 +63,15 @@ struct EinrichtungView: View {
             } label: {
                 Text(Texte.Einrichtung.faceIDJa(sperre.artName))
             }
-            .buttonStyle(.haupt)
+            .buttonStyle(.hauptB)
             .disabled(!sperre.verfuegbar || arbeitet)
+            .padding(.top, 8)
 
             Button(Texte.Einrichtung.faceIDNein) {
                 sperre.ausschalten()
                 zuMitteilungen()
             }
-            .buttonStyle(.zweit)
+            .buttonStyle(.zweitB)
         }
     }
 
@@ -84,27 +87,16 @@ struct EinrichtungView: View {
 
     private var seiteMitteilungen: some View {
         Group {
-            Image(systemName: "bell.badge.fill")
-                .font(.system(size: 60))  // ds-ok: Zier-Symbol Mitteilungen (60 pt), Text wächst mit
-                .foregroundStyle(Color.tfAkzent)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 30)
-                .accessibilityHidden(true)
-            Ueberschrift(Texte.Einrichtung.pushTitel)
-            Text(Texte.Einrichtung.pushText)
-                .font(.dm(.body))
-                .foregroundStyle(Color.tfTinte)
-                .fixedSize(horizontal: false, vertical: true)
+            symbol("bell.badge.fill")
+            BlattTitelB(Texte.Einrichtung.pushTitel)
+            AbsatzB(Texte.Einrichtung.pushText, groesse: 16, farbe: .bText)
             VStack(alignment: .leading, spacing: 12) {
-                Label(Texte.Einrichtung.pushPunktZahlung, systemImage: "checkmark.circle.fill")
-                Label(Texte.Einrichtung.pushPunktAuszahlung, systemImage: "building.columns.fill")
+                PunktB(text: Texte.Einrichtung.pushPunktZahlung, symbol: "checkmark.circle.fill", symbolFarbe: .bGruen)
+                PunktB(text: Texte.Einrichtung.pushPunktAuszahlung, symbol: "building.columns.fill")
             }
-            .font(.dm(.body, weight: .medium))
-            .foregroundStyle(Color.tfTinte)
-            .karte()
-            Text(Texte.Einrichtung.pushSpaeter)
-                .font(.dm(.footnote))
-                .foregroundStyle(Color.tfLeise)
+            .padding(14)
+            .background(Color.bFlaeche, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            AbsatzB(Texte.Einrichtung.pushSpaeter, groesse: 13)
 
             Button {
                 arbeitet = true
@@ -116,11 +108,12 @@ struct EinrichtungView: View {
             } label: {
                 Text(Texte.Einrichtung.pushJa)
             }
-            .buttonStyle(.haupt)
+            .buttonStyle(.hauptB)
             .disabled(arbeitet)
+            .padding(.top, 8)
 
             Button(Texte.Einrichtung.pushNein) { app.einrichtungFertig() }
-                .buttonStyle(.zweit)
+                .buttonStyle(.zweitB)
         }
     }
 }

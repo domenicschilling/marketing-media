@@ -30,58 +30,45 @@ struct TeilEinloesenBlatt: View {
     }
 
     var body: some View {
-        NavigationStack {
-            TFFormular {
-                Section {
-                    Text(Texte.GutscheinWert.noch(rest))
-                        .font(.dm(.title3, weight: .bold))
-                        .foregroundStyle(Color.tfTinte)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if abgelaufen {
-                        Text(Texte.Gutscheine.abgelaufenHinweis).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                Section {
-                    TextField(Texte.GutscheinWert.betrag, text: $betrag, prompt: tfPlatzhalter(Texte.GutscheinWert.betrag))
-                        .keyboardType(.decimalPad)
-                        .focused($betragFokus)
-                        .accessibilityLabel(Texte.GutscheinWert.betrag)
-                        .accessibilityIdentifier("gutschein-teilbetrag")
-                    TextField(Texte.Gutscheine.notizOptional, text: $notiz, prompt: tfPlatzhalter(Texte.Gutscheine.notizOptional))
-                        .accessibilityLabel(Texte.Gutscheine.notizOptional)
-                    if let fehlerText, gezeigt || !betrag.isEmpty {
-                        FehlerZeile(text: fehlerText)
-                    }
-                } footer: {
-                    ListenFuss(Texte.GutscheinWert.betragHinweis)
-                }
-
-                Section {
-                    Button {
-                        gezeigt = true
-                        guard case let .success(auswahl) = pruefung else { return }
-                        betragFokus = false
-                        einloesen(auswahl, notiz.leerAlsNil)
-                    } label: {
-                        Text(knopfText)
-                    }
-                    .buttonStyle(.haupt)
-                    .disabled(fehlerText != nil)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("gutschein-teil-einloesen")
-                }
+        BlattB(titel: Texte.GutscheinWert.blattTitel, schliessen: { dismiss() }) {
+            Text(Texte.GutscheinWert.noch(rest)).bText(20, .bold).fixedSize(horizontal: false, vertical: true)
+            if abgelaufen {
+                HinweisB(symbol: "calendar.badge.exclamationmark", text: Texte.Gutscheine.abgelaufenHinweis).padding(.top, 10)
             }
-            .font(.dm(.body))
-            .scrollContentBackground(.hidden)
-            .tfHintergrund()
-            .navigationTitle(Texte.GutscheinWert.blattTitel)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(Texte.Allgemein.abbrechen) { dismiss() }.dynamicTypeSize(...DynamicTypeSize.xxxLarge) }
+            VStack(alignment: .leading, spacing: 5) {
+                FeldTitelB(Texte.GutscheinWert.betrag)
+                TextField(Texte.GutscheinWert.betrag, text: $betrag, prompt: bPlatzhalter(Texte.GutscheinWert.betrag))
+                    .keyboardType(.decimalPad)
+                    .focused($betragFokus)
+                    .feldB(fehler: fehlerText != nil && (gezeigt || !betrag.isEmpty), groesse: 18, gewicht: .semibold)
+                    .accessibilityLabel(Texte.GutscheinWert.betrag)
+                    .accessibilityIdentifier("gutschein-teilbetrag")
+                AbsatzB(Texte.GutscheinWert.betragHinweis, groesse: 13)
             }
+            .padding(.top, 16)
+            VStack(alignment: .leading, spacing: 5) {
+                FeldTitelB(Texte.Gutscheine.notizOptional)
+                TextField(Texte.Gutscheine.notizOptional, text: $notiz, prompt: bPlatzhalter(Texte.Gutscheine.notizOptional))
+                    .feldB()
+                    .accessibilityLabel(Texte.Gutscheine.notizOptional)
+            }
+            .padding(.top, 14)
+            if let fehlerText, gezeigt || !betrag.isEmpty {
+                FehlerZeile(text: fehlerText).padding(.top, 10)
+            }
+        } unten: {
+            Button {
+                gezeigt = true
+                guard case let .success(auswahl) = pruefung else { return }
+                betragFokus = false
+                einloesen(auswahl, notiz.leerAlsNil)
+            } label: {
+                Text(knopfText)
+            }
+            .buttonStyle(.hauptB)
+            .disabled(fehlerText != nil)
+            .accessibilityIdentifier("gutschein-teil-einloesen")
         }
+        .presentationDetents([.large])
     }
 }

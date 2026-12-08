@@ -56,7 +56,7 @@ struct FragebogenView: View {
                 Feld(name: "preis_gross", titel: "Typischer Preis eines großen Projekts", art: .text(platzhalter: "z. B. 800 bis 2.500 €", max: nil)),
                 Feld(name: "projekte_monat", titel: "Wie viele große Projekte pro Monat?", art: .text(platzhalter: "z. B. 4", max: nil), tastatur: .numbersAndPunctuation),
                 Feld(name: "anzahlung", titel: "Wie machst du Anzahlungen heute?", art: .text(platzhalter: "z. B. 100 € bar bei der Beratung, wird verrechnet", max: nil)),
-                Feld(name: "raten_nachfrage", titel: "Fragen Kunden heute schon nach Ratenzahlung? Wie oft?", art: .text(platzhalter: nil, max: nil)),
+                Feld(name: "raten_nachfrage", titel: "Fragen Kunden heute schon nach anderen Zahlarten (z. B. Klarna)? Wie oft?", art: .text(platzhalter: nil, max: nil)),
                 Feld(name: "z_bar", titel: "Kunden zahlen bisher: Bar", art: .haken(standard: false)),
                 Feld(name: "z_ec", titel: "EC-Karte", art: .haken(standard: false)),
                 Feld(name: "z_kredit", titel: "Kreditkarte", art: .haken(standard: false)),
@@ -85,97 +85,102 @@ struct FragebogenView: View {
 
     private var abschnitte: [Abschnitt] { Self.abschnitte(klarna: mehr.studio?.hatKlarna ?? false) }
 
+    @Environment(\.dismiss) private var dismiss
+
     var body: some View {
-        Group {
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel(Texte.Frage.titel)
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
             if geladen {
                 formular
             } else if let ladeFehler {
-                FehlerAnsicht(text: ladeFehler) { Task { await laden() } }
+                LadeFehlerB(text: ladeFehler) { Task { await laden() } }
             } else {
-                LadeAnsicht()
+                LadenB()
             }
         }
-        .tfHintergrund()
-        .navigationTitle(Texte.Frage.titel)
-        .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
         .task { await laden() }
     }
 
-    private var formular: some View {
-        TFFormular {
-            Section {
-                Text(Texte.Frage.intro).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
-                if let d = Datum.tagUhrzeit(werte["updatedAt"]?.text) {
-                    Text(Texte.Frage.zuletzt(d)).font(.dm(.footnote, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                }
-            }
-            ForEach(abschnitte) { a in
-                Section {
-                    ForEach(a.felder) { f in feldAnsicht(f) }
-                } header: {
-                    Text(a.titel)
-                }
-            }
-            Section {
-                if let fehler { FehlerZeile(text: fehler) }
-                if gespeichert {
-                    Label(Texte.Frage.danke, systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(Color.tfGruen)
-                        .font(.dm(.body, weight: .semibold))
-                }
-                Button {
-                    senden()
-                } label: {
-                    if arbeitet { ProgressView().tint(Color.tfBlau) } else { Text(Texte.Frage.senden) }
-                }
-                .buttonStyle(.haupt)
-                .disabled(arbeitet)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                .sensoryFeedback(.success, trigger: gespeichert)
-            }
+    @ViewBuilder private var formular: some View {
+        AbsatzB(Texte.Frage.intro)
+        if let d = Datum.tagUhrzeit(werte["updatedAt"]?.text) {
+            Text(Texte.Frage.zuletzt(d)).bText(13, .semibold).padding(.top, 6)
         }
-        .font(.dm(.body))
-        .scrollContentBackground(.hidden)
-        .scrollDismissesKeyboard(.interactively)
+        ForEach(abschnitte) { a in
+            VStack(alignment: .leading, spacing: 12) {
+                Text(a.titel).bText(19, .bold).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
+                ForEach(a.felder) { f in feldAnsicht(f) }
+            }
+            .padding(.top, 18)
+            .padding(.bottom, 2)
+            LinieB().padding(.top, 16)
+        }
+        VStack(alignment: .leading, spacing: 10) {
+            if let fehler { FehlerZeile(text: fehler) }
+            if gespeichert { ErfolgB(text: Texte.Frage.danke) }
+            Button {
+                senden()
+            } label: {
+                if arbeitet { ProgressView().tint(Color.tfBlau) } else { Text(Texte.Frage.senden) }
+            }
+            .buttonStyle(.hauptB)
+            .disabled(arbeitet)
+            .sensoryFeedback(.success, trigger: gespeichert)
+        }
+        .padding(.top, 20)
     }
 
     @ViewBuilder
     private func feldAnsicht(_ f: Feld) -> some View {
         switch f.art {
         case .text(let platzhalter, let max):
-            VStack(alignment: .leading, spacing: 4) {
-                Text(f.titel).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                TextField(f.titel, text: textBindung(f.name, max: max), prompt: tfPlatzhalter(platzhalter ?? f.titel))
+            VStack(alignment: .leading, spacing: 5) {
+                FeldTitelB(f.titel)
+                TextField(f.titel, text: textBindung(f.name, max: max), prompt: bPlatzhalter(platzhalter ?? f.titel))
                     .accessibilityLabel(f.titel)
                     .textContentType(f.inhalt)
                     .keyboardType(f.tastatur)
                     .textInputAutocapitalization(f.tastatur == .URL ? .never : .sentences)
                     .autocorrectionDisabled(f.tastatur == .URL)
-                    .font(.dm(.body))
+                    .feldB()
             }
-            .padding(.vertical, 2)
         case .lang:
-            VStack(alignment: .leading, spacing: 4) {
-                Text(f.titel).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                TextField(f.titel, text: textBindung(f.name, max: 4000), prompt: tfPlatzhalter(f.titel), axis: .vertical)
+            VStack(alignment: .leading, spacing: 5) {
+                FeldTitelB(f.titel)
+                TextField(f.titel, text: textBindung(f.name, max: 4000), prompt: bPlatzhalter(f.titel), axis: .vertical)
                     .accessibilityLabel(f.titel)
                     .lineLimit(3...10)
-                    .font(.dm(.body))
+                    .feldB()
             }
-            .padding(.vertical, 2)
         case .auswahl(let optionen):
-            Picker(selection: auswahlBindung(f.name, optionen)) {
-                ForEach(optionen, id: \.self) { Text($0).tag($0) }
-            } label: {
-                Text(f.titel).font(.dm(.body)).foregroundStyle(Color.tfTinte)
+            VStack(alignment: .leading, spacing: 5) {
+                FeldTitelB(f.titel)
+                Menu {
+                    Picker(f.titel, selection: auswahlBindung(f.name, optionen)) {
+                        ForEach(optionen, id: \.self) { Text($0).tag($0) }
+                    }
+                } label: {
+                    HStack {
+                        Text(auswahlBindung(f.name, optionen).wrappedValue).bText(16, .semibold)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.up.chevron.down").font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Color.bText).accessibilityHidden(true)
+                    }
+                    .feldB()
+                }
+                .accessibilityLabel(f.titel)
+                .accessibilityValue(auswahlBindung(f.name, optionen).wrappedValue)
             }
-            .pickerStyle(.menu)
-            .tint(Color.tfAkzent)
         case .haken(let standard):
             Toggle(isOn: hakenBindung(f.name, standard: standard)) {
-                Text(f.titel).font(.dm(.body)).foregroundStyle(Color.tfTinte)
+                Text(f.titel).bText(16).fixedSize(horizontal: false, vertical: true)
             }
-            .tint(Color.tfGruen)
+            .toggleStyle(HakenStilB())
         }
     }
 
