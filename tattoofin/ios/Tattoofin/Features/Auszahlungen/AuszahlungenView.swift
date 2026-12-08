@@ -1,68 +1,81 @@
 import SwiftUI
 
-/// Bildschirm 10: Saldo und Auszahlungen aufs Bankkonto (native Liste statt eingebettetem Stripe-Baustein)
+/// Auszahlungen (Gestaltung B): Saldo von Stripe (verfügbar / bald verfügbar) und Auszahlungen aufs Bankkonto.
+/// Darunter der Weg zum Stripe-Stand (drei Punkte, Einrichtung). Erreichbar aus Heute („Nächste Auszahlung“) und Konto.
 struct AuszahlungenView: View {
+    @Environment(AppState.self) private var app
     @State private var antwort: AuszahlungenAntwort?
     @State private var liste: [Auszahlung] = []
     @State private var fehler: String?
     @State private var laedtMehr = false
 
     var body: some View {
-        TFListe {
-            if let a = antwort {
-                if a.konto?.verbunden == false {
-                    Section {
-                        LeerAnsicht(titel: Texte.Auszahlungen.keinKontoTitel,
-                                    text: a.hinweis ?? Texte.Auszahlungen.keinKonto, symbol: "building.columns")
-                    }
-                } else {
-                    if let s = a.saldo {
-                        Section { SaldoKarte(saldo: s).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
-                    }
-                    if a.konto?.auszahlungenAktiv == false {
-                        Section { HinweisKarte(text: Texte.Auszahlungen.nichtAktiv).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
-                    }
-                    Section {
-                        if liste.isEmpty {
-                            Text(a.hinweis ?? Texte.Auszahlungen.leer).font(.dm(.body)).foregroundStyle(Color.tfLeise)
-                        }
-                        ForEach(liste) { AuszahlungZeile(auszahlung: $0) }
-                        if a.weitere == true {
-                            Button {
-                                Task { await mehrLaden() }
-                            } label: {
-                                HStack {
-                                    Text(Texte.Auszahlungen.mehr)
-                                    if laedtMehr { Spacer(); ProgressView() }
-                                }
-                            }
-                            .disabled(laedtMehr)
-                        }
-                    } header: {
-                        ListenKopf(Texte.Auszahlungen.listeTitel)
-                    } footer: {
-                        // Wann kommt mein Geld? (häufigste Frage neuer Studios). Nur, solange noch keine Auszahlung angekommen ist
-                        // (Abnahme 1.1, Runde 4)
-                        if !liste.contains(where: { $0.status == "paid" }) {
-                            Text(Texte.Kasse11.ersteAuszahlung)
-                                .font(.dm(.footnote))
-                                .foregroundStyle(Color.tfLeise)
-                        }
-                    }
-                }
-                if let fehler { Section { FehlerZeile(text: fehler) } }
-            } else if let fehler {
-                FehlerAnsicht(text: fehler) { Task { await laden() } }
-                    .listRowBackground(Color.clear)
-            } else {
-                LadeAnsicht().frame(minHeight: 200).listRowBackground(Color.clear)
-            }
+        GelbSeite(zurueck: { app.zurueck() }) {
+            SeitenTitel("Auszahlungen")
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
+            inhalt
         }
-        .font(.dm(.body))
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
         .refreshable { await laden() }
         .task { await laden() }
+    }
+
+    @ViewBuilder private var inhalt: some View {
+        if let a = antwort {
+            if a.konto?.verbunden == false {
+                Text(Texte.Auszahlungen.keinKontoTitel).bText(19, .bold).accessibilityAddTraits(.isHeader)
+                Text(a.hinweis ?? Texte.Auszahlungen.keinKonto).bText(15, farbe: .bLeise).padding(.top, 4)
+            } else {
+                if let s = a.saldo { SaldoKarte(saldo: s) }
+                if a.konto?.auszahlungenAktiv == false {
+                    HinweisB(symbol: "exclamationmark.triangle", text: Texte.Auszahlungen.nichtAktiv).padding(.top, 12)
+                }
+                UeberB(Texte.Auszahlungen.listeTitel, groesse: 18).padding(.top, 18)
+                if liste.isEmpty {
+                    Text(a.hinweis ?? Texte.Auszahlungen.leer).bText(15, farbe: .bLeise)
+                }
+                VStack(spacing: 0) {
+                    ForEach(liste) { z in
+                        LinieB()
+                        AuszahlungZeile(auszahlung: z).padding(.vertical, 10)
+                    }
+                }
+                if a.weitere == true {
+                    Button {
+                        Task { await mehrLaden() }
+                    } label: {
+                        HStack {
+                            Text(Texte.Auszahlungen.mehr)
+                            if laedtMehr { ProgressView() }
+                        }
+                    }
+                    .buttonStyle(.zweitB)
+                    .disabled(laedtMehr)
+                    .padding(.top, 10)
+                }
+                // Wann kommt mein Geld? Nur, solange noch keine Auszahlung angekommen ist
+                if !liste.contains(where: { $0.status == "paid" }) {
+                    Text(Texte.Kasse11.ersteAuszahlung).bText(13, farbe: .bLeise)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 10)
+                }
+            }
+            if let fehler { FehlerZeile(text: fehler).padding(.top, 10) }
+        } else if let fehler {
+            FehlerZeile(text: fehler)
+            Button(Texte.Allgemein.nochmal) { Task { await laden() } }.buttonStyle(.zweitB).padding(.top, 10)
+        } else {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 160)
+        }
+
+        LinieB().padding(.top, 20)
+        NavigationLink { StripeStatusView() } label: {
+            KontoZeileB(symbol: "checkmark.seal", titel: "Stripe-Konto", unter: "Stand und Einrichtung") { Pfeil() }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("auszahlungen.stripe")
+        LinieB()
     }
 
     private func laden() async {
@@ -117,12 +130,9 @@ struct SaldoKarte: View {
 
     private func spalte(_ titel: String, _ cent: Int) -> some View {
         VStack(spacing: 4) {
-            GrosserBetrag.text(Euro.text(cent), groesse: 26, relativeTo: .title2)
-                .foregroundStyle(Color.tfBlau)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
+            BetragB(cent: cent, groesse: 28, farbe: .tfBlau)
             Text(titel)
-                .font(.dm(.subheadline, weight: .semibold))
+                .font(.system(.subheadline, weight: .semibold))
                 .foregroundStyle(Color.tfBlau)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -144,24 +154,21 @@ struct AuszahlungZeile: View {
         layout {
             VStack(alignment: .leading, spacing: 3) {
                 Text(Euro.text(auszahlung.betragCent))
-                    .font(.dm(.body, weight: .bold))
-                    .foregroundStyle(Color.tfTinte)
+                    .bText(17, .bold)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 // Fehlgeschlagene/abgebrochene Auszahlungen kommen nicht an → kein Ankunftsdatum
                 if !["failed", "canceled"].contains(auszahlung.status), let d = Datum.tag(auszahlung.ankunftAm) {
                     Text(auszahlung.status == "paid" ? Texte.Auszahlungen.angekommenAm(d) : (schrift.isAccessibilitySize ? Texte.Auszahlungen.ankunftKurz(d) : Texte.Auszahlungen.ankunftAm(d)))
-                        .font(.dm(.subheadline))
-                        .foregroundStyle(Color.tfLeise)
+                        .bText(14, farbe: .bLeise)
                 }
                 if let b = auszahlung.bank, b.name != nil || b.endet != nil {
                     Text([b.name, b.endet.map { "••\($0)" }].compactMap { $0 }.joined(separator: " "))
-                        .font(.dm(.caption))
-                        .foregroundStyle(Color.tfLeise)
+                        .bText(12.5, farbe: .bLeise)
                         .accessibilityLabel(Texte.Auszahlungen.bankLabel(b.name, b.endet))
                 }
                 if let f = auszahlung.fehler?.leerAlsNil {
-                    Text(f).font(.dm(.subheadline, weight: .medium)).foregroundStyle(Color.tfRot)
+                    Text(f).bText(14, .medium, farbe: .bRot)
                 }
             }
             if !gross { Spacer() }

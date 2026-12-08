@@ -1,461 +1,312 @@
+import StoreKit
 import SwiftUI
 
-/// Bildschirm 14: Konto (Tab 4). Kündigen/Löschen ja (Apple 5.1.1(v)), Zurücknehmen nein (nur Hinweis auf info@tattoofin.de).
-/// Studios mit Apple-Abo (In-App-Kauf): Abschnitt „Abo“ mit Status, „Abo verwalten“ (Apple-Sheet) und bei beendetem Abo
-/// „Abo wieder abschließen“. Studios, die über die Website zahlen: keine Preise, kein Kauf, keine Abo-Verwaltung (Apple 3.1.3).
+/// 14 Konto (Gestaltung B), erreichbar über das Kürzel oben rechts. Studio-Karte, dann Zeilen: Abo, Auszahlungen,
+/// Studioname für die Werbung, Trinkgeld und Tap to Pay, Team, Geräte, Mitteilungen und Face ID, Dein Studio, Monatsbericht,
+/// Hilfe und Kontakt, Datenschutz und Impressum, (nur Admins) Admin. Unten Abmelden und Konto löschen (Apple 5.1.1(v)).
+/// Preise nur bei Apple-Abos (aus dem App Store); Studios, die über die Website zahlen, sehen keinen Preis (Apple 3.1.3).
 struct KontoView: View {
-    @Environment(\.dynamicTypeSize) private var schrift
     @Environment(AppState.self) private var app
     @Environment(PortalStore.self) private var portal
-    @Environment(SperreManager.self) private var sperre
-    @Environment(\.openURL) private var openURL
+    @Environment(WerbungStore.self) private var werbung
 
-    @State private var geraet: Geraet?
-    /// Laden der Geräte-Einstellungen fehlgeschlagen (sonst sähe man still die Standardwerte und könnte sie überschreiben)
-    @State private var geraetFehler: String?
-    @State private var mitteilungenZahlungen = true
-    @State private var mitteilungenAuszahlungen = true
-    @State private var kundenname = false
-    @State private var faceID = Einstellungen.faceIDAn
-    @State private var faceIDFehler: String?
-    @State private var pushErlaubt: Bool?
-    @State private var fehler: String?
-    /// Fehler direkt im jeweiligen Abschnitt (nicht erst unten bei „Abmelden“)
-    @State private var mitteilungenFehler: String?
+    @State private var geraete: [Geraet]?
+    @State private var team: TeamAntwort?
+    @State private var rechtsWahl = false
     @State private var rechtsseite: Rechtsseite?
     @State private var abmeldenFrage = false
-    @State private var ueberallFrage = false
-    @State private var arbeitet = false
-    @State private var testErgebnis: String?
-    @State private var aboVerwalten = false
-    @State private var aboErneuern = false
 
     private var studio: Studio? { portal.studio }
     private var istInhaber: Bool { app.sitzung?.istInhaber ?? false }
-    private var basis: URL { APIClient.basisURL() }
 
     var body: some View {
-        NavigationStack {
-            TFListe {
-                // Ohne Daten (kein Netz, Server weg): oben ein klarer Fehler statt Lade-Kreisel und roter Kreuze
-                if studio == nil, let f = portal.fehler { ladeFehlerAbschnitt(f) }
-                AktualisierenFehlerZeile()
-                studioAbschnitt
-                if studio?.istApple == true { aboAbschnitt }
-                StudioMehrAbschnitt()
-                // Abnahme 1.1, Nr. 16: Hilfe an einer Stelle (So geht's, WhatsApp, E-Mail), Rechtliches als Links ganz unten
-                hilfeAbschnitt
-                mitteilungenAbschnitt
-                sicherheitAbschnitt
-                abmeldenAbschnitt
-                #if DEBUG
-                debugAbschnitt
-                #endif
+        GelbSeite(zurueck: { app.zurueck() }) {
+            SeitenTitel("Konto")
+        } rechts: {
+            EmptyView()
+        } inhalt: {
+            inhalt
+        }
+        .refreshable { await laden() }
+        .task { await laden() }
+        .sheet(item: $rechtsseite) { RechtsAnsicht(seite: $0) }
+        .confirmationDialog("Datenschutz und Impressum", isPresented: $rechtsWahl, titleVisibility: .visible) {
+            ForEach([Rechtsseite.datenschutz, .impressum, .vertrag], id: \.self) { s in
+                Button(s.titel) { rechtsseite = s }
             }
-            .font(.dm(.body))
-            .scrollContentBackground(.hidden)
-            .tfHintergrund()
-            .navigationTitle(Texte.Konto.titel)
-            .tfHarteKanteOben()  // Abnahme 1.1, Runde 3
-            .navigationBarTitleDisplayMode(.inline)
-            .refreshable { await allesLaden() }
-            .task { await allesLaden() }
-            .sheet(item: $rechtsseite) { RechtsAnsicht(seite: $0) }
-            .sheet(isPresented: $aboErneuern) { AboErneuernSheet() }
-            .manageSubscriptionsSheet(isPresented: $aboVerwalten)
-            .onChange(of: aboVerwalten) { _, offen in if !offen { Task { await portal.laden() } } }
-            .alert(Texte.Konto.abmeldenFrage, isPresented: $abmeldenFrage) {
-                Button(Texte.Konto.abmelden, role: .destructive) { Task { await app.abmelden() } }
-                Button(Texte.Allgemein.abbrechen, role: .cancel) {}
-            }
-            .alert(Texte.Konto.ueberallFrage, isPresented: $ueberallFrage) {
-                Button(Texte.Konto.ueberallJa, role: .destructive) { ueberallAbmelden() }
-                Button(Texte.Allgemein.abbrechen, role: .cancel) {}
-            } message: {
-                Text(Texte.Konto.ueberallText)
-            }
+            Button(Texte.Allgemein.abbrechen, role: .cancel) {}
+        }
+        .alert(Texte.Konto.abmeldenFrage, isPresented: $abmeldenFrage) {
+            Button(Texte.Konto.abmelden, role: .destructive) { Task { await app.abmelden() } }
+            Button(Texte.Allgemein.abbrechen, role: .cancel) {}
         }
     }
 
-    // MARK: Abschnitte
-
-    private func ladeFehlerAbschnitt(_ f: String) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 10) {
-                Label(Texte.Fehler.titel, systemImage: FehlerAnsicht.symbol(f))
-                    .font(.dm(.headline, weight: .bold))
-                    .foregroundStyle(Color.tfTinte)
-                Text(f).font(.dm(.body)).foregroundStyle(Color.tfTinte)
-                    .fixedSize(horizontal: false, vertical: true)
-                Button(Texte.Allgemein.nochmal) { Task { await allesLaden() } }
-                    .buttonStyle(.zweit)
-                    .disabled(portal.laedt)
-                    .accessibilityIdentifier("konto-nochmal")
-            }
-            .padding(.vertical, 6)
+    @ViewBuilder private var inhalt: some View {
+        studioKarte
+        if studio == nil, let f = portal.fehler {
+            TeilFehlerZeile(text: f) { Task { await laden() } }.padding(.top, 10)
         }
-    }
+        AktualisierenFehlerZeile()
 
-    private var studioAbschnitt: some View {
-        Section {
-            if let s = studio {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(s.name).font(.luckiest(24, relativeTo: .title2)).textCase(.uppercase).foregroundStyle(Color.tfTinte)
-                    if let i = s.inhaber?.leerAlsNil { Text(i).foregroundStyle(Color.tfLeise) }
-                }
-                .padding(.vertical, 4)
-                // Paket und Stand in einer Zeile (Abnahme 1.1, Nr. 16: Konto kürzer)
-                let stand = s.istTestmodus ? Texte.Konto.vertragTestmodus : s.statusText?.leerAlsNil.map(Texte.GestaltungG3.vertragStatus)
-                let vertrag = Texte.AbnahmeG5.vertragWert(s.paketName?.leerAlsNil, stand)
-                if schrift.isAccessibilitySize, let paket = s.paketName?.leerAlsNil {
-                    // Große Schrift: Paket und Stand untereinander statt „Monatlich · / Aktiv“ (Abnahme 1.1, Runde 3);
-                    // als normale WertZeile, damit die Schrift voll mitwächst (eigener Chip meldete das Apple-Audit als abgeschnitten)
-                    WertZeile(titel: Texte.Konto.vertrag, wert: [paket, stand].compactMap { $0 }.joined(separator: "\n"))
-                } else if !vertrag.isEmpty { WertZeile(titel: Texte.Konto.vertrag, wert: vertrag) }
-                if let k = s.kuendigung, let zum = Datum.tag(k.zum) {
-                    WertZeile(titel: Texte.Konto.vertragEndet, wert: zum)
-                    if istInhaber {
-                        Text(Texte.Konto.bleiben).font(.dm(.footnote)).foregroundStyle(Color.tfLeise)
-                    }
-                }
-                if let sitzung = app.sitzung {
-                    angemeldetZeile(sitzung.email, rolle: sitzung.istInhaber ? Texte.Konto.rolleInhaber : Texte.Konto.rolleTeam)
-                }
-                // Stripe als eine Zeile, Einzelheiten auf der Unterseite (vorher vier Zeilen und eigener Abschnitt)
-                let zustand = StripeZustand(studio: s)
-                NavigationLink { StripeStatusView() } label: { StripeKontoZeile(zustand: zustand) }
-                if zustand == .fehlt, !s.istTestmodus, let u = s.connectUrl.flatMap(URL.init(string:)), s.stripe?.freigegeben != true {
-                    Button { openURL(u) } label: {
-                        TFAktionsZeile(titel: Texte.Kasse.stripeOeffnen, symbol: "safari")
-                    }
-                    .buttonStyle(.plain)
-                }
-            } else if portal.fehler == nil {
-                ProgressView()
-            } else if let sitzung = app.sitzung {
-                angemeldetZeile(sitzung.email, rolle: nil)
+        VStack(spacing: 0) {
+            LinieB()
+            NavigationLink { AboStatusSeiteB() } label: {
+                KontoZeileB(symbol: "creditcard", titel: "Abo", unter: aboUnter) { aboAbzeichen }
             }
-        } header: {
-            ListenKopf(Texte.Konto.studio)
-        }
-    }
-
-    /// Nur bei Studios, die ihr Tattoofin-Abo über Apple bezahlen
-    private var aboAbschnitt: some View {
-        Section {
-            let abo = studio?.apple
-            WertZeile(titel: Texte.Abo.bezahltUeber, wert: Texte.Abo.apple)
-            if let abo {
-                WertZeile(titel: Texte.Abo.status, wert: Texte.Abo.statusText(abo))
-                if let d = Datum.tag(abo.laeuftBis) { WertZeile(titel: Texte.Abo.laeuftBis, wert: d) }
-                if abo.istSandbox { Text(Texte.Abo.sandbox).font(.dm(.footnote)).foregroundStyle(Color.tfLeise) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.abo")
+            LinieB()
+            Button { app.oeffnen(.auszahlungen) } label: {
+                KontoZeileB(symbol: "building.columns", titel: "Auszahlungen", unter: "Stripe") { stripeAbzeichen }
             }
-            // Apples Fenster zeigt die Abos der Apple-ID dieses iPhones: beim Team-Mitglied steht dort kein Tattoofin-Abo
-            if istInhaber {
-                Button {
-                    aboVerwalten = true
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.auszahlungen")
+            if werbung.klarnaMaterial, let z = zahlseite {
+                LinieB()
+                NavigationLink {
+                    BeitraegeSeiteB(firma: studio?.firma ?? studio?.name ?? "", ort: studio?.ort, zahlseite: z)
                 } label: {
-                    Label(Texte.Abo.verwalten, systemImage: "creditcard")
-                }
-                .foregroundStyle(Color.tfTinte)
-            }
-            if abo?.istBeendet == true && istInhaber {
-                Button {
-                    aboErneuern = true
-                } label: {
-                    Label(Texte.Kasse.aboWiederAbschliessen, systemImage: "arrow.clockwise.circle")
-                }
-                .foregroundStyle(Color.tfTinte)
-            }
-        } header: {
-            ListenKopf(Texte.Abo.abschnitt)
-        } footer: {
-            if !istInhaber { ListenFuss(Texte.Konto11.aboNurHauptadresse) }
-        }
-    }
-
-    /// „Angemeldet als“ mit Adresse (bei großer Schrift einzeilig, verkleinert, Mitte gekürzt) und Rolle darunter
-    private func angemeldetZeile(_ email: String, rolle: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(Texte.Konto.angemeldetAls).foregroundStyle(Color.tfLeise)
-            // Ohne Zeilen-Grenze: Umbruch.email erlaubt den Umbruch vor „@“ und vor dem letzten Punkt (Audit meldete „abgeschnitten“)
-            Text(Umbruch.email(email, gross: schrift.isAccessibilitySize)).foregroundStyle(Color.tfTinte)
-                .fixedSize(horizontal: false, vertical: true)
-            if let rolle {
-                Text(rolle).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
-            }
-        }
-        .font(.dm(.body))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-    }
-
-    /// Hilfe an einer Stelle: Video-Anleitung, WhatsApp, E-Mail (ersetzt den Absatz „Fragen zu deinem Vertrag …“)
-    private var hilfeAbschnitt: some View {
-        Section {
-            NavigationLink { SoGehtsView() } label: { zeilenLabel(WerbungTexte.soGehtsTitel, "play.rectangle") }
-            Link(destination: StudioMehrAbschnitt.whatsappURL) {
-                TFAktionsZeile(titel: Texte.AbnahmeG5.whatsapp, symbol: "message")
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)  // ds-ok: Zeilentitel, Wortbruch vermeiden
-            }
-            .accessibilityHint(Texte.AbnahmeG5.whatsappHinweis)
-            Link(destination: URL(string: "mailto:info@tattoofin.de")!) {
-                TFAktionsZeile(titel: Texte.AbnahmeG5.email, symbol: "envelope")
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)  // ds-ok: Zeilentitel, Wortbruch vermeiden
-            }
-            .accessibilityHint(Texte.AbnahmeG5.emailHinweis)
-        } header: {
-            ListenKopf(Texte.AbnahmeG5.hilfe)
-        }
-    }
-
-    /// Schalter-Wert für die Anzeige: aus, solange iOS keine Mitteilungen erlaubt; Änderungen gehen an den gespeicherten Wert
-    private func wennErlaubt(_ wert: Binding<Bool>) -> Binding<Bool> {
-        Binding(get: { pushErlaubt == true && wert.wrappedValue }, set: { wert.wrappedValue = $0 })
-    }
-
-    private var mitteilungenAbschnitt: some View {
-        Section {
-            if pushErlaubt == false {
-                HinweisKarte(text: Texte.Konto.pushAus, symbol: "bell.slash.fill")
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                Button {
-                    if let u = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(u) }
-                } label: {
-                    TFAktionsZeile(titel: Texte.Konto.einstellungenOeffnen, symbol: "gearshape")
+                    KontoZeileB(symbol: "megaphone", titel: "Studioname für deine Werbung",
+                                unter: werbung.bildName.leerAlsNil ?? studio?.name ?? "") { Pfeil() }
                 }
                 .buttonStyle(.plain)
-            } else if pushErlaubt == nil {
-                Button {
-                    Task {
-                        await PushManager.shared.erlaubnisAnfragen()
-                        await pushStatusLaden()
-                    }
-                } label: {
-                    TFAktionsZeile(titel: Texte.Einrichtung.pushJa, symbol: "bell.circle")
+                .accessibilityIdentifier("konto.studioname")
+            }
+            LinieB()
+            NavigationLink { TrinkgeldTapToPayB() } label: {
+                KontoZeileB(symbol: "wave.3.right", titel: "Trinkgeld und Tap to Pay", unter: trinkgeldUnter) { Pfeil() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.trinkgeld")
+            LinieB()
+            NavigationLink { TeamView() } label: {
+                KontoZeileB(symbol: "person.2", titel: Texte.Konto.team,
+                            unter: team.map { TexteB12Teil2.personen(1 + $0.team.count) }) { Pfeil() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.team")
+            LinieB()
+            NavigationLink { GeraeteView() } label: {
+                KontoZeileB(symbol: "iphone", titel: Texte.Konto.geraete,
+                            unter: geraete.map { TexteB12Teil2.iphones($0.count) }) { Pfeil() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.geraete")
+            LinieB()
+            NavigationLink { MitteilungenSicherheitB() } label: {
+                KontoZeileB(symbol: "bell", titel: "Mitteilungen und Face ID", unter: "Was dein iPhone meldet, App-Sperre") { Pfeil() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.mitteilungen")
+            LinieB()
+            NavigationLink { StudioMehrSeiteB() } label: {
+                KontoZeileB(symbol: "gearshape", titel: Texte.Mehr.abschnitt, unter: "Einstellungen, Rechtliches, Fragebogen") { Pfeil() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.studio")
+            LinieB()
+            Button { app.oeffnen(.bericht(DatumB.monatSchluessel(.now))) } label: {
+                KontoZeileB(symbol: "doc.text", titel: "Monatsbericht",
+                            unter: "\(DatumB.monatName(.now, mitJahr: true)) · PDF und Tabelle") { Pfeil() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.bericht")
+            LinieB()
+            NavigationLink { HilfeSeiteB() } label: {
+                KontoZeileB(symbol: "questionmark.circle", titel: "Hilfe und Kontakt", unter: TexteB12Teil2.tattoofinMail) { Pfeil() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.hilfe")
+            LinieB()
+            Button { rechtsWahl = true } label: {
+                KontoZeileB(symbol: "checkmark.shield", titel: "Datenschutz und Impressum", unter: nil) { Pfeil() }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("konto.recht")
+            if studio?.admin == true {
+                LinieB()
+                Button { app.oeffnen(.admin) } label: {
+                    KontoZeileB(symbol: "lock.shield", titel: "Admin", unter: "Alle Studios, Zahlen, Einladungen") { Pfeil() }
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("konto.admin")
             }
-            if let geraetFehler {
-                TeilFehlerZeile(text: "\(Texte.Konto.mitteilungenNichtGeladen) \(geraetFehler)") {
-                    Task { await geraetLaden() }
-                }
-            }
-            // Erlaubt iOS keine Mitteilungen, stehen die Schalter ausgegraut auf „aus“; der gespeicherte Wert bleibt unverändert
-            // und gilt wieder, sobald Mitteilungen erlaubt sind (Abnahme 1.1, Runde 4)
-            Group {
-                Toggle(isOn: wennErlaubt($mitteilungenZahlungen)) { zeilenLabel(Texte.Konto.pushZahlung, "bell") }
-                    .onChange(of: mitteilungenZahlungen) { alt, neu in if alt != neu { mitteilungenSpeichern() } }
-                Toggle(isOn: wennErlaubt($mitteilungenAuszahlungen)) { zeilenLabel(Texte.Konto.pushAuszahlung, "bell.badge") }
-                    .onChange(of: mitteilungenAuszahlungen) { alt, neu in if alt != neu { mitteilungenSpeichern() } }
-                Toggle(isOn: wennErlaubt($kundenname)) { zeilenLabel(Texte.Konto.pushVorname, "person.text.rectangle") }
-                    .onChange(of: kundenname) { alt, neu in if alt != neu { kundennameSpeichern() } }
-            }
-            .disabled(geraetFehler != nil || pushErlaubt != true)
-            if let mitteilungenFehler { FehlerZeile(text: Texte.Konto11.nichtGespeichert(mitteilungenFehler)) }
-        } header: {
-            ListenKopf(Texte.Konto.mitteilungen)
-        } footer: {
-            ListenFuss(Texte.Konto.mitteilungenHinweis)
         }
-    }
+        .padding(.top, 14)
 
-    private var sicherheitAbschnitt: some View {
-        Section {
-            Toggle(isOn: $faceID) {
-                zeilenLabel(Texte.Konto.faceID(sperre.artName), sperre.artName == "Touch ID" ? "touchid" : "faceid")
-            }
-                .disabled(!sperre.verfuegbar)
-                .onChange(of: faceID) { _, neu in
-                    guard neu != Einstellungen.faceIDAn else { return }
-                    if neu {
-                        Task {
-                            faceIDFehler = nil
-                            let ok = await sperre.einschalten()
-                            faceID = ok
-                            // Abbrechen ist kein Fehler; sonst sagen, warum der Schalter zurückspringt
-                            if !ok, sperre.fehler != nil { faceIDFehler = Texte.Sperre.einschaltenFehler(sperre.artName) }
-                        }
-                    } else {
-                        sperre.ausschalten()
-                    }
-                }
-            if !sperre.verfuegbar {
-                Text(Texte.Sperre.nichtVerfuegbar).font(.dm(.footnote)).foregroundStyle(Color.tfLeise)
-            } else if let f = faceIDFehler {
-                FehlerZeile(text: f)
-            }
-            NavigationLink { TeamView() } label: { zeilenLabel(Texte.Konto.team, "person.2") }
-            NavigationLink { GeraeteView() } label: { zeilenLabel(Texte.Konto.geraete, "iphone") }
-        } header: {
-            ListenKopf(Texte.Konto.sicherheit)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { abmeldenKnopf; loeschenKnopf }
+            VStack(spacing: 10) { abmeldenKnopf; loeschenKnopf }
         }
-    }
+        .padding(.top, 28)
 
-    private func gefahrLabel(_ text: String, _ symbol: String, farbe: Color) -> some View {
-        Label {
-            Text(text).foregroundStyle(farbe)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(farbe).frame(minWidth: 28)
-        }
-    }
-
-    private var abmeldenAbschnitt: some View {
-        Section {
-            if let fehler { FehlerZeile(text: fehler) }
-            // Mit Symbolspalte wie die übrigen Konto-Zeilen (Abnahme 1.1, Runde 3)
-            Button { abmeldenFrage = true } label: {
-                gefahrLabel(Texte.Konto.abmelden, "rectangle.portrait.and.arrow.right", farbe: Color.tfTinte)
-            }
-            if istInhaber {
-                // Ein Rotton für Gefahr-Zeilen (tfRot wie „Konto kündigen“), nicht das hellere System-Rot
-                Button(role: .destructive) { ueberallFrage = true } label: {
-                    gefahrLabel(Texte.Konto.ueberall, "iphone.slash", farbe: Color.tfRot)
-                }
-                .disabled(arbeitet)
-            }
-            NavigationLink {
-                KontoLoeschenView()
-            } label: {
-                gefahrLabel(istInhaber ? Texte.Konto.loeschen : Texte.Team.zugangEntfernen, "trash", farbe: Color.tfRot)
-            }
-        } footer: {
-            VStack(spacing: 4) {
-                rechtsLinks
-                ListenFuss(Texte.Konto.version(APIClient.appVersionText))
-                    .font(.dm(.footnote))
-                    .multilineTextAlignment(.center)
-            }
+        Text(Texte.Konto.version(APIClient.appVersionText)).bText(12, farbe: .bLeise)
             .frame(maxWidth: .infinity)
-            .padding(.top, 8)
-        }
+            .padding(.top, 16)
     }
 
-    /// Impressum, Datenschutz, Vertrag als Links unter der Liste (vorher ein eigener Abschnitt mit vier Zeilen).
-    /// Passen sie nicht nebeneinander (große Schrift), stehen sie untereinander.
-    private var rechtsLinks: some View {
-        let links = ForEach([Rechtsseite.impressum, .datenschutz, .vertrag], id: \.self) { seite in
-            Button { rechtsseite = seite } label: {
-                Text(seite.titel).frame(minHeight: 44).padding(.horizontal, 6).contentShape(Rectangle())
-            }
-        }
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 4) { links }
-            VStack(spacing: 0) { links }
-        }
-        .font(.dm(.footnote, weight: .semibold))
-        .foregroundStyle(Color.tfTinte)
-        .buttonStyle(.plain)
-        .textCase(nil)
-    }
-
-    /// Zeile mit Symbol in tfAkzent und Text in tfTinte: alle Zeilen (auch Schalter) teilen so eine Textkante
-    private func zeilenLabel(_ titel: String, _ symbol: String) -> some View {
-        Label {
-            Text(titel).foregroundStyle(Color.tfTinte)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(Color.tfAkzent)
-                .frame(width: 28)  // feste Symbolspalte: breite Symbole (person.2) ragen nicht heraus
-        }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)  // ds-ok: Zeilentitel, Wortbruch vermeiden
-    }
-
-    #if DEBUG
-    private var debugAbschnitt: some View {
-        Section("Debug") {
-            WertZeile(titel: "Server", wert: basis.absoluteString)
-            WertZeile(titel: "APNs beim Server", wert: PushManager.shared.apnsAktiv.map { $0 ? "aktiv" : "nicht eingerichtet" } ?? "unbekannt")
-            WertZeile(titel: "Push-Token", wert: Einstellungen.pushToken.map { String($0.prefix(12)) + "…" } ?? "keins")
-            Button("Test-Mitteilung anfordern") {
-                Task {
-                    do {
-                        let a = try await APIClient.shared.pushTest()
-                        testErgebnis = a.gesendet == true ? "gesendet" : "nicht gesendet: \(a.grund ?? "?")"
-                    } catch { testErgebnis = fehlerText(error) }
+    private var studioKarte: some View {
+        let name = studio?.name ?? app.sitzung?.firma ?? "Dein Studio"
+        return HStack(spacing: 16) {
+            StudioAvatar(name: name, groesse: 72)
+                .overlay(Circle().stroke(Color.bBlatt, lineWidth: 2))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).bText(24, .bold).fixedSize(horizontal: false, vertical: true)
+                if let mail = (app.sitzung?.email ?? studio?.email)?.leerAlsNil {
+                    Text(mail).bText(16, farbe: .bLeise).lineLimit(2).minimumScaleFactor(0.8)
+                }
+                if let s = app.sitzung {
+                    Text(s.istInhaber ? Texte.Konto.rolleInhaber : Texte.Konto.rolleTeam).bText(13, farbe: .bLeise)
                 }
             }
-            if let testErgebnis { Text(testErgebnis).font(.dm(.footnote)) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("konto.studioKarte")
+    }
+
+    private var abmeldenKnopf: some View {
+        Button { abmeldenFrage = true } label: {
+            Label(Texte.Konto.abmelden, systemImage: "rectangle.portrait.and.arrow.right")
+        }
+        .buttonStyle(ZweitKnopfB(hoehe: 54))
+        .accessibilityIdentifier("konto.abmelden")
+    }
+
+    private var loeschenKnopf: some View {
+        NavigationLink { KontoLoeschenView() } label: {
+            Text(istInhaber ? "Konto löschen" : Texte.Team.zugangEntfernen)
+                .bText(17, .semibold, farbe: .bRot)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 54)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("konto.loeschen")
+    }
+
+    // MARK: Werte
+
+    private var zahlseite: String? {
+        (werbung.werbung?.zahlseite ?? studio?.zahlseite)?.leerAlsNil
+    }
+
+    /// Unterzeile Abo: Apple → Preis aus dem App Store; Website → Paket ohne Preis (Apple 3.1.3)
+    private var aboUnter: String? {
+        guard let s = studio else { return nil }
+        if s.istTestmodus { return Texte.Konto.vertragTestmodus }
+        if s.istApple {
+            if let p = AboManager.shared.produkt { return "\(p.displayPrice) im Monat · über Apple" }
+            return "Über Apple"
+        }
+        if s.istDemo { return "Demo-Studio" }
+        return [s.paketName?.leerAlsNil, s.kuendigung.flatMap { Datum.tag($0.zum) }.map { "endet am \($0)" }]
+            .compactMap { $0 }.joined(separator: " · ").leerAlsNil
+    }
+
+    @ViewBuilder private var aboAbzeichen: some View {
+        if let s = studio {
+            let (t, a) = KontoAbzeichen.abo(s)
+            Abzeichen(text: t, art: a)
         }
     }
-    #endif
 
-    // MARK: Aktionen
+    @ViewBuilder private var stripeAbzeichen: some View {
+        switch StripeZustand(studio: studio) {
+        case .bereit: Abzeichen(text: "Verbunden", art: .bezahlt)
+        case .test: Abzeichen(text: "Testmodus", art: .neutral)
+        case .fehlt: Abzeichen(text: studio?.stripe?.verbunden == true ? "In Prüfung" : "Fehlt noch", art: .offen)
+        }
+    }
 
-    private func allesLaden() async {
+    private var trinkgeldUnter: String {
+        let tg = studio?.trinkgeld ?? Einstellungen.trinkgeldStandard
+        let ttp = TapToPayDienst.moeglich(studio: studio)
+        switch (tg, ttp) {
+        case (true, true): return "Beides eingeschaltet"
+        case (true, false): return "Trinkgeld an · Tap to Pay kommt bald"
+        case (false, true): return "Trinkgeld aus · Tap to Pay an"
+        case (false, false): return "Trinkgeld aus · Tap to Pay kommt bald"
+        }
+    }
+
+    private func laden() async {
         async let p: Void = portal.laden()
-        async let g: Void = geraetLaden()
-        async let s: Void = pushStatusLaden()
-        _ = await (p, g, s)
-        faceID = Einstellungen.faceIDAn && sperre.verfuegbar
+        async let g = try? APIClient.shared.geraete()  // ds-ok: Zahl in der Unterzeile, fehlt sie, bleibt die Zeile ohne Zahl
+        async let t = try? APIClient.shared.team()  // ds-ok: wie oben
+        if AboManager.shared.produkt == nil, studio?.istApple == true { await AboManager.shared.produktLaden() }
+        let (_, gl, tl) = await (p, g, t)
+        if let gl { geraete = gl }
+        if let tl { team = tl }
     }
+}
 
-    private func geraetLaden() async {
-        let liste: [Geraet]
-        do {
-            liste = try await APIClient.shared.geraete()
-            geraetFehler = nil
-        } catch {
-            geraetFehler = fehlerText(error)
-            return
-        }
-        guard let ich = liste.first(where: { $0.diesesGeraet == true }) else { return }
-        geraet = ich
-        if let m = ich.mitteilungen {
-            mitteilungenZahlungen = m.zahlungen
-            mitteilungenAuszahlungen = m.auszahlungen
-        }
-        kundenname = ich.kundennameInMitteilung ?? false
-    }
-
-    private func pushStatusLaden() async {
-        switch await PushManager.shared.status() {
-        case .authorized, .provisional, .ephemeral: pushErlaubt = true
-        case .denied: pushErlaubt = false
-        default: pushErlaubt = nil
-        }
-    }
-
-    private func mitteilungenSpeichern() {
-        let m = Mitteilungen(zahlungen: mitteilungenZahlungen, auszahlungen: mitteilungenAuszahlungen)
-        guard m != geraet?.mitteilungen else { return }
-        Task {
-            do {
-                geraet = try await APIClient.shared.geraetAendern(.init(mitteilungen: m))
-                mitteilungenFehler = nil
-            } catch {
-                // Schalter zurück auf den gespeicherten Stand (wie beim Kundennamen), sonst zeigt er etwas, das nicht gilt
-                mitteilungenZahlungen = geraet?.mitteilungen?.zahlungen ?? true
-                mitteilungenAuszahlungen = geraet?.mitteilungen?.auszahlungen ?? true
-                mitteilungenFehler = fehlerText(error)
+/// Abzeichen für das Abo (Aktiv, Gekündigt, Beendet …), aus echten Daten des Studios
+enum KontoAbzeichen {
+    static func abo(_ s: Studio) -> (String, AbzeichenArt) {
+        if s.istApple, let a = s.apple {
+            switch a.status {
+            case "aktiv": return (a.probe == true ? "Probezeit" : "Aktiv", .bezahlt)
+            case "gekuendigt": return ("Gekündigt", .offen)
+            case "zahlungsproblem": return ("Zahlung offen", .rot)
+            default: return a.istBeendet ? ("Beendet", .rot) : ("Aktiv", .bezahlt)
             }
         }
-    }
-
-    private func kundennameSpeichern() {
-        guard kundenname != (geraet?.kundennameInMitteilung ?? false) else { return }
-        Task {
-            do {
-                geraet = try await APIClient.shared.geraetAendern(.init(kundennameInMitteilung: kundenname))
-                mitteilungenFehler = nil
-            } catch {
-                kundenname = geraet?.kundennameInMitteilung ?? false
-                mitteilungenFehler = fehlerText(error)
-            }
+        if s.kuendigung?.zum != nil { return ("Gekündigt", .offen) }
+        switch s.status {
+        case "live": return ("Aktiv", .bezahlt)
+        case "einrichtung": return ("Einrichtung", .offen)
+        case "zahlung_offen": return ("Abo offen", .offen)
+        case "gekuendigt": return ("Gekündigt", .offen)
+        case "beendet": return ("Beendet", .neutral)
+        default: return (s.statusText?.leerAlsNil ?? "Aktiv", .neutral)
         }
     }
+}
 
-    private func ueberallAbmelden() {
-        arbeitet = true
-        Task {
-            defer { arbeitet = false }
-            do {
-                try await APIClient.shared.ueberallAbmelden()
-                await app.lokalAbmelden(hinweis: Texte.Konto.ueberallErledigt)
-            } catch {
-                fehler = fehlerText(error)
+/// Zeile im Konto: Symbol im grauen Quadrat, Titel, Unterzeile, rechts Abzeichen oder Pfeil (mind. 60 pt hoch)
+struct KontoZeileB<Rechts: View>: View {
+    let symbol: String
+    let titel: String
+    let unter: String?
+    @ViewBuilder var rechts: () -> Rechts
+    @Environment(\.dynamicTypeSize) private var schrift
+
+    var body: some View {
+        HStack(spacing: 14) {
+            if !schrift.isAccessibilitySize {
+                Image(systemName: symbol)
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Color.bText)
+                    .frame(width: 50, height: 50)
+                    .background(Color.bFlaeche, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityHidden(true)
             }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titel).bText(18, .bold).fixedSize(horizontal: false, vertical: true)
+                if let unter, !unter.isEmpty {
+                    Text(unter).bText(14.5, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            rechts()
         }
+        .padding(.vertical, 8)
+        .frame(minHeight: 66)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
+}
 
+/// Pfeil rechts in Listenzeilen
+struct Pfeil: View {
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(Color.bText)
+            .accessibilityHidden(true)
+    }
 }

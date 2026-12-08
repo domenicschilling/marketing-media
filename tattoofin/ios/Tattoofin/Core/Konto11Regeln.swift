@@ -30,10 +30,10 @@ extension WerbungStore {
 }
 
 extension StartCheckpunkte {
-    /// Ziel des Knopfs „Werbung“ in der Checkliste. Ohne Klarna-Material gibt es den Abschnitt „Beiträge“ nicht,
-    /// dann geht es zum QR-Code der Zahlseite (so sagt es auch der Server-Text).
+    /// Ziel des Knopfs „Werbung“ in der Checkliste. 1.2: Es gibt keinen QR-Code für Theke oder Plakat mehr (Domenic),
+    /// darum nie mehr zur Zahlseite: mit Klarna-Material zu den Beiträgen, sonst oben in den Reiter Werbung.
     static func werbungZiel(punkt: String, klarnaMaterial: Bool) -> WerbungAbschnitt {
-        punkt != "theke" && klarnaMaterial ? .beitraege : .zahlseite
+        klarnaMaterial ? .beitraege : .video
     }
 }
 

@@ -24,6 +24,7 @@ enum Einstellungen {
         static let sitzung = "tf.sitzung"
         static let kasseEntwurf = "tf.kasseEntwurf"
         static let aboAbgleichAm = "tf.aboAbgleichAm"
+        static let trinkgeldStandard = "tf.trinkgeldStandard"
     }
 
     /// Schlüsselbund-Einträge überleben eine Neuinstallation. Beim allerersten Start nach der Installation
@@ -50,7 +51,7 @@ enum Einstellungen {
         set { d.set(newValue, forKey: K.pushToken) }
     }
 
-    /// Theken-QR ohne Netz: Adresse der Zahlseite und Studioname merken
+    /// Adresse der Zahlseite und Studioname für Anzeigen ohne Netz merken
     static var zahlseite: String? {
         get { d.string(forKey: K.zahlseite) }
         set { d.set(newValue, forKey: K.zahlseite) }
@@ -71,6 +72,13 @@ enum Einstellungen {
         set { d.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: K.kasseEntwurf) }  // ds-ok: lokaler Speicher
     }
 
+    /// 1.2: Trinkgeld auf der Zahlseite anbieten (Standard an). Lokal gemerkt, gilt als Vorgabe an der Kasse;
+    /// der Server hat dieselbe Einstellung (PATCH /api/portal/kontakt { trinkgeld }), die App gleicht beide ab.
+    static var trinkgeldStandard: Bool {
+        get { d.object(forKey: K.trinkgeldStandard) as? Bool ?? true }
+        set { d.set(newValue, forKey: K.trinkgeldStandard) }
+    }
+
     /// Letzter Abgleich des Apple-Abos mit dem Server (höchstens alle 6 Stunden)
     static var aboAbgleichAm: Date? {
         get { d.object(forKey: K.aboAbgleichAm) as? Date }
@@ -79,7 +87,7 @@ enum Einstellungen {
 
     /// Beim Abmelden: alles Studio-Bezogene vergessen (Merker „installiert“ bleibt).
     static func abmelden() {
-        for k in [K.faceID, K.einrichtungFertig, K.zahlseite, K.studioName, K.sitzung, K.kasseEntwurf, K.aboAbgleichAm] {
+        for k in [K.faceID, K.einrichtungFertig, K.zahlseite, K.studioName, K.sitzung, K.kasseEntwurf, K.aboAbgleichAm, K.trinkgeldStandard] {
             d.removeObject(forKey: k)
         }
     }

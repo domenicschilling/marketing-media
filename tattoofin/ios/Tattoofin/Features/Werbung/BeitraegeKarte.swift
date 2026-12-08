@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Fertige Studio-Beiträge (gleiches Aussehen wie im Web): Kacheln je Vorlage, Großansicht, Name ändern, speichern, Text kopieren, teilen.
-struct BeitraegeKarte: View {
+/// Seite „Beiträge für Feed und Story“ (Gestaltung B): Name auf den Bildern ändern, alle Vorlagen mit Speichern, Text, Teilen.
+/// Die Bilder zeichnet app-kit.js unsichtbar im Hintergrund (gleiches Aussehen wie im Web).
+struct BeitraegeSeiteB: View {
     let firma: String
     let ort: String?
     let zahlseite: String
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(WerbungStore.self) private var werbung
     @State private var nameFeld = ""
     @FocusState private var nameFokus: Bool
@@ -16,65 +18,63 @@ struct BeitraegeKarte: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                WerbeUeberschrift(WerbungTexte.beitraegeTitel)
-                // Die Anleitung 1–3 steht einmal oben im Tab, nicht mehr hier
-                Text(Texte.AbnahmeG6.beitraegeKurz).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+        GelbSeite(zurueck: { dismiss() }) {
+            SeitenTitel("Beiträge")
+        } rechts: {
+            KontoKnopf()
+        } inhalt: {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(Texte.AbnahmeG6.beitraegeKurz).bText(15, farbe: .bLeise)
                     .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(WerbungTexte.nameLabel).bText(15, .bold)
+                    TextField(WerbungTexte.nameLabel, text: $nameFeld, prompt: Text(firma).foregroundStyle(Color.bLeise))
+                        .accessibilityLabel(WerbungTexte.nameLabel)
+                        .textContentType(.organizationName)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .submitLabel(.done)
+                        .focused($nameFokus)
+                        .onSubmit { nameUebernehmen() }
+                        .bText(16)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 50)
+                        .background(Color.bFlaeche, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .onChange(of: nameFeld) { _, neu in if neu.count > 60 { nameFeld = String(neu.prefix(60)) } }
+                    Button(WerbungTexte.nameUebernehmen) { nameUebernehmen() }
+                        .buttonStyle(.zweitB)
+                        .disabled(werbung.zeichnet || nameFeld.trimmingCharacters(in: .whitespaces) == werbung.bildName)
+                    Text(WerbungTexte.nameHinweis).bText(13, farbe: .bLeise)
+                }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(WerbungTexte.nameLabel).font(.dm(.subheadline, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                    // Feld und Knopf wie überall in der App: Feld oben, Knopf in voller Breite darunter, die Tastatur-Taste
-                    // schickt genauso ab (Abnahme 1.1, Nr. 17)
-                    VStack(alignment: .leading, spacing: 8) {
-                        TextField(WerbungTexte.nameLabel, text: $nameFeld, prompt: tfPlatzhalter(firma))
-                            .accessibilityLabel(WerbungTexte.nameLabel)
-                            .textContentType(.organizationName)
-                            .textInputAutocapitalization(.words)
-                            .autocorrectionDisabled()
-                            .submitLabel(.done)
-                            .focused($nameFokus)
-                            .onSubmit { nameUebernehmen() }
-                            .tfTextfeld()
-                            .onChange(of: nameFeld) { _, neu in if neu.count > 60 { nameFeld = String(neu.prefix(60)) } }
-                        Button(WerbungTexte.nameUebernehmen) { nameUebernehmen() }
-                            .buttonStyle(.zweit)
-                            .disabled(werbung.zeichnet || nameFeld.trimmingCharacters(in: .whitespaces) == werbung.bildName)
+                if let f = werbung.zeichenFehler {
+                    FehlerZeile(text: f)
+                    Button(WerbungTexte.neuLaden) { Task { await zeichnen() } }.buttonStyle(.zweitB)
+                }
+
+                ForEach(werbung.beitraege) { b in
+                    LinieB()
+                    BeitragKachel(beitrag: b, zahlseite: zahlseite, kopierText: kopierText(b))
+                }
+                if werbung.zeichnet && werbung.beitraege.count < werbung.vorlagenAnzahl {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(WerbungTexte.zeichnet).bText(15, farbe: .bLeise)
                     }
-                    Text(WerbungTexte.nameHinweis).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
+                    .frame(maxWidth: .infinity, minHeight: 80)
+                    .accessibilityElement(children: .combine)
                 }
-                // Der Klarna-Pflichtsatz steht jetzt direkt unter jedem Beitrag (BeitragKachel)
-            }
-            .karte()
-
-            if let f = werbung.zeichenFehler {
-                FehlerZeile(text: f)
-                Button(WerbungTexte.neuLaden) { Task { await zeichnen() } }.buttonStyle(.zweit)
-            }
-
-            ForEach(werbung.beitraege) { b in
-                BeitragKachel(beitrag: b, zahlseite: zahlseite, kopierText: kopierText(b))
-            }
-            if werbung.zeichnet && werbung.beitraege.count < werbung.vorlagenAnzahl {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text(WerbungTexte.zeichnet).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
-                }
-                .frame(maxWidth: .infinity, minHeight: 80)
-                .karte()
-                .accessibilityElement(children: .combine)
-            }
-            // Erst nach den Beiträgen: abhaken, wenn gepostet
-            if !werbung.beitraege.isEmpty {
-                Toggle(isOn: gepostet) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(WerbungTexte.gepostet).font(.dm(.body, weight: .semibold)).foregroundStyle(Color.tfTinte)
-                        Text(WerbungTexte.gepostetHinweis).font(.dm(.caption)).foregroundStyle(Color.tfLeise)
+                if !werbung.beitraege.isEmpty {
+                    LinieB()
+                    Toggle(isOn: gepostet) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(WerbungTexte.gepostet).bText(16, .semibold)
+                            Text(WerbungTexte.gepostetHinweis).bText(13, farbe: .bLeise)
+                        }
                     }
+                    .tint(Color.bGruen)
+                    .frame(minHeight: 44)
                 }
-                .tint(Color.tfGruen)
-                .karte()
             }
         }
         .task(id: "\(firma)|\(ort ?? "")|\(zahlseite)") {
@@ -147,13 +147,13 @@ struct BeitragKachel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text(beitrag.anzeigeTitel).font(.dm(.headline, weight: .bold)).foregroundStyle(Color.tfTinte)
+                Text(beitrag.anzeigeTitel).bText(18, .bold)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Text(beitrag.anzeigeFormat).font(.dm(.caption, weight: .semibold)).foregroundStyle(Color.tfLeise)
+                Abzeichen(text: beitrag.anzeigeFormat, art: .neutral)
             }
             .accessibilityElement(children: .combine)
-            Text(beitrag.wofuer).font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+            Text(beitrag.wofuer).bText(15, farbe: .bLeise)
                 .fixedSize(horizontal: false, vertical: true)
 
             // Passen alle Bilder in die Breite: mittig ohne Scrollen, sonst seitlich scrollen
@@ -188,7 +188,7 @@ struct BeitragKachel: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .foregroundStyle(Color.tfAkzent)
+                .foregroundStyle(Color.bText)
             }
             if textOffen || beitrag.kopieren != nil {
                 PostingText(text: kopierText)
@@ -200,7 +200,7 @@ struct BeitragKachel: View {
                 KlarnaFussnote(text: werbung.fussnote)
             }
         }
-        .karte()
+        .padding(.vertical, 6)
         .task(id: beitrag.stand) { bilder = beitrag.bilder.compactMap { UIImage(data: $0) } }
         .fullScreenCover(item: Binding(get: { gross.map { GrossIndex(nr: $0) } }, set: { gross = $0?.nr })) { g in
             BeitragGrossansicht(beitrag: beitrag, bilder: bilder, start: g.nr)
@@ -279,7 +279,7 @@ struct BeitragGrossansicht: View {
                     if let fehler { FehlerZeile(text: fehler) }
                     RueckmeldungsText(text: meldung)
                     Button { speichern() } label: { Label(WerbungTexte.diesesBildSpeichern, systemImage: "square.and.arrow.down") }
-                        .buttonStyle(.haupt)
+                        .buttonStyle(.hauptB)
                     Button {
                         guard beitrag.bilder.indices.contains(seite) else { return }
                         do {
@@ -291,7 +291,7 @@ struct BeitragGrossansicht: View {
                             fehler = WerbungTexte.teilenFehler
                         }
                     } label: { Label(WerbungTexte.teilen, systemImage: "square.and.arrow.up") }
-                        .buttonStyle(.zweit)
+                        .buttonStyle(.zweitB)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 8)

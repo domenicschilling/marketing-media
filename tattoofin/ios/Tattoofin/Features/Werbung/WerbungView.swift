@@ -1,195 +1,253 @@
 import SwiftUI
 
-/// Tab „Werbung“: Werbevideo, Studio-Beiträge, Zahlseiten-QR, Druckmaterial. Alles nativ; die Bilder zeichnet app-kit.js unsichtbar im Hintergrund.
-/// Oben eine Sprungleiste (Video · Beiträge · QR-Code · Drucken); die Checkliste springt direkt zum passenden Abschnitt.
+/// 04 Werbung (Gestaltung B): „Fertig für dein Studio. Nur noch posten.“ Reel-Karte mit „Reel teilen“ / „Sichern“,
+/// Beiträge für Feed und Story (Reihe, „Alle“ öffnet die Liste), Fensteraufkleber und Flyer, Text zum Posten.
+/// Der Server liefert ein festes Video (nur Studios mit Klarna dauerhaft): darum „Dein Reel“, nicht „Neu diese Woche“.
+/// Kein Aufsteller, kein Theken-QR, kein Plakat-QR (Domenic).
 struct WerbungView: View {
     @Environment(AppState.self) private var app
     @Environment(PortalStore.self) private var portal
     @Environment(WerbungStore.self) private var werbung
-    @Environment(\.dynamicTypeSize) private var schrift
     @State private var stripeLaedt = false
     @State private var stripeFehler: String?
+    @State private var beitraegeOffen = false
+    @State private var druckOffen = false
+    @State private var gross: GezeichneterBeitrag?
+    @State private var textMeldung: String?
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if let s = portal.studio {
-                    inhalt(s)
-                } else if let f = portal.fehler {
-                    FehlerAnsicht(text: f) { Task { await portal.laden() } }
-                } else {
-                    LadeAnsicht()
-                }
-            }
-            .tfHintergrund()
-            .navigationTitle(WerbungTexte.titel)
-            // Harte Kante unter der Leiste: kein Geistertext und kein gelber Fleck hinter ihr beim Scrollen (Abnahme 1.1, Runde 2)
-            .tfHarteKanteOben()
-            .navigationBarTitleDisplayMode(.inline)
+        GelbSeite {
+            SeitenTitel("Werbung")
+        } rechts: {
+            KontoKnopf()
+        } kopf: {
+            Text("Fertig für dein Studio. Nur noch posten.")
+                .bText(17, .semibold, farbe: .bKopfText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+        } inhalt: {
+            inhalt
+        }
+        .refreshable {
+            async let p: Void = portal.laden()
+            async let w: Void = werbung.laden(immer: true)
+            _ = await (p, w)
         }
         .task { await werbung.laden() }
-    }
-
-    private func zahlseite(_ s: Studio) -> String? {
-        (werbung.werbung?.zahlseite ?? s.zahlseite ?? werbung.start?.studio.zahlseite)?.leerAlsNil
-    }
-
-    /// Abschnitte, die es für dieses Studio gibt (für die Sprungleiste)
-    private func abschnitte(_ s: Studio) -> [WerbungAbschnitt] {
-        var a: [WerbungAbschnitt] = []
-        if werbung.klarnaMaterial {
-            a.append(.video)
-            if zahlseite(s) != nil { a.append(.beitraege) }
+        .task(id: zeichenSchluessel) { await beitraegeZeichnen() }
+        .navigationDestination(isPresented: $beitraegeOffen) {
+            BeitraegeSeiteB(firma: firma, ort: ort, zahlseite: zahlseite ?? "")
         }
-        if zahlseite(s) != nil { a.append(.zahlseite) }
-        if !werbung.druckMaterial.isEmpty { a.append(.druck) }
-        return a
+        .sheet(isPresented: $druckOffen) { DruckBlattB(material: druckAuswahl) }
+        .fullScreenCover(item: $gross) { b in
+            BeitragGrossansicht(beitrag: b, bilder: b.bilder.compactMap { UIImage(data: $0) }, start: 0)
+        }
     }
 
-    @ViewBuilder
-    private func inhalt(_ s: Studio) -> some View {
-        ScrollViewReader { leser in
-            ScrollView {
-                // VStack statt LazyVStack: Sprungziele weiter unten müssen schon da sein
-                VStack(alignment: .leading, spacing: 16) {
-                    AktualisierenFehlerZeile()
-                    if !s.darfKassieren {
-                        gesperrt(s)
-                    } else if werbung.start == nil && werbung.startServer == nil && werbung.werbung == nil && werbung.laedt {
-                        LadeAnsicht().frame(minHeight: 160)
-                    } else {
-                        if let f = werbung.fehler, werbung.start == nil, werbung.startServer == nil {
-                            FehlerZeile(text: f)
-                            Button(WerbungTexte.neuLaden) { Task { await werbung.laden(immer: true) } }.buttonStyle(.zweit)
-                        }
-                        // Testkauf (Apple-Sandbox): gleicher Hinweis wie in der Kasse, über Sprungleiste und QR-Code
-                        if s.istTestmodus {
-                            HinweisKarte(text: Texte.Kasse.werbungTestmodus, symbol: "testtube.2")
-                                .accessibilityIdentifier("werbung-testmodus")
-                        }
-                        let liste = abschnitte(s)
-                        if liste.count > 1 { sprungleiste(liste, leser) }
-                        if werbung.klarnaMaterial {
-                            // Anleitung 1–3 einmal für alle Karten
-                            WerbeAnleitung()
-                            WerbevideoKarte().id(WerbungAbschnitt.video)
-                            if let z = zahlseite(s) {
-                                BeitraegeKarte(firma: werbung.werbung?.firma ?? s.firma ?? s.name,
-                                               ort: werbung.werbung?.ort ?? s.ort, zahlseite: z)
-                                    .id(WerbungAbschnitt.beitraege)
-                            }
-                        } else if werbung.werbung != nil || werbung.start != nil {
-                            // Nur wenn die Daten wirklich da sind und Klarna fehlt. Bei einem Ladefehler stehen oben nur
-                            // Fehlerzeile und „Neu laden“, sonst sähe ein Klarna-Studio fälschlich „ohne Klarna“.
-                            ohneKlarnaKarte
-                        }
-                        if let z = zahlseite(s) {
-                            ZahlseiteKarte(zahlseite: z, firma: s.name).id(WerbungAbschnitt.zahlseite)
-                        }
-                        if !werbung.druckMaterial.isEmpty {
-                            DruckmaterialKarte(material: werbung.druckMaterial).id(WerbungAbschnitt.druck)
-                        }
+    // MARK: Daten
+
+    private var firma: String { werbung.werbung?.firma ?? portal.studio?.firma ?? portal.studio?.name ?? "" }
+    private var ort: String? { werbung.werbung?.ort ?? portal.studio?.ort }
+    private var zahlseite: String? {
+        (werbung.werbung?.zahlseite ?? portal.studio?.zahlseite ?? werbung.start?.studio.zahlseite)?.leerAlsNil
+    }
+    private var zeichenSchluessel: String { werbung.klarnaMaterial ? "\(firma)|\(ort ?? "")|\(zahlseite ?? "")" : "" }
+
+    /// Fensteraufkleber und Flyer zuerst (wie in der Vorlage); fehlen sie, alle Druckvorlagen
+    private var druckAuswahl: [DruckMaterial] {
+        let alle = werbung.druckMaterial
+        let wahl = alle.filter { m in
+            let n = (m.name ?? m.titel).lowercased()
+            return n.contains("fensteraufkleber") || n.contains("flyer")
+        }
+        return wahl.isEmpty ? alle : wahl
+    }
+
+    private func beitraegeZeichnen() async {
+        guard werbung.klarnaMaterial, let z = zahlseite, !firma.isEmpty else { return }
+        await werbung.beitraegeZeichnen(firma: firma, ort: ort, zahlseite: z)
+    }
+
+    // MARK: Inhalt
+
+    @ViewBuilder private var inhalt: some View {
+        if let s = portal.studio {
+            if !s.darfKassieren {
+                gesperrt(s)
+            } else if werbung.start == nil && werbung.startServer == nil && werbung.werbung == nil && werbung.laedt {
+                ProgressView().frame(maxWidth: .infinity, minHeight: 160)
+            } else {
+                if let f = werbung.fehler, werbung.werbung == nil, werbung.start == nil, werbung.startServer == nil {
+                    FehlerZeile(text: f)
+                    Button(WerbungTexte.neuLaden) { Task { await werbung.laden(immer: true) } }
+                        .buttonStyle(.zweitB).padding(.top, 10)
+                }
+                if s.istTestmodus {
+                    HinweisB(symbol: "testtube.2", text: Texte.Kasse.werbungTestmodus)
+                        .padding(.bottom, 14)
+                        .accessibilityIdentifier("werbung-testmodus")
+                }
+                if werbung.klarnaMaterial {
+                    ReelKarteB()
+                    if zahlseite != nil { beitraegeReihe.padding(.top, 26) }
+                    if !druckAuswahl.isEmpty { druckZeile.padding(.top, 18) }
+                    textZeile
+                    KlarnaFussnote(text: werbung.fussnote).padding(.top, 12)
+                } else if werbung.werbung != nil || werbung.start != nil || werbung.startServer != nil {
+                    // Nur wenn Daten da sind und Klarna fehlt (bei Ladefehler oben nur Fehler + Neu laden)
+                    ohneKlarna
+                }
+            }
+        } else if let f = portal.fehler {
+            FehlerZeile(text: f)
+            Button(Texte.Allgemein.nochmal) { Task { await portal.laden() } }.buttonStyle(.zweitB).padding(.top, 10)
+        } else {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 160)
+        }
+    }
+
+    private var beitraegeReihe: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            UeberB(titel: "Beiträge für Feed und Story") {
+                Button { beitraegeOffen = true } label: {
+                    HStack(spacing: 3) {
+                        Text(werbung.beitraege.isEmpty ? "Alle" : "Alle \(werbung.beitraege.count)").bText(16, .semibold)
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.bText)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Alle Beiträge ansehen")
+                .accessibilityIdentifier("werbung.beitraege.alle")
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(werbung.beitraege) { b in
+                        Button { gross = b } label: { BeitragVorschauB(beitrag: b) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("\(b.anzeigeTitel), \(b.anzeigeFormat). Groß ansehen")
+                    }
+                    if werbung.zeichnet && werbung.beitraege.count < werbung.vorlagenAnzahl {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .fill(Color.bFlaeche)
+                            .frame(width: 120, height: 150)
+                            .overlay { ProgressView() }
+                            .accessibilityLabel(WerbungTexte.zeichnet)
                     }
                 }
-                .padding(16)
             }
-            .refreshable {
-                async let p: Void = portal.laden()
-                async let w: Void = werbung.laden(immer: true)
-                _ = await (p, w)
-            }
-            .onChange(of: app.werbungSprung, initial: true) { _, ziel in
-                guard let ziel else { return }
-                springen(ziel, leser)
-            }
-            .onChange(of: werbung.werbung?.zahlseite) { _, _ in
-                // Daten kamen nach dem Sprungwunsch: nochmal versuchen
-                if let ziel = app.werbungSprung { springen(ziel, leser) }
+            if let f = werbung.zeichenFehler {
+                FehlerZeile(text: f)
+                Button(WerbungTexte.neuLaden) { Task { await beitraegeZeichnen() } }.buttonStyle(.zweitB)
             }
         }
     }
 
-    /// Kasse zu: beendetes Apple-Abo (gleiche Regel wie GesperrtKarte in der Kasse) oder Zahlungskonto noch nicht freigegeben
+    private var druckZeile: some View {
+        Button { druckOffen = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "doc.text")
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(Color.tfBlau)
+                    .frame(width: 50, height: 50)
+                    .background(Color.bGelb, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.tfBlau, lineWidth: 2))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Fensteraufkleber und Flyer").bText(18, .bold)
+                    Text("Zum Drucken, mit deinem Studionamen").bText(14, farbe: .bLeise)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.bText)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, 8)
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("werbung.druck")
+    }
+
+    private var textZeile: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            LinieB().padding(.vertical, 10)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { textInhalt; kopierenKnopf }
+                VStack(alignment: .leading, spacing: 10) { textInhalt; kopierenKnopf }
+            }
+            RueckmeldungsText(text: textMeldung)
+        }
+    }
+
+    private var textInhalt: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: "doc.plaintext")
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(Color.bText)
+                .frame(width: 50)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Text zum Posten").bText(18, .bold)
+                Text("„\(Self.ersteZeile(werbung.videoText))“").bText(14, farbe: .bLeise).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var kopierenKnopf: some View {
+        Button("Kopieren") {
+            TeilenB.kopieren(werbung.videoText)
+            kurzZeigen(WerbungTexte.kopiert, in: $textMeldung)
+        }
+        .buttonStyle(.pilleB)
+        .accessibilityLabel("Text zum Posten kopieren")
+        .accessibilityIdentifier("werbung.text.kopieren")
+    }
+
+    /// Erste Zeile des Posting-Texts für die Vorschau (ohne Emojis am Ende)
+    static func ersteZeile(_ text: String) -> String {
+        let z = text.split(separator: "\n").first.map(String.init) ?? text
+        return z.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Kasse zu: beendetes Apple-Abo (gleiche Regel wie in der Kasse) oder Zahlungskonto noch nicht freigegeben
     @ViewBuilder
     private func gesperrt(_ s: Studio) -> some View {
         if GesperrtKarte.fall(s) == .aboBeendet {
             VStack(alignment: .leading, spacing: 12) {
-                Text(Texte.Kasse.aboAbgelaufenTitel).font(.dm(.headline, weight: .bold)).foregroundStyle(Color.tfTinte)
-                Text(Texte.Kasse.aboAbgelaufenText).font(.dm(.subheadline)).foregroundStyle(Color.tfTinte)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(Texte.Kasse.aboAbgelaufenTitel).bText(19, .bold).accessibilityAddTraits(.isHeader)
+                Text(Texte.Kasse.aboAbgelaufenText).bText(15, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
                 if app.sitzung?.istInhaber == true {
-                    // In der Kasse steht „Abo wieder abschließen“
                     Button(Texte.Kasse.aboZurKasse) { app.tab = .kasse }
-                        .buttonStyle(.haupt)
+                        .buttonStyle(.hauptB)
                         .accessibilityIdentifier("werbung-abo-kasse")
                 } else {
-                    HinweisKarte(text: Texte.Kasse.aboTeamHinweis, symbol: "person.fill")
+                    HinweisB(symbol: "person.fill", text: Texte.Kasse.aboTeamHinweis)
                 }
             }
-            .karte()
             .accessibilityIdentifier("werbung-abo-beendet")
         } else if GesperrtKarte.fall(s) == .sandbox {
-            // Testkauf mit geschlossener Kasse: ein Zahlungskonto gibt es hier nie
-            HinweisKarte(text: Texte.Kasse.werbungTestmodus, symbol: "testtube.2")
+            HinweisB(symbol: "testtube.2", text: Texte.Kasse.werbungTestmodus)
         } else {
-            HinweisKarte(text: WerbungTexte.vorFreigabe, symbol: "clock")
+            HinweisB(symbol: "clock", text: WerbungTexte.vorFreigabe)
         }
     }
 
-    private func springen(_ ziel: WerbungAbschnitt, _ leser: ScrollViewProxy) {
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(350))
-            withAnimation { leser.scrollTo(ziel, anchor: .top) }
-            app.werbungSprung = nil
-        }
-    }
-
-    /// Alle Chips nebeneinander, wenn sie passen; sonst mehrere Reihen (nichts wird abgeschnitten).
-    @ViewBuilder
-    private func sprungleiste(_ liste: [WerbungAbschnitt], _ leser: ScrollViewProxy) -> some View {
-        // Passen die Chips nicht in eine Reihe (iPhone SE, größere Schrift), brechen sie in zwei Reihen um statt seitlich
-        // zu laufen: so ist kein Chip angeschnitten (Abnahme 1.1, Runde 2: „Drucke…“ auf dem SE)
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { sprungChips(liste, leser) }
-            // iPhone SE: erst enger in einer Reihe, damit „Speichern“ beim Video im ersten Bildschirm bleibt
-            HStack(spacing: 6) { sprungChips(liste, leser, eng: true) }
-            SprungFluss(abstand: 8) { sprungChips(liste, leser) }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("werbung-sprungleiste")
-    }
-
-    private func sprungChips(_ liste: [WerbungAbschnitt], _ leser: ScrollViewProxy, eng: Bool = false) -> some View {
-        ForEach(liste) { a in
-            Button { withAnimation { leser.scrollTo(a, anchor: .top) } } label: {
-                Text(WerbungTexte.sprung(a))
-                    .font(.dm(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.tfTinte)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: !schrift.isAccessibilitySize, vertical: true)
-                    .padding(.horizontal, eng ? 8 : 12)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: schrift.isAccessibilitySize ? nil : .infinity, minHeight: 44)
-                    .background(Color.tfKarte, in: Capsule())
-                    .overlay(Capsule().stroke(Color.tfLinie, lineWidth: 1))
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(WerbungTexte.sprungLabel) \(WerbungTexte.sprung(a))")
-        }
-    }
-
-    /// Studio ohne Klarna-Material: kurz sagen, warum, was es gibt und was man tun kann.
+    /// Studio ohne Klarna-Material: kurz sagen, warum, und was man tun kann.
     /// Klarna dauerhaft, aber im Stripe-Konto aus: ehrlicher Hinweis + (Inhaber) „Bei Stripe ansehen“.
-    private var ohneKlarnaKarte: some View {
+    private var ohneKlarna: some View {
         let aus = werbung.klarnaFall == .klarnaAus
         let inhaber = app.sitzung?.istInhaber == true
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(aus ? Texte.Konto11.klarnaAusTitel : WerbungTexte.ohneKlarnaTitel)
-                .font(.dm(.headline, weight: .bold)).foregroundStyle(Color.tfTinte)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text(aus ? Texte.Konto11.klarnaAusTitel : WerbungTexte.ohneKlarnaTitel).bText(19, .bold)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             Text(aus ? (inhaber ? Texte.Konto11.klarnaAusInhaber : Texte.Konto11.klarnaAusTeam) : Texte.Konto11.ohneKlarnaText)
-                .font(.dm(.subheadline)).foregroundStyle(Color.tfLeise)
+                .bText(15, farbe: .bLeise)
                 .fixedSize(horizontal: false, vertical: true)
             if aus && inhaber && portal.studio?.stripe?.verbunden == true {
                 Button { stripeOeffnen() } label: {
@@ -198,7 +256,7 @@ struct WerbungView: View {
                         if stripeLaedt { ProgressView() }
                     }
                 }
-                .buttonStyle(.zweit)
+                .buttonStyle(.zweitB)
                 .disabled(stripeLaedt)
                 .accessibilityIdentifier("werbung-klarna-stripe")
                 if let stripeFehler { FehlerZeile(text: stripeFehler) }
@@ -206,13 +264,12 @@ struct WerbungView: View {
             Link(destination: StudioMehrAbschnitt.whatsappURL) {
                 Label(WerbungTexte.hilfeWhatsApp, systemImage: "message")
             }
-            .buttonStyle(.zweit)
+            .buttonStyle(.zweitB)
             .accessibilityHint("Öffnet WhatsApp")
         }
-        .karte()
     }
 
-    /// Stripe-Dashboard (nur Inhaber, Server prüft) im In-App-Safari, wie unter Konto → Dein Studio
+    /// Stripe-Dashboard (nur Inhaber, Server prüft) im In-App-Safari
     private func stripeOeffnen() {
         stripeLaedt = true
         stripeFehler = nil
@@ -227,14 +284,126 @@ struct WerbungView: View {
     }
 }
 
+/// Reel-Karte: Video (9:16) links, rechts „Dein Reel“, Angaben, „Reel teilen“ (Hauptknopf) und „Sichern“.
+/// Bei großer Schrift steht alles untereinander.
+struct ReelKarteB: View {
+    @Environment(WerbungStore.self) private var werbung
+    @Environment(\.dynamicTypeSize) private var schrift
+    @State private var arbeitet = false
+    @State private var fehler: String?
+    @State private var meldung: String?
+    @State private var teilen: TeilenInhalt?
+
+    private var datei: WerbeVideoDatei { werbung.video(feed: false) }
+    private var videoURL: URL? { WerbungRegeln.adresse(datei.url, basis: APIClient.basisURL()) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            let layout = schrift.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: 16))
+            layout {
+                if let videoURL {
+                    PosterVideo(video: videoURL, poster: WerbungRegeln.adresse(datei.cover, basis: APIClient.basisURL()),
+                                seitenverhaeltnis: 9.0 / 16.0, label: WerbungTexte.videoLabel)
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.tfBlau, lineWidth: 3))
+                        .frame(maxWidth: schrift.isAccessibilitySize ? 220 : 160)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Reel").bText(15, .bold, farbe: .bLeise)
+                    Text("Dein Reel").bText(26, .bold).accessibilityAddTraits(.isHeader)
+                    Text("Hochformat 9:16\nFür Instagram, TikTok und WhatsApp-Status")
+                        .bText(15, farbe: .bLeise)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button { teilenVorbereiten() } label: {
+                        if arbeitet { ProgressView().tint(Color.tfBlau) } else { Label("Reel teilen", systemImage: "square.and.arrow.up") }
+                    }
+                    .buttonStyle(.hauptB)
+                    .disabled(arbeitet || videoURL == nil)
+                    .accessibilityIdentifier("werbung-video-teilen")
+                    Button { speichern() } label: { Label("Sichern", systemImage: "arrow.down.to.line") }
+                        .buttonStyle(.zweitB)
+                        .disabled(arbeitet || videoURL == nil)
+                        .accessibilityLabel(Texte.AbnahmeG6.videoSpeichernLabel)
+                        .accessibilityIdentifier("werbung-video-speichern")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if let fehler { FehlerZeile(text: fehler) }
+            RueckmeldungsText(text: meldung)
+        }
+        .sheet(item: $teilen) { TeilenSheet(dinge: $0.dinge).presentationDetents([.medium, .large]) }
+    }
+
+    private let dateiName = "werbevideo-reel.mp4"
+
+    private func speichern() {
+        guard let videoURL else { return }
+        arbeitet = true
+        fehler = nil
+        Task {
+            defer { arbeitet = false }
+            do {
+                let lokal = try await TeilenDateien.laden(videoURL, name: dateiName)
+                try await FotoSpeicher.video(lokal)
+                kurzZeigen(WerbungTexte.gespeichert, in: $meldung)
+                await werbung.abhaken("werbung")
+            } catch let e as FotoSpeicher.Fehler {
+                fehler = FotoSpeicher.text(e)
+            } catch {
+                fehler = WerbungTexte.ladeFehler
+            }
+        }
+    }
+
+    private func teilenVorbereiten() {
+        guard let videoURL else { return }
+        arbeitet = true
+        fehler = nil
+        Task {
+            defer { arbeitet = false }
+            do {
+                let lokal = try await TeilenDateien.laden(videoURL, name: dateiName)
+                teilen = TeilenInhalt(dinge: [lokal])
+            } catch {
+                fehler = WerbungTexte.ladeFehler
+            }
+        }
+    }
+}
+
+/// Kleine Vorschau eines gezeichneten Beitrags (erstes Bild) in der Reihe
+struct BeitragVorschauB: View {
+    let beitrag: GezeichneterBeitrag
+    @State private var bild: UIImage?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Group {
+                if let bild {
+                    Image(uiImage: bild).resizable().scaledToFill()
+                } else {
+                    Color.bFlaeche
+                }
+            }
+            .frame(width: 120, height: 150)
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.tfBlau, lineWidth: 2.5))
+            Text(beitrag.anzeigeFormat).bText(12, .semibold, farbe: .bLeise).lineLimit(1)
+        }
+        .frame(width: 120)
+        .task(id: beitrag.stand) { bild = beitrag.bilder.first.flatMap { UIImage(data: $0) } }
+    }
+}
+
 /// Kleine, aber lesbare Pflicht-Fußnote (Domenic 14.11.: klein und unauffällig, aber vorhanden)
 struct KlarnaFussnote: View {
     var text: String = WerbungTexte.fussnote
 
     var body: some View {
         Text(text)
-            .font(.dm(.caption))
-            .foregroundStyle(Color.tfLeise)
+            .bText(12, farbe: .bLeise)
             .fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -246,8 +415,7 @@ struct RueckmeldungsText: View {
     var body: some View {
         if let text {
             Label(text, systemImage: "checkmark.circle.fill")
-                .font(.dm(.subheadline, weight: .semibold))
-                .foregroundStyle(Color.tfGruen)
+                .bText(14, .semibold, farbe: .bGruen)
                 .transition(.opacity)
                 .accessibilityAddTraits(.updatesFrequently)
         }
@@ -283,7 +451,6 @@ struct GleichBreitOderUntereinander: Layout {
         guard let breite, !teile.isEmpty else { return false }
         let n = CGFloat(teile.count)
         let je = (breite - abstand * (n - 1)) / n
-        // Ideale Breite jeder Beschriftung (ohne Umbruch) muss in ihre Hälfte passen
         return teile.allSatisfy { $0.sizeThatFits(.unspecified).width <= je + 0.5 }
     }
 
@@ -317,46 +484,5 @@ struct GleichBreitOderUntereinander: Layout {
                 y += h + abstand
             }
         }
-    }
-}
-
-/// Chips nebeneinander, die in die nächste Reihe umbrechen, wenn die Breite nicht reicht (Sprungleiste bei großer Schrift).
-/// Ein Chip breiter als die Zeile bekommt die volle Breite und bricht innen um.
-struct SprungFluss: Layout {
-    var abstand: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let breite = proposal.width ?? .infinity
-        return anordnen(subviews, breite: breite).groesse
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let ergebnis = anordnen(subviews, breite: bounds.width)
-        for (i, rahmen) in ergebnis.rahmen.enumerated() {
-            subviews[i].place(at: CGPoint(x: bounds.minX + rahmen.minX, y: bounds.minY + rahmen.minY),
-                              proposal: ProposedViewSize(width: rahmen.width, height: rahmen.height))
-        }
-    }
-
-    private func anordnen(_ subviews: Subviews, breite: CGFloat) -> (rahmen: [CGRect], groesse: CGSize) {
-        var rahmen: [CGRect] = []
-        var x: CGFloat = 0, y: CGFloat = 0, reihenHoehe: CGFloat = 0, breiteste: CGFloat = 0
-        for sub in subviews {
-            var g = sub.sizeThatFits(.unspecified)
-            if g.width > breite {
-                g = sub.sizeThatFits(ProposedViewSize(width: breite, height: nil))
-                g.width = min(g.width, breite)
-            }
-            if x > 0, x + g.width > breite {
-                x = 0
-                y += reihenHoehe + abstand
-                reihenHoehe = 0
-            }
-            rahmen.append(CGRect(origin: CGPoint(x: x, y: y), size: g))
-            x += g.width + abstand
-            reihenHoehe = max(reihenHoehe, g.height)
-            breiteste = max(breiteste, x - abstand)
-        }
-        return (rahmen, CGSize(width: breite.isFinite ? breite : breiteste, height: y + reihenHoehe))
     }
 }

@@ -1,3 +1,4 @@
+import SafariServices
 import SwiftUI
 
 /// Schmuck-Überschrift einer Werbe-Karte (Luckiest Guy). Auf dem SE und bei großer Schrift darf ein langes Wort wie
@@ -92,7 +93,7 @@ struct WerbeSpeichernKnopf: View {
                     .fixedSize(horizontal: true, vertical: false)
             }
         }
-        .buttonStyle(.haupt)
+        .buttonStyle(.hauptB)
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)  // ds-ok: „Speichern“ passt so auf dem SE ohne Wortbruch in die Karte
         .accessibilityLabel(label)
         .accessibilityInputLabels([Texte.AbnahmeG6.speichern, label])
@@ -129,4 +130,70 @@ struct WerbeAnleitung: View {
             }
         }
     }
+}
+
+/// Fensteraufkleber und Flyer (Druckvorlagen mit Studionamen): öffnen im Safari-Fenster der App,
+/// dort Teilen → Drucken oder als PDF sichern. Druckvorlagen sagen „Ratenzahlung möglich*“ → Pflichtsatz darunter.
+struct DruckBlattB: View {
+    let material: [DruckMaterial]
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(WerbungStore.self) private var werbung
+    @State private var offen: URL?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                BlattKopfB(titel: "Fensteraufkleber und Flyer", unter: "Zum Drucken, mit deinem Studionamen") { dismiss() }
+                    .padding(.top, 18)
+                Text(WerbungTexte.druckText).bText(15, farbe: .bLeise)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
+                VStack(spacing: 0) {
+                    ForEach(material) { m in
+                        LinieB()
+                        Button { offen = URL(string: m.url) } label: {
+                            ListenZeileB(name: m.titel, unter: WerbungTexte.druckZeile, symbol: "printer") {
+                                Image(systemName: "chevron.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Color.bText)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.top, 12)
+                KlarnaFussnote(text: werbung.fussnote).padding(.top, 14)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+        }
+        .background(Color.bBlatt)
+        .presentationDetents([.medium, .large])
+        .presentationCornerRadius(28)
+        .sheet(item: Binding(get: { offen.map(WebZiel.init) }, set: { offen = $0?.url })) { z in
+            SafariFenster(url: z.url).ignoresSafeArea()
+        }
+    }
+}
+
+struct WebZiel: Identifiable {
+    let url: URL
+    var id: String { url.absoluteString }
+}
+
+/// SFSafariViewController (eigene Cookies, Teilen/Drucken über das Teilen-Symbol)
+struct SafariFenster: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let k = SFSafariViewController.Configuration()
+        k.entersReaderIfAvailable = false
+        let vc = SFSafariViewController(url: url, configuration: k)
+        vc.preferredControlTintColor = UIColor.hellDunkel(0x1F3D5C, 0xFBB316)
+        vc.dismissButtonStyle = .done
+        return vc
+    }
+
+    func updateUIViewController(_ vc: SFSafariViewController, context: Context) {}
 }
