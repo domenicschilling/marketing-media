@@ -257,7 +257,14 @@ struct CodeView: View {
 
     @Environment(\.dynamicTypeSize) private var schrift
     @Environment(AppState.self) private var app
-    @State private var code = ""
+    /// Nur im Debug-Build: Startargument -TFTestCode <6 Ziffern> füllt den Code vor (lokale Tests im Simulator)
+    @State private var code: String = {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "TFTestCode") ?? ""
+        #else
+        ""
+        #endif
+    }()
     @State private var prueft = false
     @State private var fehler: String?
     @State private var restVersuche: Int?

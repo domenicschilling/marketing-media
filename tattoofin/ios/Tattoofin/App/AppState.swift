@@ -1,8 +1,18 @@
 import SwiftUI
 import Observation
 
-enum HauptTab: Hashable {
-    case kasse, zahlungen, gutscheine, werbung, konto
+enum HauptTab: Hashable, CaseIterable {
+    case heute, kasse, zahlungen, gutscheine, werbung
+
+    var kennung: String {
+        switch self {
+        case .heute: "heute"
+        case .kasse: "kasse"
+        case .zahlungen: "zahlungen"
+        case .gutscheine: "gutscheine"
+        case .werbung: "werbung"
+        }
+    }
 }
 
 /// Sprungziel aus einer Push-Mitteilung
@@ -22,7 +32,11 @@ final class AppState {
     }
 
     var phase: Phase = .start
-    var tab: HauptTab = .kasse
+    var tab: HauptTab = .heute
+    /// Navigationspfad je Reiter (Sprünge aus Heute, Mitteilungen, Kürzel → Konto)
+    var pfade: [HauptTab: NavigationPath] = [:]
+    /// Aus „Heute“: Kasse öffnen und gleich Tap to Pay vorwählen
+    var kasseTapToPay = false
     var sprungziel: Sprungziel?
     /// Sprung in einen Abschnitt des Tabs „Werbung“ (z. B. aus der Checkliste: „QR-Code an die Theke“ → Zahlseite)
     var werbungSprung: WerbungAbschnitt?
@@ -71,7 +85,7 @@ final class AppState {
         sitzung = info
         abmeldeHinweis = nil
         sperre.entsperrt()
-        tab = .kasse
+        tab = .heute
         phase = Einstellungen.einrichtungFertig ? .bereit : .einrichtung
         // Der Server legt bei jeder Anmeldung ein neues Gerät ohne Push-Token an: gemerkten Token gleich schicken
         PushManager.shared.nachAnmeldung()
@@ -103,7 +117,8 @@ final class AppState {
         sprungziel = nil
         sperre.entsperrt()
         abmeldeHinweis = hinweis
-        tab = .kasse
+        tab = .heute
+        pfade = [:]
         phase = .anmeldung
     }
 

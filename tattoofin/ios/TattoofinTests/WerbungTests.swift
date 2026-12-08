@@ -188,14 +188,14 @@ struct WerbungTests {
         s.stripe = StripeStatus(freigegeben: true)
         let start = StartStudio(fragebogenAm: "2026-11-01", recht: StartRecht(aktuell: false), checkliste: StartCheckliste(theke: "2026-11-02"))
         let p = StartCheckpunkte.punkte(studio: s, start: start, hatZahlungen: true)
-        #expect(p.count == 8)
+        #expect(p.count == 7)   // 1.2: kein Theken-Punkt mehr
         let ok = Dictionary(uniqueKeysWithValues: p.map { ($0.id, $0.ok) })
         #expect(ok["stripe"] == true)
         #expect(ok["fragebogen"] == true)
         #expect(ok["recht"] == false)
         #expect(ok["link"] == true)
         #expect(ok["app"] == true)   // in der iPhone-App immer erledigt
-        #expect(ok["theke"] == true)
+        #expect(ok["theke"] == nil)
         #expect(ok["werbung"] == false)
         #expect(p.first { $0.id == "werbung" }?.manuell == "werbung")
         #expect(p.first { $0.id == "recht" }?.aktion == .recht)
@@ -221,8 +221,7 @@ struct WerbungTests {
         #expect(p.first { $0.id == "fragebogen" }?.aktion == nil)   // Team darf nicht
         #expect(p.first { $0.id == "recht" }?.aktion == .recht)
         #expect(p.first { $0.id == "link" }?.aktion == nil)         // in der Kasse kein Knopf nötig
-        #expect(p.first { $0.id == "theke" }?.manuell == "theke")
-        #expect(p.first { $0.id == "theke" }?.aktion == .werbung)
+        #expect(p.first { $0.id == "theke" } == nil)   // 1.2: Theken-Punkt vom Server wird ausgeblendet
     }
 
     @Test func lokaleChecklisteTeamOhneFragebogen() {
@@ -363,11 +362,7 @@ struct WerbungTests {
         }
     }
 
-    /// „Zahlseite ansehen“ öffnet die App-Fassung (?app=1): Impressum/Datenschutz ohne Weg zur Startseite mit Preisen
-    @Test func zahlseiteAppAnsicht() {
-        #expect(ZahlseiteKarte.appAnsicht("https://tattoofin.de/zahlen/ink-studio")?.absoluteString == "https://tattoofin.de/zahlen/ink-studio?app=1")
-        #expect(ZahlseiteKarte.appAnsicht("https://tattoofin.de/zahlen/x?app=1")?.absoluteString == "https://tattoofin.de/zahlen/x?app=1")
-    }
+// 1.2: Zahlseite-Karte (Theken-QR) entfällt, Test entfernt (Domenic 15.11.: kein Theken-QR)
 
     /// Zwischenspeicher der Videos: Kennung hängt am Stand (ETag), gleiche Eingabe → gleiche Kennung
     @Test func videoZwischenspeicherNachStand() {

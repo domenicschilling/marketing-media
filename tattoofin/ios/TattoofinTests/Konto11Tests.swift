@@ -22,10 +22,8 @@ struct Konto11Tests {
 
     @Test func checklisteWerbungZiel() {
         #expect(StartCheckpunkte.werbungZiel(punkt: "werbung", klarnaMaterial: true) == .beitraege)
-        // Ohne Klarna gibt es „Beiträge“ nicht → QR-Code der Zahlseite
-        #expect(StartCheckpunkte.werbungZiel(punkt: "werbung", klarnaMaterial: false) == .zahlseite)
-        #expect(StartCheckpunkte.werbungZiel(punkt: "theke", klarnaMaterial: true) == .zahlseite)
-        #expect(StartCheckpunkte.werbungZiel(punkt: "theke", klarnaMaterial: false) == .zahlseite)
+        // 1.2: kein Theken-QR mehr. Ohne Klarna gibt es „Beiträge“ nicht → Reel
+        #expect(StartCheckpunkte.werbungZiel(punkt: "werbung", klarnaMaterial: false) == .video)
     }
 
     @Test func stripeKlarnaAktivDekodieren() throws {

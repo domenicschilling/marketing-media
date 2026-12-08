@@ -188,6 +188,10 @@ extension APIClient {
         var nachricht: String?
         /// Nur bei Art „gesamt“: Kunde wird heute im Studio tätowiert (steht dann so beim Bezahlen)
         var heute: Bool? = nil
+        /// 1.2: Kunde darf auf der Zahlseite Trinkgeld geben (nil = Studio-Einstellung)
+        var trinkgeld: Bool? = nil
+        /// 1.2: Gesamtpreis bei Anzahlung (Rest zahlt der Kunde im Studio)
+        var gesamtpreisCent: Int? = nil
     }
 
     func zahlungErstellen(_ z: NeueZahlung) async throws -> ZahlungErstellt {

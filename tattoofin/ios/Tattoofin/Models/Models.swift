@@ -35,6 +35,9 @@ struct Studio: Codable, Sendable, Hashable {
     var land: String?
     var zahlseiteAdresse: ZahlseiteAdresse?
     var anzahlungAus: Bool?
+    // 1.2: Admin-Konto (Mail in der Admin-Liste, Inhaber) und Trinkgeld-Einstellung
+    var admin: Bool?
+    var trinkgeld: Bool?
 
     var name: String { firma ?? "Dein Studio" }
     var darfKassieren: Bool { kannKassieren ?? false }
@@ -88,6 +91,13 @@ struct Zahlung: Codable, Sendable, Hashable, Identifiable {
     var ausweichVon: String?
     var restCent: Int?
     var hinweis: String?
+    // 1.2: Trinkgeld (Kunde wählt auf der Zahlseite), Gesamtpreis bei Anzahlung, Erinnern per Knopf, Grund der Rückgabe
+    var trinkgeldCent: Int?
+    var gesamtpreisCent: Int?
+    var erinnertAm: String?
+    var erstattungGrund: String?
+    var zurueckUeber: String?
+    var quelle: String?
 
     var istGutschein: Bool { art == "gutschein" }
     /// Offen und noch nicht über eine Ausweich-Anzahlung angezahlt (dann ist der Link erledigt)

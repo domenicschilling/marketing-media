@@ -85,7 +85,7 @@ struct StartBild: View {
     }
 }
 
-/// Die fünf Tabs nach der Anmeldung
+/// Die fünf Reiter nach der Anmeldung (1.2: Heute, Kasse, Zahlungen, Gutscheine, Werbung; Konto über das Kürzel oben rechts)
 struct HauptView: View {
     @Environment(AppState.self) private var app
     @Environment(PortalStore.self) private var portal
@@ -93,32 +93,16 @@ struct HauptView: View {
     var body: some View {
         @Bindable var app = app
         TabView(selection: $app.tab) {
-            Tab(Texte.Tabs.kasse, systemImage: "eurosign.circle", value: HauptTab.kasse) {
-                KasseView()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("bildschirm.kasse")
-            }
-            Tab(Texte.Tabs.zahlungen, systemImage: "list.bullet.rectangle", value: HauptTab.zahlungen) {
-                ZahlungenView()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("bildschirm.zahlungen")
-            }
-            Tab(Texte.Tabs.gutscheine, systemImage: "gift", value: HauptTab.gutscheine) {
-                GutscheineView()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("bildschirm.gutscheine")
-            }
-            Tab(Texte.Tabs.werbung, systemImage: "megaphone", value: HauptTab.werbung) {
-                WerbungView()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("bildschirm.werbung")
-            }
-            Tab(Texte.Tabs.konto, systemImage: "person.crop.circle", value: HauptTab.konto) {
-                KontoView()
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("bildschirm.konto")
+            ForEach(HauptTab.allCases, id: \.self) { tab in
+                Tab(value: tab) {
+                    ReiterStapel(tab: tab)
+                        .toolbar(.hidden, for: .tabBar)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("bildschirm.\(tab.kennung)")
+                }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { ReiterleisteB(auswahl: $app.tab) { t in withAnimation { app.pfade[t] = NavigationPath() } } }
         .environment(WerbungStore.shared)
         .task {
             await portal.laden()

@@ -213,6 +213,8 @@ enum NachweisPDF {
 /// Knopf „Nachweis als PDF teilen“ im Zahlungsdetail (nur bezahlte Zahlungen)
 struct NachweisKnopf: View {
     let zahlungId: String
+    /// Knopftext; in den B-Bildschirmen kurz „Beleg teilen“
+    var titel: String = Texte.Nachweis.knopf
 
     @State private var laedt = false
     @State private var fehler: String?
@@ -230,7 +232,7 @@ struct NachweisKnopf: View {
                 erstellen()
             } label: {
                 HStack {
-                    Label(Texte.Nachweis.knopf, systemImage: "doc.richtext")
+                    Label(titel, systemImage: titel == Texte.Nachweis.knopf ? "doc.richtext" : "square.and.arrow.up")
                     if laedt { Spacer(); ProgressView() }
                 }
             }
