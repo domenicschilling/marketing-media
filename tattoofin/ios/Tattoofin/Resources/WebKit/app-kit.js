@@ -327,7 +327,7 @@ window.TFKit = (function () {
       var u = comicBlock(c, [{ t: "Mit Klarna", f: GELB, g: 1.18 }, { t: "bezahlen", f: GELB }, { t: "dein Wunsch-Tattoo", f: "#fff", g: 0.6 }], W / 2, y + 96, 118, W - 130, 1.0);
       var f = fussnote(c, W, H - 36, 33);
       var b = await abzeichen(c, W, f - 22);
-      await reihe(c, W, ["Bequem übers Handy –", "per Link oder QR-Code.", "Sprich uns einfach an!"], u + 10, b.oben - (p ? 56 : 16), { size: 38, figur: 220 });
+      await reihe(c, W, ["Bequem übers Handy –", "per Link aufs Handy.", "Sprich uns einfach an!"], u + 10, b.oben - (p ? 56 : 16), { size: 38, figur: 220 });
       if (p) seitenPunkte(c, W, b.oben - 30, p.nr, p.von);
     } },
     // Beitrag 4:5 – 3 Schritte
@@ -340,7 +340,7 @@ window.TFKit = (function () {
       var sy = u + 26, sw = W - 140, frei = b.oben - (p ? 58 : 30) - sy, gap = 24, sh = Math.min(168, Math.floor((frei - gap * 2) / 3));
       sy += Math.max(0, (frei - (sh * 3 + gap * 2)) / 2);
       schritt(c, 1, "Design & Termin", "Wir planen dein Tattoo gemeinsam mit dir.", 70, sy, sw, sh);
-      schritt(c, 2, "Link oder QR-Code", "Den Link schicken wir dir – oder du scannst den Code bei uns.", 70, sy + sh + gap, sw, sh);
+      schritt(c, 2, "Link aufs Handy", "Den Zahlungslink schicken wir dir.", 70, sy + sh + gap, sw, sh);
       schritt(c, 3, "Mit Klarna bezahlen", "Bequem am Handy. Klarna verfügbar.", 70, sy + (sh + gap) * 2, sw, sh);
       if (p) seitenPunkte(c, W, b.oben - 30, p.nr, p.von);
     } },
@@ -354,7 +354,7 @@ window.TFKit = (function () {
       await reihe(c, W, ["Jetzt auch mit", "Klarna bezahlen!"], u + 10, b.oben - (p ? 150 : 16), { size: 54, figur: 230, schatten: NAVY2, mitte: true, rot: -0.02, kippen: -0.08 });
       if (p) { wischWeiter(c, W, b.oben - 100, true); seitenPunkte(c, W, b.oben - 30, p.nr, p.von, true); }
     } },
-    // Karussell 4 – Frag uns + QR-Code zur Zahlseite (navy)
+    // Karussell 4 – Frag uns (navy)
     fragpost: { w: 1080, h: 1350, async malen(c, k, W, H, p) {
       grund(c, W, H, "navy", 520);
       var y = studioKopf(c, k, W, 56, { size: 56, min: 32, ortSize: 30, hell: true });
@@ -363,9 +363,9 @@ window.TFKit = (function () {
       ["Schreib uns eine Nachricht oder", "sprich uns im Studio an."].forEach(function (z, i) { c.fillText(z, W / 2, u + 54 + i * 48); });
       var f = fussnote(c, W, H - 36, 33, true);
       var b = await abzeichen(c, W, f - 22);
-      var qy = u + 132, qs = Math.min(300, Math.floor((b.oben - (p ? 58 : 26) - qy - 70) / 1.18));
-      await qrKarte(c, k.zahlseite, W / 2, qy, qs, "Direkt zur Zahlseite");
-      await figur(c, W / 2 + qs / 2 + 70, qy + qs * 0.25, 200, 0.1);
+      // App 1.2: ohne QR-Code (auf dem eigenen Handy kann ihn niemand scannen), stattdessen die Figur groß
+      var fy = u + 140, fs = Math.max(200, Math.min(400, b.oben - (p ? 58 : 26) - fy - 20));
+      await figur(c, W / 2 - fs / 2, fy, fs, 0.06);
       if (p) seitenPunkte(c, W, b.oben - 30, p.nr, p.von, true);
     } },
     // Story 9:16 mit großem QR-Code zur Zahlseite (navy)

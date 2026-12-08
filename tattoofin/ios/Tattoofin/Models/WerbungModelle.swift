@@ -419,6 +419,6 @@ enum WerbungRegeln {
     enum Werbevideo {
         static let reel = WerbeVideoDatei(url: "/media/studio-video/reel.mp4", cover: "/media/studio-video/cover.jpg")
         static let feed = WerbeVideoDatei(url: "/media/studio-video/feed.mp4", cover: "/media/studio-video/cover-feed.jpg")
-        static let text = "Dein Wunsch-Tattoo – bei uns ganz bequem übers Handy bezahlen 🖤\n\nBei uns kannst du dein Tattoo jetzt ganz einfach per Link oder QR-Code bezahlen: Karte, Apple Pay, Google Pay. \(KlarnaTexte.nameVerfuegbar). Ohne Papierkram.\n\nSprich uns einfach drauf an oder schreib uns eine Nachricht!\n\n\(KlarnaTexte.zusatzStudio) \(KlarnaTexte.warnsatz)\n\nStimme mit KI erstellt"
+        static let text = "Dein Wunsch-Tattoo – bei uns ganz bequem übers Handy bezahlen 🖤\n\nBei uns kannst du dein Tattoo jetzt ganz einfach per Link bezahlen: Karte, Apple Pay, Google Pay. \(KlarnaTexte.nameVerfuegbar). Ohne Papierkram.\n\nSprich uns einfach drauf an oder schreib uns eine Nachricht!\n\n\(KlarnaTexte.zusatzStudio) \(KlarnaTexte.warnsatz)\n\nStimme mit KI erstellt"
     }
 }

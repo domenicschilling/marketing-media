@@ -101,6 +101,15 @@ export async function appStudio(req, { trotzAboSperre = false } = {}) {
   return s;
 }
 
+// App 1.2+ (Kopfzeile „X-TF-Sperre: 403“): Ist das Token gültig, aber das Abo gesperrt, antwortet der Server mit 403 zugang_gesperrt
+// statt 401. Dann zeigt die App den Hinweis „Zugang gesperrt“ und meldet sich nicht ab. Ältere Apps (1.0/1.1) senden die Kopfzeile
+// nicht und bekommen weiter 401 (sie melden sich selbst ab). Wird nur auf dem Fehlerweg geprüft.
+export async function appZugangGesperrt(req) {
+  if (req.headers.get("x-tf-sperre") !== "403" || !appToken(req)) return false;
+  const s = await appStudio(req, { trotzAboSperre: true });
+  return !!(s && aboGesperrt(s));
+}
+
 // Studio aus dem Sitzungs-Cookie. Admin-Ansicht („Dashboard ansehen“): Cookie mit ro=true und admin=<E-Mail>;
 // das Studio-Objekt bekommt dann die (nicht gespeicherte) Eigenschaft _ansicht = { admin }.
 // Mit „Authorization: Bearer tfa_…“ gilt NUR das App-Token (kein Rückfall auf das Cookie).

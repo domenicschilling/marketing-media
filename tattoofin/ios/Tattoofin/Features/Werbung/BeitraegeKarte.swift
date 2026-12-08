@@ -83,10 +83,9 @@ struct BeitraegeSeiteB: View {
         }
     }
 
-    /// Text vom Server (gleiche Vorlage) hat Vorrang, sonst der Text aus app-kit.js
+    /// 1.2: Text immer aus der App-Vorlage (werbung-texte.js im App-Bundle, ohne QR-Code). Der Server-Text erwähnt noch den QR-Code.
     private func kopierText(_ b: GezeichneterBeitrag) -> String {
-        if b.kopieren == nil, let t = werbung.werbung?.beitraege?.first(where: { $0.id == b.id })?.text, !t.isEmpty { return t }
-        return b.kopierText(zahlseite: zahlseite)
+        b.kopierText(zahlseite: zahlseite)
     }
 
     private func zeichnen() async {

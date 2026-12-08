@@ -44,6 +44,15 @@ struct RootView: View {
                 HauptView()
             }
 
+            if app.zugangGesperrt && app.phase != .anmeldung {
+                ZugangGesperrtB(angemeldetAls: app.sitzung?.email) {
+                    await app.portal.laden()
+                } abmelden: {
+                    Task { await app.abmelden() }
+                }
+                .transition(.opacity)
+                .zIndex(3)
+            }
             if sperre.gesperrt && app.phase != .anmeldung {
                 SperreView()
                     .transition(.opacity)

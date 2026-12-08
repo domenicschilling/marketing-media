@@ -29,25 +29,21 @@
         seiten: ["ankuendigung"],
         text: function (k) { return caption(K, k, [
           "Ab jetzt bei uns: " + MIT + " für dein Wunsch-Tattoo! 🖤",
-          "Dein Tattoo kannst du " + beiUns(k) + " jetzt ganz bequem übers Handy bezahlen, per Link oder QR-Code. Zum Beispiel mit Karte, Apple Pay oder Google Pay. " + K.NAME.verfuegbar + ".",
+          "Dein Tattoo kannst du " + beiUns(k) + " jetzt ganz bequem übers Handy bezahlen, per Link. Zum Beispiel mit Karte, Apple Pay oder Google Pay. " + K.NAME.verfuegbar + ".",
           "Sprich uns einfach drauf an oder schreib uns eine Nachricht. Wir freuen uns auf dein Projekt!"]); } },
       { id: "karussell", titel: "Karussell: Wunsch-Tattoo mit Klarna bezahlen", format: "4 Bilder 4:5", art: "post",
         wofuer: "Vier Bilder zum Durchwischen: Frage, Neuigkeit, So geht's, Frag uns. Alle vier zusammen als einen Beitrag posten.",
         seiten: ["haken", "ankuendigung", "schritte", "fragpost"],
         text: function (k) { return caption(K, k, [
           "Dein Wunsch-Tattoo – jetzt ganz einfach bezahlen. Wisch mal rüber 👉",
-          "Ab jetzt kannst du " + beiUns(k) + " mit Klarna bezahlen. So einfach geht's: Design und Termin mit uns absprechen, Link oder QR-Code öffnen und am Handy bezahlen.",
+          "Ab jetzt kannst du " + beiUns(k) + " mit Klarna bezahlen. So einfach geht's: Design und Termin mit uns absprechen, Link öffnen und am Handy bezahlen.",
           "Fragen? Schreib uns eine Nachricht oder sprich uns im Studio an! 🖤"]); } },
-      { id: "qr-story", titel: "Story: Mit Klarna bezahlen, QR-Code", format: "Story 9:16", art: "story",
-        wofuer: "Für deine Story, mit dem QR-Code zu deiner Zahlseite. Tipp: In Instagram noch den Link-Sticker mit deiner Zahlseite dazu – dann können Kunden direkt antippen.",
-        seiten: ["qrstory"], kopieren: "link",
-        text: function (k) { return "Link für den Link-Sticker in deiner Story:\n" + k.zahlseite; } },
       { id: "schritte", titel: "Beitrag: So einfach geht's", format: "Beitrag 4:5", art: "post",
         wofuer: "Erklärt in drei Schritten, wie das Bezahlen bei euch funktioniert. Gut als zweiter Beitrag ein paar Tage später.",
         seiten: ["schritte"],
         text: function (k) { return caption(K, k, [
           "Tattoo bezahlen? So einfach geht's 👇",
-          "1️⃣ Design & Termin: Wir planen dein Tattoo gemeinsam mit dir.\n2️⃣ Link oder QR-Code: Den Link schicken wir dir, oder du scannst den QR-Code bei uns im Studio.\n3️⃣ Bezahlen: Bequem am Handy. " + MIT + ".",
+          "1️⃣ Design & Termin: Wir planen dein Tattoo gemeinsam mit dir.\n2️⃣ Link aufs Handy: Den Zahlungslink schicken wir dir.\n3️⃣ Bezahlen: Bequem am Handy. " + MIT + ".",
           "Alles übers Handy, ohne Papierkram. Fragen? Schreib uns einfach!"]); } },
       { id: "frag-story", titel: "Story: Frag uns!", format: "Story 9:16", art: "story",
         wofuer: "Lädt deine Follower ein, euch zur Bezahlung zu schreiben. Tipp: In Instagram den Fragen-Sticker dazu – den Text dafür kannst du kopieren.",
@@ -66,7 +62,7 @@
     dateiname: function (format) { return "tattoofin-raten-" + format + ".mp4"; },
   };
   function videoText(K) {
-    return "Dein Wunsch-Tattoo – bei uns ganz bequem übers Handy bezahlen 🖤\n\nBei uns kannst du dein Tattoo jetzt ganz einfach per Link oder QR-Code bezahlen: Karte, Apple Pay, Google Pay. " +
+    return "Dein Wunsch-Tattoo – bei uns ganz bequem übers Handy bezahlen 🖤\n\nBei uns kannst du dein Tattoo jetzt ganz einfach per Link bezahlen: Karte, Apple Pay, Google Pay. " +
       K.NAME.verfuegbar + ". Ohne Papierkram.\n\nSprich uns einfach drauf an oder schreib uns eine Nachricht!\n\n" + fuss(K) + "\n\nStimme mit KI erstellt";
   }
 

@@ -53,7 +53,7 @@ import { CFG, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, te
 import { sperreOeffentlich } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, id, now, handler, isEmail, parseBetrag, clientIp, euro } from "./_lib/util.mjs";
 import { saveStudio, zahlungenVon, getZahlung, saveZahlung, abrechnungenVon, getLeistung, store, log } from "./_lib/store.mjs";
-import { currentStudio, clearCookie } from "./_lib/auth.mjs";
+import { currentStudio, clearCookie, appZugangGesperrt } from "./_lib/auth.mjs";
 import { geraeteWiderrufen } from "./_lib/app-geraete.mjs";
 import { stripe, dashboardLink, accountSession, ensureConnectedAccount } from "./_lib/stripe.mjs";
 import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, gratisWeiterCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen, gesamtCent } from "./_lib/domain.mjs";
@@ -189,7 +189,7 @@ async function erstatten(s, zid, b) {
 
 export default handler(async (req, context) => {
   const s = await currentStudio(req);
-  if (!s) return json({ error: "Bitte einloggen", code: "nicht_angemeldet" }, 401);
+  if (!s) return (await appZugangGesperrt(req)) ? json({ error: ZUGANG_GESPERRT_TEXT, code: "zugang_gesperrt" }, 403) : json({ error: "Bitte einloggen", code: "nicht_angemeldet" }, 401);
   const url = new URL(req.url);
   const [bereich, sub] = url.pathname.replace(/^\/api\/portal\/?/, "").split("/").filter(Boolean);
   if (aboGesperrt(s) && !s._ansicht && !SPERRE_OFFEN(bereich, sub, url.pathname.split("/").filter(Boolean).pop(), req.method)) return json(sperrAntwort(s), 403);

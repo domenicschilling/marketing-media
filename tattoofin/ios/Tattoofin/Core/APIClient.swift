@@ -97,6 +97,8 @@ actor APIClient {
             r.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         }
         if auth, let token { r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        // App 1.2: Bei gesperrtem Abo antwortet der Server mit 403 zugang_gesperrt statt 401 (App zeigt „Zugang gesperrt“, meldet nicht ab)
+        if auth { r.setValue("403", forHTTPHeaderField: "X-TF-Sperre") }
         return r
     }
 
@@ -117,7 +119,14 @@ actor APIClient {
             await sitzungUngueltig()
             throw APIFehler.nichtAngemeldet
         }
-        guard (200..<300).contains(http.statusCode) else { throw APIFehler.aus(status: http.statusCode, daten: daten) }
+        guard (200..<300).contains(http.statusCode) else {
+            let f = APIFehler.aus(status: http.statusCode, daten: daten)
+            if auth && http.statusCode == 403 && f.code == "zugang_gesperrt" {
+                await MainActor.run { AppState.shared.zugangGesperrt = true }
+            }
+            throw f
+        }
+        if auth { await MainActor.run { if AppState.shared.zugangGesperrt { AppState.shared.zugangGesperrt = false } } }
         return (daten, http)
     }
 

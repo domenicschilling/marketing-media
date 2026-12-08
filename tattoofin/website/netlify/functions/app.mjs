@@ -49,7 +49,8 @@ import { appRegistrierungRoute } from "./_lib/app-registrierung.mjs";
 import { werbungFuer, werbungMitKlarna, AUFSTELLER_ENTFALLEN, aufstellerFuerPruefApp } from "./_lib/werbung.mjs";
 import { zahlungenVon } from "./_lib/store.mjs";
 import { heute, erinnert, bericht, gutscheinBar, terminalToken, terminalZahlung } from "./_lib/app-kasse.mjs";
-import { appAdminEmail } from "./_lib/auth.mjs";
+import { appAdminEmail, appZugangGesperrt } from "./_lib/auth.mjs";
+import { ZUGANG_GESPERRT_TEXT } from "./_lib/config.mjs";
 
 const berlinTag = (ms) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" });
 
@@ -253,7 +254,7 @@ async function route(req, context) {
   // Konto löschen (Apple 5.1.1(v)), Team-Zugang entfernen und Push abschalten (auth.mjs appStudio, config.aboGesperrt).
   const trotzAboSperre = (bereich === "abmelden" && m === "POST") || (bereich === "konto-loeschen" && m === "POST") || (bereich === "team" && sub === "ich" && m === "DELETE") || (bereich === "push" && m === "DELETE");
   const s = await currentStudio(req, { trotzAboSperre });
-  if (!s || !s._app) return fehler(T.login, 401, "nicht_angemeldet");
+  if (!s || !s._app) return (await appZugangGesperrt(req)) ? fehler(ZUGANG_GESPERRT_TEXT, 403, "zugang_gesperrt") : fehler(T.login, 401, "nicht_angemeldet");
   const ich = s._app, g = s._geraet;
 
   if (bereich === "abmelden" && m === "POST") { await geraetWiderrufen(g, "abgemeldet"); await log("app-abmeldung", { studioId: s.id, geraetId: g.id }); return aj({ ok: true }); }

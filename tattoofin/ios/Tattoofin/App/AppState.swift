@@ -43,6 +43,8 @@ final class AppState {
     /// Wird bei jeder Zahlungs-Mitteilung hochgezählt (offenes Zahlungslink-Sheet lädt dann sofort neu)
     var pushZahlung: (id: String, zaehler: Int)?
     var sitzung: SitzungInfo?
+    /// Abo gesperrt (Server: 403 zugang_gesperrt). Die App zeigt dann nur „Zugang gesperrt“.
+    var zugangGesperrt = false
     /// Kurze Meldung nach dem automatischen Abmelden
     var abmeldeHinweis: String?
 
@@ -114,6 +116,7 @@ final class AppState {
         WerbungStore.shared.leeren()
         StudioMehrStore.shared.leeren()
         sitzung = nil
+        zugangGesperrt = false
         sprungziel = nil
         sperre.entsperrt()
         abmeldeHinweis = hinweis

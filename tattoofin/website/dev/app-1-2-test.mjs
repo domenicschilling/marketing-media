@@ -377,6 +377,25 @@ try {
   check((await call("GET", "/api/admin/studios", { token: A.inhaber })).status === 401, "Adresse nicht mehr in der Admin-Liste → sofort 401");
   delete process.env.ADMIN_EMAILS;
 
+  // App 1.2: Abo gesperrt → 403 zugang_gesperrt statt 401 (nur mit Kopfzeile X-TF-Sperre: 403, ältere Apps weiter 401)
+  teil("Zugang gesperrt (App 1.2)");
+  const G = await studio("st_gesperrt", "Gesperrt Ink");
+  await saveStudio({ ...(await getStudio(G.id)), stripe: { ...(await getStudio(G.id)).stripe, subscriptionId: "sub_g" }, aboSperre: { seit: new Date(Date.now() - 86400000).toISOString(), ab: new Date(Date.now() - 86400000).toISOString(), grund: "zahlung_fehlgeschlagen" } });
+  const neuKopf = { "x-tf-sperre": "403" };
+  const g1 = await call("GET", "/api/app/heute", { token: G.inhaber, headers: neuKopf });
+  const g2 = await call("GET", "/api/portal", { token: G.inhaber, headers: neuKopf });
+  const g3 = await call("GET", "/api/app/heute", { token: G.inhaber });
+  const g4 = await call("GET", "/api/portal", { token: G.team });
+  check(g1.status === 403 && g1.data.code === "zugang_gesperrt" && g1.data.error.includes("Zugang ist gesperrt"), "App 1.2: /api/app/* → 403 zugang_gesperrt", g1);
+  check(g2.status === 403 && g2.data.code === "zugang_gesperrt", "App 1.2: /api/portal → 403 zugang_gesperrt", g2);
+  check(g3.status === 401 && g4.status === 401, "Ältere App ohne Kopfzeile → weiter 401", [g3.status, g4.status]);
+  const g5 = await call("GET", "/api/app/heute", { token: "tfa_kaputt.x", headers: neuKopf });
+  check(g5.status === 401, "Ungültiges Token mit Kopfzeile → 401 (kein Sperrtext)", g5.status);
+  const g6 = await call("POST", "/api/app/abmelden", { token: G.team, headers: neuKopf, body: {} });
+  check(g6.status === 200, "Abmelden geht trotz Sperre", g6.status);
+  const P2 = await studio("st_offen", "Offen Ink");
+  check((await call("GET", "/api/app/heute", { token: P2.inhaber, headers: neuKopf })).status === 200, "Nicht gesperrtes Studio mit Kopfzeile → 200");
+
   // Sanity: Hilfsfunktionen
   check(kasse.zahlartGruppe("card") === "karte" && kasse.zahlartGruppe("sepa_debit") === "andere" && kasse.zahlartGruppe("bar") === "andere", "Zahlart-Gruppen");
 } catch (e) {
