@@ -3,6 +3,8 @@ import XCTest
 /// Ende zu Ende im Simulator gegen den lokalen Server (dev/app-lokal.mjs, Code 123456, Inhaber studio@beispiel.test):
 /// Kasse (heute im Studio, Gebührenhinweis) → Zahlungsdetail (Nachweis als PDF) → Konto „Dein Studio“ → Einstellungen speichern →
 /// Recht lesen und bestätigen → Fragebogen absenden → kein QR-Aufsteller mehr → Stripe ansehen.
+/// 1.2 (Gestaltung B): Konto über den runden Knopf oben rechts, „Dein Studio“ ist eine eigene Seite (konto.studio), die
+/// WhatsApp-Hilfe steht unter „Hilfe und Kontakt“ (konto.hilfe), „heute tätowiert“ im Blatt „Für wen ist der Link?“.
 /// Bildschirmfotos als Anhänge (b01-… ), Export mit `xcrun xcresulttool export attachments`.
 /// Server-Port: TEST_RUNNER_TF_UI_API=http://localhost:<port>.
 @MainActor
@@ -39,13 +41,15 @@ final class StudioMehrUITests: XCTestCase {
         if nichtJetzt.waitForExistence(timeout: 15) { nichtJetzt.tap() }
         let spaeter = app.buttons["Später"]
         if spaeter.waitForExistence(timeout: 5) { spaeter.tap() }
-        XCTAssertTrue(app.tabBars.buttons["Konto"].waitForExistence(timeout: 15), "Nach der Anmeldung keine Tabs")
+        XCTAssertTrue(app.reiterDa(), "Nach der Anmeldung keine Reiter")
     }
 
     private func bisSichtbar(_ app: XCUIApplication, _ e: XCUIElement, hoch: Bool = true, versuche: Int = 8) {
-        // Sichtbar heißt auch: nicht unter der schwebenden Tab-Leiste
-        let leiste = app.tabBars.firstMatch
-        let frei = { e.exists && e.isHittable && (!leiste.exists || e.frame.maxY < leiste.frame.minY - 4) }
+        // Sichtbar heißt auch: nicht unter der Reiterleiste
+        let frei = {
+            let leiste = app.reiterleisteRahmen
+            return e.exists && e.isHittable && (leiste.isEmpty || e.frame.maxY < leiste.minY - 4)
+        }
         for _ in 0..<versuche where !frei() { hoch ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow) }  // langsam: ohne Schwung über die Zeile hinweg
     }
 
@@ -55,7 +59,7 @@ final class StudioMehrUITests: XCTestCase {
     }
 
     private func zurueck(_ app: XCUIApplication) {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.zurueckB()
     }
 
     func testDeinStudio() throws {
@@ -74,33 +78,34 @@ final class StudioMehrUITests: XCTestCase {
         let app = starten(zusatz: zusatz)
         anmelden(app)
 
-        // Kasse: Schalter „heute im Studio“ und Gebührenhinweis
-        app.tabBars.buttons["Kasse"].tap()
-        let heute = app.switches["heute-im-studio"]
-        bisSichtbar(app, heute)
-        XCTAssertTrue(heute.waitForExistence(timeout: 10), "Schalter „heute im Studio“ fehlt")
+        // Kasse: Gesamtpreis, Betrag, Gebührenhinweis; Schalter „heute tätowiert“ im Blatt „Für wen ist der Link?“
+        XCTAssertTrue(app.reiterWaehlen("Kasse"), "Reiter Kasse öffnet nicht")
+        let gesamt = app.buttons["Gesamtpreis"].firstMatch
+        XCTAssertTrue(gesamt.waitForExistence(timeout: 15), "Umschalter Gesamtpreis fehlt")
+        gesamt.tap()
         for t in ["1", "2", "0"] { app.buttons[t].firstMatch.tap() }
-        foto("b01-kasse-heute-gebuehr")
         XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.waitForExistence(timeout: 10), "Gebührenhinweis fehlt")
+        app.buttons["kasse.fuer"].tap()
+        let heute = app.switches["heute-im-studio"]
+        XCTAssertTrue(heute.waitForExistence(timeout: 10), "Schalter „heute im Studio“ fehlt")
+        foto("b01-kasse-heute-gebuehr")
+        app.buttons["details.fertig"].tap()
 
         // Zahlungsdetail: Nachweis als PDF teilen
         if !kurz {
-            app.tabBars.buttons["Zahlungen"].tap()
-            // Unabhängig von der Reihenfolge (z. B. nach dem Rundgang mit neuen Links): erst über die Suche, sonst scrollen
-            let bezahlt = app.staticTexts["Jonas Beispiel"].firstMatch
-            let suche = app.searchFields.firstMatch
-            if !suche.waitForExistence(timeout: 3) { app.collectionViews.firstMatch.swipeDown() }
-            if suche.waitForExistence(timeout: 5) {
-                suche.tap()
-                suche.typeText("Jonas")
-            } else {
-                bisSichtbar(app, bezahlt)
-            }
+            XCTAssertTrue(app.reiterWaehlen("Zahlungen"), "Reiter Zahlungen öffnet nicht")
+            // Unabhängig von der Reihenfolge (z. B. nach dem Rundgang mit neuen Links): über die Suche
+            app.buttons["zahlungen.suche"].tap()
+            let suche = app.textFields["zahlungen.suchfeld"]
+            XCTAssertTrue(suche.waitForExistence(timeout: 5), "Suchfeld fehlt")
+            suche.tap()
+            suche.typeText("Jonas")
+            let bezahlt = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "zahlung.", "Jonas Beispiel")).firstMatch
             XCTAssertTrue(bezahlt.waitForExistence(timeout: 10), "Zahlung von Jonas Beispiel nicht gefunden")
             bezahlt.tap()
             let nachweis = app.buttons["nachweis-pdf"]
+            XCTAssertTrue(nachweis.waitForExistence(timeout: 10), "Knopf „Beleg teilen“ (Nachweis als PDF) fehlt")
             bisSichtbar(app, nachweis)
-            XCTAssertTrue(nachweis.waitForExistence(timeout: 10), "Knopf „Nachweis als PDF“ fehlt")
             nachweis.tap()
             // Teilen-Menü mit dem PDF
             XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15) || app.navigationBars["UIActivityContentView"].waitForExistence(timeout: 5),
@@ -113,26 +118,30 @@ final class StudioMehrUITests: XCTestCase {
             expectation(for: weg, evaluatedWith: app.otherElements["ActivityListView"])
             waitForExpectations(timeout: 10)
             Thread.sleep(forTimeInterval: 1)
+            zurueck(app)
         }
 
-        // Konto: Abschnitt „Dein Studio“
-        app.tabBars.buttons["Konto"].tap()
-        let einst = zeile(app, "Einstellungen")
-        // SE mit größter Schrift: das Konto ist sehr lang, 8 Wischer reichen nicht
-        bisSichtbar(app, einst, versuche: 25)
-        XCTAssertTrue(einst.waitForExistence(timeout: 10), "Abschnitt „Dein Studio“ fehlt")
-        foto("b03-konto-dein-studio")
-        // Kleine Schritte (ein ganzer Wisch springt über den Abschnitt hinweg)
+        // Konto (runder Knopf oben rechts): Hilfe und Kontakt mit WhatsApp-Hilfe
+        XCTAssertTrue(app.kontoOeffnen(), "Konto öffnet nicht")
+        let hilfe = app.buttons["konto.hilfe"]
+        bisSichtbar(app, hilfe, versuche: 25)
+        XCTAssertTrue(hilfe.waitForExistence(timeout: 10), "Zeile „Hilfe und Kontakt“ fehlt")
+        hilfe.tap()
         let whatsapp = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "WhatsApp schreiben")).firstMatch
-        let liste = app.collectionViews.firstMatch
-        for _ in 0..<8 where !(whatsapp.exists && whatsapp.isHittable && whatsapp.frame.maxY < app.tabBars.firstMatch.frame.minY - 4) {
-            liste.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 0.05, thenDragTo: liste.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
-        }
-        XCTAssertTrue(whatsapp.exists, "WhatsApp-Hilfe fehlt")
-        foto("b03b-konto-dein-studio-unten")
+        XCTAssertTrue(whatsapp.waitForExistence(timeout: 10), "WhatsApp-Hilfe fehlt")
+        foto("b03b-konto-hilfe-whatsapp")
+        zurueck(app)
+
+        // Dein Studio (eigene Seite)
+        let studio = app.buttons["konto.studio"]
+        bisSichtbar(app, studio, versuche: 25)
+        XCTAssertTrue(studio.waitForExistence(timeout: 10), "Zeile „Dein Studio“ fehlt")
+        studio.tap()
+        let einst = zeile(app, "Einstellungen")
+        XCTAssertTrue(einst.waitForExistence(timeout: 10), "Seite „Dein Studio“ fehlt")
+        foto("b03-konto-dein-studio")
 
         // Einstellungen: Ausweich-Anzahlung an, speichern
-        bisSichtbar(app, einst, hoch: false)
         einst.tap()
         XCTAssertTrue(app.staticTexts["Anzahlungsbedingungen"].waitForExistence(timeout: 10))
         foto("b04-einstellungen")
@@ -152,6 +161,7 @@ final class StudioMehrUITests: XCTestCase {
         // Recht: lesen (Web-Ansicht, nur lesen) und bestätigen
         let recht = zeile(app, "Deine rechtliche Lage")
         XCTAssertTrue(recht.waitForExistence(timeout: 5))
+        bisSichtbar(app, recht, hoch: false)
         recht.tap()
         let lesen = app.buttons["recht-lesen"]
         XCTAssertTrue(lesen.waitForExistence(timeout: 10))

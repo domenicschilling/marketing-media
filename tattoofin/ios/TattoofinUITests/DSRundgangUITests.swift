@@ -1,6 +1,6 @@
 import XCTest
 
-/// DS-Rundgang (DS APPKonzept, Kern-Stufe, 18.11.2026): alle 5 Tabs in normaler Schrift, AX3, AX5 (größte Schrift, seit 23.11.) und dunkel,
+/// DS-Rundgang (DS APPKonzept, Kern-Stufe, 18.11.2026): alle 5 Reiter und das Konto in normaler Schrift, AX3, AX5 (größte Schrift, seit 23.11.) und dunkel,
 /// je Tab Apples Barrierefreiheits-Prüfung (`performAccessibilityAudit`) und ein Bildschirmfoto (ds-<art>-<tab>).
 /// Gegen den lokalen Server wie die anderen Rundgänge (tattoofin/website: `node dev/app-lokal.mjs`, Code 123456),
 /// Server-Port über TEST_RUNNER_TF_UI_API=http://localhost:<port>.
@@ -8,13 +8,15 @@ import XCTest
 @MainActor
 final class DSRundgangUITests: XCTestCase {
 
-    /// Tab-Beschriftung → Kennung des Bildschirminhalts (gesetzt in HauptView)
+    /// Reiter-Beschriftung → Kennung des Bildschirminhalts (gesetzt in HauptView). 1.2: Heute neu, Konto ist kein Reiter mehr,
+    /// sondern liegt hinter dem runden Knopf oben rechts (Kennung „konto.studioKarte“, geprüft nach den Reitern).
     private let bildschirme: [(tab: String, kennung: String)] = [
+        ("Heute", "bildschirm.heute"),
         ("Kasse", "bildschirm.kasse"),
         ("Zahlungen", "bildschirm.zahlungen"),
         ("Gutscheine", "bildschirm.gutscheine"),
         ("Werbung", "bildschirm.werbung"),
-        ("Konto", "bildschirm.konto"),
+        ("Konto", "konto.studioKarte"),
     ]
 
     override func setUp() {
@@ -49,9 +51,12 @@ final class DSRundgangUITests: XCTestCase {
         anmelden(app)
 
         for (tab, kennung) in bildschirme {
-            let knopf = app.tabBars.buttons[tab]
-            XCTAssertTrue(knopf.waitForExistence(timeout: 10), "Tab \(tab) fehlt")
-            knopf.tap()
+            if tab == "Konto" {
+                // Konto: über den runden Knopf oben rechts (im zuletzt offenen Reiter)
+                XCTAssertTrue(app.kontoOeffnen(), "Konto öffnet nicht")
+            } else {
+                XCTAssertTrue(app.reiterWaehlen(tab), "Reiter \(tab) fehlt oder öffnet nicht")
+            }
             let inhalt = app.descendants(matching: .any)[kennung]
             XCTAssertTrue(inhalt.waitForExistence(timeout: 10), "Bildschirm \(kennung) erscheint nicht")
             // Daten ankommen lassen (Lade-Platzhalter sollen nicht geprüft werden)
@@ -64,12 +69,9 @@ final class DSRundgangUITests: XCTestCase {
             foto.lifetime = .keepAlways
             add(foto)
 
-            // Untere Kante, ab der Inhalt verdeckt sein kann: Tab-Leiste bzw. fest angehefteter Hauptknopf der Kasse
-            var leiste = app.tabBars.firstMatch.frame
-            let fest = app.buttons["Zahlungslink erstellen"]
-            if fest.exists, fest.frame.minY < leiste.minY, fest.frame.minY > 0 {
-                leiste = CGRect(x: 0, y: fest.frame.minY, width: leiste.width, height: leiste.maxY - fest.frame.minY)
-            }
+            // Untere Kante, ab der Inhalt verdeckt sein kann: die Reiterleiste (1.2: „Zahlungslink erstellen“ ist nicht mehr
+            // angeheftet, darum keine Ausnahme mehr für Inhalt hinter dem Knopf)
+            let leiste = app.reiterleisteRahmen
             try app.performAccessibilityAudit { befund in
                 let ok = Self.akzeptiert(befund, tabLeiste: leiste, durchgang: name)
                 let wo = befund.element.map { "\($0.elementType.rawValue) „\($0.label)“ \(Int($0.frame.minY))–\(Int($0.frame.maxY))" } ?? "–"
@@ -94,9 +96,8 @@ final class DSRundgangUITests: XCTestCase {
             if b.auditType == .contrast { print("DS-AUDIT WARNUNG Kontrast ohne Element: \(b.detailedDescription)"); return true }
             return false
         }
-        // 1) Kontrast an Zeilen unter bzw. direkt über der durchsichtigen Tab-Leiste (Liquid Glass mit Kanten-Unschärfe von
-        //    iOS 26) oder hinter dem fest angehefteten Knopf „Zahlungslink erstellen“: Das Audit misst gegen Glas bzw. Knopf
-        //    statt gegen den Hintergrund. Gescrollt sind dieselben Zeilen frei und ohne Befund.
+        // 1) Kontrast an Zeilen unter bzw. direkt über der Reiterleiste (teilweise verdeckt bzw. am Rand abgeschnitten):
+        //    Das Audit misst gegen die Leiste statt gegen den Hintergrund. Gescrollt sind dieselben Zeilen frei und ohne Befund.
         if b.auditType == .contrast, !tabLeiste.isEmpty, e.frame.maxY > tabLeiste.minY - 60 { return true }
         // 3) Suchfeld „Kunde suchen“ ist das System-Suchfeld (.searchable, UIKit). Größe und Platzhalterfarbe bestimmt iOS.
         if e.elementType == .searchField { return true }
@@ -121,6 +122,6 @@ final class DSRundgangUITests: XCTestCase {
         if nichtJetzt.waitForExistence(timeout: 15) { nichtJetzt.tap() }
         let spaeter = app.buttons["Später"]
         if spaeter.waitForExistence(timeout: 5) { spaeter.tap() }
-        XCTAssertTrue(app.tabBars.buttons["Konto"].waitForExistence(timeout: 15), "Nach der Anmeldung keine Tabs")
+        XCTAssertTrue(app.reiterDa(), "Nach der Anmeldung keine Reiter")
     }
 }

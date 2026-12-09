@@ -49,34 +49,7 @@ struct AdminB: View {
         if let f = zahlenFehler {
             TeilFehlerZeile(text: f) { Task { await zahlenLaden() } }
         } else if let k = uebersicht?.kennzahlen {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                if let n = k.zahlend?.gesamt {
-                    Kachel(titel: "Zahlende Studios", wert: "\(n)",
-                           unter: [k.zahlend?.web.map { "\($0) Web" }, k.zahlend?.apple.map { "\($0) Apple" }].compactMap { $0 }.joined(separator: " · "))
-                }
-                if let n = k.zahlend?.probe { Kachel(titel: "In Probezeit", wert: "\(n)", unter: "Gratismonat, Testwoche") }
-                if let u = k.umsatzStudios, let c = u.cent {
-                    Kachel(titel: "Umsatz der Studios", wert: Euro.text(c), unter: u.zahlungen.map(TexteB12Teil2.zahlungen))
-                }
-                if let s = k.einnahmen?.stripe {
-                    if let c = s.bruttoCent {
-                        Kachel(titel: "Unsere Einnahmen", wert: (s.unvollstaendig == true ? "mind. " : "") + Euro.text(c),
-                               unter: "brutto, Stripe" + (s.rechnungen.map { " · \($0) Rechnungen" } ?? ""))
-                    } else if let f = s.fehler {
-                        Kachel(titel: "Unsere Einnahmen", wert: "–", unter: f)
-                    }
-                }
-                if let n = k.einrichtung { Kachel(titel: "In Einrichtung", wert: "\(n)", unter: k.rechnungOffen.map { "\($0) Rechnung offen" }) }
-                if let n = k.abgebrochen14 {
-                    Kachel(titel: "Abgebrochen (14 Tage)", wert: "\(n)",
-                           unter: k.zahlungFehlgeschlagen14.map { "\($0) Zahlung fehlgeschlagen" })
-                }
-                if let n = k.aboGesperrt { Kachel(titel: "Gesperrt", wert: "\(n)", unter: "Abo nicht bezahlt") }
-                if let m = uebersicht?.mail, let ok = m.ok {
-                    Kachel(titel: "Mails", wert: ok ? "ok" : "\(m.anzahl ?? 0) hängen", unter: ok ? nil : m.letzterFehler)
-                }
-            }
-            .padding(.top, 4)
+            KachelRaster(kacheln: Self.kacheln(k, mail: uebersicht?.mail))
         } else {
             ProgressView().frame(maxWidth: .infinity, minHeight: 100)
         }
@@ -154,11 +127,68 @@ struct AdminB: View {
     }
 }
 
+extension AdminB {
+    /// Kacheln der Übersicht in fester Reihenfolge (nur, was der Server liefert)
+    static func kacheln(_ k: AdminUebersicht.Kennzahlen, mail: AdminUebersicht.Mail?) -> [KachelDaten] {
+        var a: [KachelDaten] = []
+        if let n = k.zahlend?.gesamt {
+            a.append(.init(titel: "Zahlende Studios", wert: "\(n)",
+                           unter: [k.zahlend?.web.map { "\($0) Web" }, k.zahlend?.apple.map { "\($0) Apple" }].compactMap { $0 }.joined(separator: " · ")))
+        }
+        if let n = k.zahlend?.probe { a.append(.init(titel: "In Probezeit", wert: "\(n)", unter: "Gratismonat, Testwoche")) }
+        if let u = k.umsatzStudios, let c = u.cent {
+            a.append(.init(titel: "Umsatz der Studios", wert: Euro.text(c), unter: u.zahlungen.map(TexteB12Teil2.zahlungen)))
+        }
+        if let s = k.einnahmen?.stripe {
+            if let c = s.bruttoCent {
+                a.append(.init(titel: "Unsere Einnahmen", wert: (s.unvollstaendig == true ? "mind. " : "") + Euro.text(c),
+                               unter: "brutto, Stripe" + (s.rechnungen.map { " · \($0) Rechnungen" } ?? "")))
+            } else if let f = s.fehler {
+                a.append(.init(titel: "Unsere Einnahmen", wert: "–", unter: f))
+            }
+        }
+        if let n = k.einrichtung { a.append(.init(titel: "In Einrichtung", wert: "\(n)", unter: k.rechnungOffen.map { "\($0) Rechnung offen" })) }
+        if let n = k.abgebrochen14 {
+            a.append(.init(titel: "Abgebrochen (14 Tage)", wert: "\(n)", unter: k.zahlungFehlgeschlagen14.map { "\($0) Zahlung fehlgeschlagen" }))
+        }
+        if let n = k.aboGesperrt { a.append(.init(titel: "Gesperrt", wert: "\(n)", unter: "Abo nicht bezahlt")) }
+        if let m = mail, let ok = m.ok {
+            a.append(.init(titel: "Mails", wert: ok ? "ok" : "\(m.anzahl ?? 0) hängen", unter: ok ? nil : m.letzterFehler))
+        }
+        return a
+    }
+}
+
+struct KachelDaten: Hashable {
+    var titel: String
+    var wert: String
+    var unter: String?
+}
+
+/// Zwei Kacheln je Reihe, beide gleich hoch und oben bündig (die höhere bestimmt die Reihe)
+private struct KachelRaster: View {
+    let kacheln: [KachelDaten]
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(Array(stride(from: 0, to: kacheln.count, by: 2)), id: \.self) { i in
+                HStack(alignment: .top, spacing: 10) {
+                    Kachel(daten: kacheln[i])
+                    if i + 1 < kacheln.count { Kachel(daten: kacheln[i + 1]) } else { Color.clear.frame(maxWidth: .infinity) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, 4)
+    }
+}
+
 /// Kennzahl in grauer Kachel
 private struct Kachel: View {
-    let titel: String
-    let wert: String
-    var unter: String?
+    let daten: KachelDaten
+    private var titel: String { daten.titel }
+    private var wert: String { daten.wert }
+    private var unter: String? { daten.unter }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -169,9 +199,11 @@ private struct Kachel: View {
             }
         }
         .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(minHeight: 96)
         .background(Color.bFlaeche, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("admin.kachel")
     }
 }
 

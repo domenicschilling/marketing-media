@@ -3,8 +3,12 @@ import XCTest
 /// Rundgang „Alles, was online geht, auch in der App“ (14.11.2026) gegen den lokalen Server (dev/app-lokal.mjs, Code 123456).
 /// Je Bildschirm ein Bildschirmfoto als Anhang (p01-…), Export mit `xcrun xcresulttool export attachments`.
 /// Server-Port: TEST_RUNNER_TF_UI_API=http://localhost:<port>.
-///  - testInhaber: Kasse mit Start-Bereich, Werbung (Video, Speichern, Beiträge, Name, Großansicht, Zahlseiten-QR, Druck), So geht's,
-///    Link mit „heute“, Nachweis-PDF, Einstellungen, Recht, Fragebogen, kein Aufsteller, Stripe, WhatsApp, zuletzt die Fotos-App.
+///  - testInhaber: Heute mit Einrichtungs-Checkliste, Kasse, Werbung (Reel, Sichern, Text, Beiträge, Name, Großansicht, Druck),
+///    Link mit „heute“; Teil 2: Nachweis-PDF, Einstellungen, Recht, Fragebogen, kein Aufsteller, Stripe; Teil 3: So geht's,
+///    WhatsApp, zuletzt die Fotos-App.
+/// 1.2 (Gestaltung B): eigene Reiterleiste, Konto über den runden Knopf oben rechts, „Dein Studio“ und „Hilfe und Kontakt“ als
+/// eigene Seiten im Konto, gelbe Seiten ohne Navigationsleiste. Entfallen: Theken-QR/Zahlseiten-Karte, QR-Story, Aufsteller,
+/// Video im Feed-Format, Checkliste und So-geht's-Karte in der Kasse (Checkliste jetzt auf „Heute“, So geht's unter Hilfe).
 ///  - testTeam: team@beispiel.test, Inhaber-Funktionen gesperrt.  - testOhneKlarna: ohne@beispiel.test, kein Raten-Material.
 ///  - testDunkelGross: Werbung + Einstellungen, dunkel (stellt der Test selbst ein) mit großer Schrift.
 @MainActor
@@ -43,7 +47,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         if nichtJetzt.waitForExistence(timeout: 15) { nichtJetzt.tap() }
         let spaeter = app.buttons["Später"]
         if spaeter.waitForExistence(timeout: 5) { spaeter.tap() }
-        XCTAssertTrue(app.tabBars.buttons["Konto"].waitForExistence(timeout: 15), "Nach der Anmeldung keine Tabs")
+        XCTAssertTrue(app.reiterDa(), "Nach der Anmeldung keine Reiter")
     }
 
     private func etwas(_ app: XCUIApplication, _ text: String) -> XCUIElement {
@@ -54,11 +58,12 @@ final class ParitaetRundgangUITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
+    /// Frei sichtbar: nicht unter der Reiterleiste, nicht unter der Statusleiste bzw. einer Navigationsleiste (in Blättern)
     private func frei(_ app: XCUIApplication, _ e: XCUIElement) -> Bool {
-        let leiste = app.tabBars.firstMatch
+        let leiste = app.reiterleisteRahmen
         let oben = app.navigationBars.firstMatch
-        return e.exists && e.isHittable && (!leiste.exists || e.frame.maxY < leiste.frame.minY - 4)
-            && (!oben.exists || e.frame.minY > oben.frame.maxY)
+        return e.exists && e.isHittable && (leiste.isEmpty || e.frame.maxY < leiste.minY - 4)
+            && e.frame.minY > 50 && (!oben.exists || e.frame.minY > oben.frame.maxY)
     }
 
     /// In kleinen Schritten scrollen, bis das Element frei sichtbar ist
@@ -113,8 +118,17 @@ final class ParitaetRundgangUITests: XCTestCase {
     }
 
     private func zurueck(_ app: XCUIApplication) {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        Thread.sleep(forTimeInterval: 0.5)
+        app.zurueckB()
+    }
+
+    /// Konto (runder Knopf) → Zeile öffnen (z. B. „konto.studio“ = Dein Studio, „konto.hilfe“ = Hilfe und Kontakt)
+    private func kontoSeite(_ app: XCUIApplication, _ kennung: String) {
+        XCTAssertTrue(app.kontoOeffnen(), "Konto öffnet nicht")
+        let z = app.buttons[kennung]
+        bisSichtbar(app, z)
+        XCTAssertTrue(z.waitForExistence(timeout: 10), "Konto-Zeile \(kennung) fehlt")
+        z.tap()
+        Thread.sleep(forTimeInterval: 0.8)
     }
 
     private func teilenZu(_ app: XCUIApplication) {
@@ -131,106 +145,65 @@ final class ParitaetRundgangUITests: XCTestCase {
         let app = starten(email: "studio@beispiel.test")
         anmelden(app)
 
-        // Kasse mit Start-Bereich
-        app.tabBars.buttons["Kasse"].tap()
-        let einrichtung = app.buttons["start-einrichtung"]
+        // Heute: Einrichtungs-Checkliste (1.1 stand sie in der Kasse)
+        let einrichtung = app.buttons["heute.einrichtung"]
         XCTAssertTrue(einrichtung.waitForExistence(timeout: 15), "Checkliste fehlt")
-        // Die Monatszeile steht nur unter Zahlungen, nicht mehr in der Kasse (Abnahme 1.1, Runde 2 und 4)
-        XCTAssertFalse(etwas(app, "Diesen Monat").exists, "„Diesen Monat“ steht noch in der Kasse")
-        // Befund 14.11.: Der Start-Bereich darf den Knopf „Zahlungslink erstellen“ nicht aus dem ersten Bildschirm schieben
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertTrue(frei(app, knopf(app, "Zahlungslink erstellen")), "„Zahlungslink erstellen“ ist ohne Scrollen nicht sichtbar")
-        foto("kasse-start-bereich")
+        foto("heute-einrichtung")
         einrichtung.tap()
-        XCTAssertTrue(etwas(app, "Fragebogen ausfüllen").waitForExistence(timeout: 5) || etwas(app, "Fragebogen").exists)
-        foto("kasse-checkliste-offen")
+        XCTAssertTrue(etwas(app, "Fragebogen").waitForExistence(timeout: 5), "Checkliste ohne Fragebogen")
+        foto("heute-checkliste-offen")
         // Knopf „Lesen“ öffnet die rechtliche Lage direkt (in der Checkliste)
         let lesen = app.buttons["Lesen"].firstMatch
         if lesen.waitForExistence(timeout: 3) {
             bisSichtbar(app, lesen)
             lesen.tap()
             XCTAssertTrue(app.buttons["recht-lesen"].waitForExistence(timeout: 10), "„Lesen“ öffnet die rechtliche Lage nicht")
-            foto("kasse-checkliste-recht-blatt")
+            foto("heute-checkliste-recht")
             zurueck(app)
         }
         app.buttons["Fertig"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
 
-        // So geht's (Karte in der Kasse)
-        let sg = app.buttons["start-so-gehts"]
-        bisSichtbar(app, sg, hoch: false)
-        sg.tap()
-        let kap = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Übersicht und Einrichtung")).firstMatch
-        XCTAssertTrue(kap.waitForExistence(timeout: 10), "So geht's ohne Kapitel")
-        XCTAssertFalse(etwas(app, "Startbildschirm").exists, "Web-App-Kapitel darf nicht erscheinen")
-        foto("so-gehts")
-        let kapitel3 = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", ab ")).element(boundBy: 2)
-        bisSichtbar(app, kapitel3)
-        kapitel3.tap()
-        Thread.sleep(forTimeInterval: 4)
-        app.swipeDown()
+        // Kasse
+        XCTAssertTrue(app.reiterWaehlen("Kasse"), "Reiter Kasse öffnet nicht")
+        XCTAssertTrue(knopf(app, "Zahlungslink erstellen").waitForExistence(timeout: 15), "Kasse ohne „Zahlungslink erstellen“")
+        // Die Monatszeile steht nur unter Zahlungen, nicht in der Kasse (Abnahme 1.1, Runde 2 und 4)
+        XCTAssertFalse(etwas(app, "Diesen Monat").exists, "„Diesen Monat“ steht noch in der Kasse")
         Thread.sleep(forTimeInterval: 1)
-        foto("so-gehts-kapitel-3-laeuft")
-        let k3 = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", ab ")).element(boundBy: 2)
-        bisSichtbar(app, k3)
-        foto("so-gehts-kapitelliste")
-        app.buttons["Fertig"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(frei(app, knopf(app, "Zahlungslink erstellen")), "„Zahlungslink erstellen“ ist ohne Scrollen nicht sichtbar")
+        foto("kasse")
 
-        // Werbung
-        app.tabBars.buttons["Werbung"].tap()
-        let videoTitel = app.staticTexts["Dein Werbevideo"]
-        XCTAssertTrue(videoTitel.waitForExistence(timeout: 15), "Werbevideo fehlt")
-        XCTAssertTrue(app.buttons["Springen zu QR-Code"].exists, "Sprungleiste fehlt")
+        // Werbung: Reel
+        XCTAssertTrue(app.reiterWaehlen("Werbung"), "Reiter Werbung öffnet nicht")
+        XCTAssertTrue(app.staticTexts["Dein Reel"].waitForExistence(timeout: 15), "Werbevideo fehlt")
         Thread.sleep(forTimeInterval: 1)
         foto("werbung-tab")
-        XCTAssertTrue(frei(app, app.buttons["werbung-video-speichern"]), "„Speichern“ beim Video nicht im ersten Bildschirm")
+        XCTAssertTrue(frei(app, app.buttons["werbung-video-speichern"]), "„Sichern“ beim Video nicht im ersten Bildschirm")
         let poster = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Video abspielen")).firstMatch
         bisSichtbar(app, poster)
         poster.tap()
         Thread.sleep(forTimeInterval: 4)
         foto("werbevideo-player-reel")
-        app.segmentedControls.buttons["Beitrag"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1.5)
-        foto("werbevideo-format-feed")
         let speichernVideo = app.buttons["werbung-video-speichern"]
         bisSichtbar(app, speichernVideo)
         speichernVideo.tap()
         gespeichert(app, "werbevideo-gespeichert")
-        // Wie bei den Beiträgen: runder Knopf „Text kopieren“ kopiert sofort, „Text ansehen“ zeigt ihn (mit Fußnote, nur einmal)
-        let kopieren = app.buttons["werbung-video-kopieren"]
+        // Text zum Posten: kopiert sofort, Raten-Fußnote steht auf der Seite
+        let kopieren = app.buttons["werbung.text.kopieren"]
         bisSichtbar(app, kopieren)
         kopieren.tap()
-        XCTAssertTrue(etwas(app, "Kopiert").waitForExistence(timeout: 5))
-        let ansehenText = knopf(app, "Text ansehen")
-        bisSichtbar(app, ansehenText)
-        ansehenText.tap()
-        XCTAssertTrue(etwas(app, "Kreditaufnahme kostet Geld").waitForExistence(timeout: 5), "Fußnote im Video-Text fehlt")
+        XCTAssertTrue(etwas(app, "Kopiert").waitForExistence(timeout: 5), "Keine Rückmeldung „Kopiert“")
+        XCTAssertTrue(etwas(app, "Kreditaufnahme kostet Geld").exists, "Raten-Fußnote fehlt")
         foto("werbevideo-text-kopiert")
-        knopf(app, "Text ausblenden").tap()
 
-        // Beiträge
-        let beitraege = app.staticTexts["Deine Beiträge"]
+        // Beiträge: Vorschau → Großansicht
+        let beitraege = app.staticTexts["Beiträge für Feed und Story"]
         nachOben(app, beitraege)
+        let vorschau = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Groß ansehen")).firstMatch
+        XCTAssertTrue(vorschau.waitForExistence(timeout: 40), "Beitrags-Bilder werden nicht gezeichnet")
+        Thread.sleep(forTimeInterval: 2)
         foto("beitraege-kopf")
-        let kachel = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Bild 1 von 4")).firstMatch
-        XCTAssertTrue(kachel.waitForExistence(timeout: 40), "Karussell-Bilder werden nicht gezeichnet")
-        // Name auf den Bildern ändern
-        let name = app.textFields.firstMatch
-        bisSichtbar(app, name, hoch: false)
-        name.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
-        Thread.sleep(forTimeInterval: 0.5)
-        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
-        // Abschicken über die Tastatur-Taste (der Knopf steht jetzt unter dem Feld, evtl. hinter der Tastatur)
-        name.typeText("Tinte & Liebe\n")
-        Thread.sleep(forTimeInterval: 1)
-        let neu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Bild 1 von 4")).firstMatch
-        XCTAssertTrue(neu.waitForExistence(timeout: 40))
-        Thread.sleep(forTimeInterval: 4)
-        nachOben(app, neu)
-        foto("beitraege-kacheln-name-geaendert")
-        // Großansicht
-        neu.tap()
+        vorschau.tap()
         let diesesBild = app.buttons["Dieses Bild speichern"]
         XCTAssertTrue(diesesBild.waitForExistence(timeout: 10), "Großansicht öffnet nicht")
         foto("beitrag-grossansicht-1")
@@ -242,97 +215,94 @@ final class ParitaetRundgangUITests: XCTestCase {
         gespeichert(app, "beitrag-grossansicht-gespeichert")
         app.buttons["Fertig"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
+
+        // Alle Beiträge: Name auf den Bildern ändern, alle 4 speichern
+        let alle = app.buttons["werbung.beitraege.alle"]
+        bisSichtbar(app, alle)
+        alle.tap()
+        let name = app.textFields["Name auf den Bildern"]
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "Seite „Beiträge“ ohne Namensfeld")
+        name.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 0.5)
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
+        // Abschicken über die Tastatur-Taste
+        name.typeText("Tinte & Liebe\n")
+        Thread.sleep(forTimeInterval: 1)
+        let neu = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Bild 1 von 4")).firstMatch
+        XCTAssertTrue(neu.waitForExistence(timeout: 40), "Karussell-Bilder werden nicht gezeichnet")
+        Thread.sleep(forTimeInterval: 4)
+        nachOben(app, neu)
+        foto("beitraege-kacheln-name-geaendert")
         let alle4 = knopf(app, "Alle 4 Bilder speichern")
         bisSichtbar(app, alle4)
         alle4.tap()
         gespeichert(app, "beitraege-alle-4-gespeichert")
-        // weitere Vorlagen (QR-Story mit „Link kopieren“, Frag-Story mit Sticker-Text)
-        let linkKop = knopf(app, "Link kopieren")
-        nachOben(app, linkKop)
-        foto("beitrag-qr-story")
+        // Frag-Story mit Sticker-Text (falls vorhanden; die QR-Story gibt es in 1.2 nicht mehr)
         let sticker = knopf(app, "Sticker-Text kopieren")
-        nachOben(app, sticker)
-        foto("beitrag-frag-story")
+        if sticker.exists {
+            nachOben(app, sticker)
+            foto("beitrag-frag-story")
+        }
+        zurueck(app)
 
-        // Zahlseite
-        let qrSpeichern = knopf(app, "QR-Code in Fotos speichern")
-        nachOben(app, app.staticTexts["Deine Zahlseite"])
-        foto("zahlseite-karte")
-        XCTAssertFalse(app.buttons["werbung-aufsteller"].exists, "Zeile QR-Aufsteller in der Zahlseiten-Karte ist noch da")
-        bisSichtbar(app, qrSpeichern)
-        qrSpeichern.tap()
-        gespeichert(app, "zahlseite-qr-gespeichert")
-        let ansehen = knopf(app, "Zahlseite ansehen")
-        bisSichtbar(app, ansehen)
-        ansehen.tap()
-        Thread.sleep(forTimeInterval: 8)
-        foto("zahlseite-ansehen-safari")
-        safariZu(app)
+        // Kein QR-Aufsteller, keine Zahlseiten-Karte mehr (Theken-QR entfällt in 1.2)
+        XCTAssertFalse(app.buttons["werbung-aufsteller"].exists, "Zeile QR-Aufsteller in der Werbung ist noch da")
 
         // Druckmaterial
-        let druck = app.staticTexts["Zum Ausdrucken"]
-        nachOben(app, druck)
-        foto("druckmaterial-liste")
+        let druck = app.buttons["werbung.druck"]
+        bisSichtbar(app, druck)
+        druck.tap()
         let fenster = knopf(app, "Fensteraufkleber")
-        bisSichtbar(app, fenster)
+        XCTAssertTrue(fenster.waitForExistence(timeout: 10), "Druckvorlagen fehlen")
+        foto("druckmaterial-liste")
         fenster.tap()
         Thread.sleep(forTimeInterval: 6)
         XCTAssertFalse(etwas(app, "404").exists, "Druckvorlage nicht gefunden (404)")
         foto("druckmaterial-fensteraufkleber-safari")
         safariZu(app)
+        let schliessen = app.buttons["knopf.schliessen"].firstMatch
+        if schliessen.waitForExistence(timeout: 3) { schliessen.tap() } else { app.swipeDown(velocity: .fast) }
+        Thread.sleep(forTimeInterval: 1)
 
-        // Checkliste „QR-Code an die Theke“ → springt in „Werbung“ direkt zur Zahlseite
-        app.tabBars.buttons["Kasse"].tap()
-        app.buttons["start-einrichtung"].tap()
-        let theke = app.buttons["checkliste-theke"]
-        if theke.waitForExistence(timeout: 5) {
-            bisSichtbar(app, theke)
-            theke.tap()
-            Thread.sleep(forTimeInterval: 2)
-            XCTAssertTrue(frei(app, app.staticTexts["Deine Zahlseite"]), "Sprung zur Zahlseite klappt nicht")
-            foto("checkliste-sprung-zahlseite")
-        } else {
-            app.buttons["Fertig"].firstMatch.tap()
-        }
-
-        // Kasse: Link mit „heute im Studio“ und Gebührenhinweis
-        app.tabBars.buttons["Kasse"].tap()
-        let heute = app.switches["heute-im-studio"]
-        bisSichtbar(app, heute)
+        // Kasse: Link mit „heute tätowiert“ und Gebührenhinweis
+        XCTAssertTrue(app.reiterWaehlen("Kasse"), "Reiter Kasse öffnet nicht")
+        app.buttons["Gesamtpreis"].firstMatch.tap()
         for t in ["2", "5", "0"] { app.buttons[t].firstMatch.tap() }
-        bisSichtbar(app, heute)
+        app.buttons["kasse.fuer"].tap()
+        let heute = app.switches["heute-im-studio"]
+        XCTAssertTrue(heute.waitForExistence(timeout: 10), "Schalter „heute tätowiert“ fehlt")
         if (heute.value as? String) == "0" { heute.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
         XCTAssertEqual(heute.value as? String, "1", "Schalter „heute“ lässt sich nicht einschalten")
-        XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.exists, "Gebührenhinweis fehlt")
-        app.swipeDown()
+        app.buttons["details.fertig"].tap()
         Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.exists, "Gebührenhinweis fehlt")
         XCTAssertTrue(frei(app, knopf(app, "Zahlungslink erstellen")), "Mit Betrag: „Zahlungslink erstellen“ ohne Scrollen nicht sichtbar")
         foto("kasse-link-heute-gebuehr")
         let erstellen = knopf(app, "Zahlungslink erstellen")
-        bisSichtbar(app, erstellen)
         erstellen.tap()
-        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Link fertig")).firstMatch.waitForExistence(timeout: 15),
+                      "Nach „Zahlungslink erstellen“ kommt die Seite „Link fertig“ nicht")
+        Thread.sleep(forTimeInterval: 2)
         foto("kasse-link-erstellt")
-        let fertigLink = app.buttons["Fertig"].firstMatch
-        if fertigLink.waitForExistence(timeout: 3) { fertigLink.tap() } else { app.swipeDown() }
-
+        zurueck(app)
     }
 
-    /// Teil 2 (nach testInhaber): Nachweis, Konto „Dein Studio“, Einstellungen, Recht, Fragebogen, Stripe, WhatsApp, Fotos-App
+    /// Teil 2 (nach testInhaber): Nachweis, Konto „Dein Studio“, Einstellungen, Recht, Fragebogen, Stripe
     func testInhaberStudio() throws {
         praefix = "q"
         let app = starten(email: "studio@beispiel.test")
         anmelden(app)
 
         // Nachweis-PDF im Teilen-Menü
-        app.tabBars.buttons["Zahlungen"].tap()
+        XCTAssertTrue(app.reiterWaehlen("Zahlungen"), "Reiter Zahlungen öffnet nicht")
         XCTAssertTrue(etwas(app, "Lena Beispiel").waitForExistence(timeout: 10))
         foto("zahlungen-liste")
-        let jonas = etwas(app, "Jonas Beispiel")
+        let jonas = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "zahlung.", "Jonas Beispiel")).firstMatch
         bisSichtbar(app, jonas)
         XCTAssertTrue(jonas.exists, "Zahlung von Jonas fehlt in der Liste")
         jonas.tap()
         let nachweis = app.buttons["nachweis-pdf"]
+        XCTAssertTrue(nachweis.waitForExistence(timeout: 10), "„Beleg teilen“ fehlt")
         bisSichtbar(app, nachweis)
         nachweis.tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15), "Teilen-Menü kommt nicht")
@@ -341,17 +311,13 @@ final class ParitaetRundgangUITests: XCTestCase {
         teilenZu(app)
         zurueck(app)
 
-        // Konto: Dein Studio
-        app.tabBars.buttons["Konto"].tap()
+        // Konto → Dein Studio
+        kontoSeite(app, "konto.studio")
         let einst = knopf(app, "Einstellungen")
-        nachOben(app, einst)
+        XCTAssertTrue(einst.waitForExistence(timeout: 10), "Seite „Dein Studio“ fehlt")
         foto("konto-dein-studio")
-        let whatsapp = etwas(app, "WhatsApp schreiben")
-        bisSichtbar(app, whatsapp)
-        foto("konto-dein-studio-unten")
 
         // Einstellungen
-        bisSichtbar(app, einst, hoch: false)
         einst.tap()
         XCTAssertTrue(app.staticTexts["Anzahlungsbedingungen"].waitForExistence(timeout: 10) || etwas(app, "ANZAHLUNGSBEDINGUNGEN").exists)
         foto("einstellungen")
@@ -380,7 +346,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         foto("recht-lesen")
         app.buttons["Fertig"].tap()
         let best = app.buttons["recht-bestaetigen"]
-        // Der Knopf kann unter der sichtbaren Fläche liegen (Liste lädt ihn erst beim Scrollen): erst suchen, dann bestätigen
+        // Der Knopf kann unter der sichtbaren Fläche liegen: erst suchen, dann bestätigen
         if !best.waitForExistence(timeout: 3) && !etwas(app, "Gelesen und bestätigt").exists { bisSichtbar(app, best, versuche: 8) }
         if best.exists {
             app.descendants(matching: .any)["recht-haken"].firstMatch.tap()
@@ -417,30 +383,34 @@ final class ParitaetRundgangUITests: XCTestCase {
         foto("stripe-ansehen")
         app.buttons["Fertig"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
-
     }
 
-    /// Teil 3: So geht's im Konto, WhatsApp-Hilfe, Checkliste danach, Fotos-App
+    /// Teil 3: So geht's (Konto → Hilfe), WhatsApp-Hilfe, Checkliste danach, Fotos-App
     func testInhaberZuletzt() throws {
         praefix = "r"
         let app = starten(email: "studio@beispiel.test")
         anmelden(app)
-        app.tabBars.buttons["Konto"].tap()
-        // Nicht den Knopf „start-so-gehts“ der Kasse erwischen (bleibt im Baum, wenn der Kasse-Tab vorher offen war)
-        let sgKonto = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND identifier != %@", "So geht's", "start-so-gehts")).firstMatch
-        // Nur bis frei sichtbar (nachOben schob die Zeile auf dem iPhone 17 mit Schwung über den oberen Rand hinaus)
-        bisSichtbar(app, sgKonto)
-        Thread.sleep(forTimeInterval: 0.8)
-        if !frei(app, sgKonto) { bisSichtbar(app, sgKonto, hoch: false) }
-        foto("konto-so-gehts-zeile")
-        sgKonto.tap()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Übersicht und Einrichtung")).firstMatch.waitForExistence(timeout: 10))
-        foto("konto-so-gehts-offen")
+        kontoSeite(app, "konto.hilfe")
+        let sg = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "So geht's")).firstMatch
+        XCTAssertTrue(sg.waitForExistence(timeout: 10), "Hilfe ohne „So geht's“")
+        foto("hilfe-so-gehts-zeile")
+        sg.tap()
+        let kap = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Übersicht und Einrichtung")).firstMatch
+        XCTAssertTrue(kap.waitForExistence(timeout: 10), "So geht's ohne Kapitel")
+        XCTAssertFalse(etwas(app, "Startbildschirm").exists, "Web-App-Kapitel darf nicht erscheinen")
+        foto("so-gehts")
+        let kapitel3 = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", ", ab ")).element(boundBy: 2)
+        bisSichtbar(app, kapitel3)
+        kapitel3.tap()
+        Thread.sleep(forTimeInterval: 4)
+        app.swipeDown()
+        Thread.sleep(forTimeInterval: 1)
+        foto("so-gehts-kapitel-3-laeuft")
         zurueck(app)
 
         // WhatsApp schreiben: öffnet wa.me (Safari im Simulator, dort ohne WhatsApp)
         let whatsapp = etwas(app, "WhatsApp schreiben")
-        bisSichtbar(app, whatsapp, hoch: false)
+        XCTAssertTrue(whatsapp.waitForExistence(timeout: 5), "WhatsApp-Hilfe fehlt")
         whatsapp.tap()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         _ = safari.wait(for: .runningForeground, timeout: 10)
@@ -448,11 +418,10 @@ final class ParitaetRundgangUITests: XCTestCase {
         foto("whatsapp-hilfe-geoeffnet")
         app.activate()
 
-        // Kasse: Checkliste nach Recht + Fragebogen + Werbung
-        app.tabBars.buttons["Kasse"].tap()
+        // Heute: Checkliste nach Recht + Fragebogen + Werbung
+        XCTAssertTrue(app.reiterWaehlen("Heute", zumAnfang: true), "Reiter Heute öffnet nicht")
         Thread.sleep(forTimeInterval: 3)
-        app.swipeDown()
-        foto("kasse-start-danach")
+        foto("heute-danach")
 
         // Fotos-App: Ist alles angekommen?
         let fotos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
@@ -475,26 +444,24 @@ final class ParitaetRundgangUITests: XCTestCase {
         praefix = "t"
         let app = starten(email: "team@beispiel.test")
         anmelden(app)
-        app.tabBars.buttons["Kasse"].tap()
-        XCTAssertTrue(app.buttons["start-einrichtung"].waitForExistence(timeout: 15))
-        app.buttons["start-einrichtung"].tap()
-        Thread.sleep(forTimeInterval: 1)
-        foto("team-kasse-checkliste")
-        app.buttons["Fertig"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1)
-        app.tabBars.buttons["Werbung"].tap()
-        XCTAssertTrue(app.staticTexts["Dein Werbevideo"].waitForExistence(timeout: 15), "Team sieht die Werbung nicht")
+        let einrichtung = app.buttons["heute.einrichtung"]
+        if einrichtung.waitForExistence(timeout: 10) {
+            einrichtung.tap()
+            Thread.sleep(forTimeInterval: 1)
+            foto("team-heute-checkliste")
+            app.buttons["Fertig"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTAssertTrue(app.reiterWaehlen("Werbung"), "Reiter Werbung öffnet nicht")
+        XCTAssertTrue(app.staticTexts["Dein Reel"].waitForExistence(timeout: 15), "Team sieht die Werbung nicht")
         foto("team-werbung")
-        app.tabBars.buttons["Konto"].tap()
+        kontoSeite(app, "konto.studio")
         let einst = knopf(app, "Einstellungen")
-        nachOben(app, einst)
+        XCTAssertTrue(einst.waitForExistence(timeout: 10), "Seite „Dein Studio“ fehlt")
         foto("team-konto-dein-studio")
-        let whatsapp = etwas(app, "WhatsApp schreiben")
-        bisSichtbar(app, whatsapp)
         XCTAssertFalse(app.buttons["aufsteller"].exists, "Team sieht den Aufsteller")
         XCTAssertFalse(knopf(app, "Fragebogen").exists, "Team sieht den Fragebogen")
         XCTAssertFalse(knopf(app, "Bei Stripe ansehen").exists, "Team sieht „Bei Stripe ansehen“")
-        bisSichtbar(app, einst, hoch: false)
         einst.tap()
         XCTAssertTrue(etwas(app, "nur der Inhaber").waitForExistence(timeout: 10), "Team: Hinweis „nur der Inhaber“ fehlt")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "speichern-")).firstMatch.exists, "Team kann Einstellungen speichern")
@@ -514,34 +481,35 @@ final class ParitaetRundgangUITests: XCTestCase {
         praefix = "k"
         let app = starten(email: "ohne@beispiel.test")
         anmelden(app)
-        app.tabBars.buttons["Werbung"].tap()
-        XCTAssertTrue(app.staticTexts["Deine Zahlseite"].waitForExistence(timeout: 15))
-        XCTAssertFalse(app.staticTexts["Dein Werbevideo"].exists, "Ohne Klarna kein Werbevideo")
-        XCTAssertFalse(app.staticTexts["Deine Beiträge"].exists, "Ohne Klarna keine Beiträge")
-        XCTAssertFalse(app.staticTexts["Zum Ausdrucken"].exists, "Ohne Klarna keine Druckvorlagen mit Raten")
+        XCTAssertTrue(app.reiterWaehlen("Werbung"), "Reiter Werbung öffnet nicht")
+        XCTAssertTrue(etwas(app, "dauerhaft dabei").waitForExistence(timeout: 15), "Hinweis ohne Klarna fehlt")
+        XCTAssertFalse(app.staticTexts["Dein Reel"].exists, "Ohne Klarna kein Werbevideo")
+        XCTAssertFalse(app.staticTexts["Beiträge für Feed und Story"].exists, "Ohne Klarna keine Beiträge")
+        XCTAssertFalse(app.buttons["werbung.druck"].exists, "Ohne Klarna keine Druckvorlagen mit Raten")
         XCTAssertFalse(etwas(app, "Kreditaufnahme").exists, "Ohne Klarna keine Raten-Fußnote")
-        XCTAssertTrue(etwas(app, "dauerhaft dabei").exists, "Hinweis ohne Klarna fehlt")
         XCTAssertFalse(etwas(app, "fest freigeschaltet").exists, "Kein Versprechen „fest freigeschaltet“ mehr (1.1, texte-9)")
         XCTAssertTrue(etwas(app, "Hilfe per WhatsApp").exists, "Hilfe-Knopf ohne Klarna fehlt")
         foto("ohne-klarna-werbung")
         app.swipeUp()
         foto("ohne-klarna-werbung-unten")
-        // So geht's: statt Raten-Fußnote „nicht dauerhaft“
-        app.tabBars.buttons["Kasse"].tap()
-        let sgO = app.buttons["start-so-gehts"]
-        XCTAssertTrue(sgO.waitForExistence(timeout: 10))
-        sgO.tap()
+        // So geht's (Konto → Hilfe): statt Raten-Fußnote „nicht dauerhaft“
+        kontoSeite(app, "konto.hilfe")
+        let sg = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "So geht's")).firstMatch
+        XCTAssertTrue(sg.waitForExistence(timeout: 10), "Hilfe ohne „So geht's“")
+        sg.tap()
         let fussO = etwas(app, "nicht dauerhaft")
         bisSichtbar(app, fussO)
         XCTAssertTrue(fussO.exists, "So geht's ohne Klarna: Satz „nicht dauerhaft“ fehlt")
         XCTAssertFalse(etwas(app, "Kreditaufnahme").exists, "So geht's ohne Klarna: keine Raten-Fußnote")
         foto("ohne-klarna-so-gehts")
-        app.buttons["Fertig"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1)
-        app.tabBars.buttons["Konto"].tap()
+        zurueck(app)
+        zurueck(app)
+        // Konto → Dein Studio → Einstellungen
+        let studio = app.buttons["konto.studio"]
+        bisSichtbar(app, studio)
+        studio.tap()
         let einst = knopf(app, "Einstellungen")
-        // Nur sichtbar machen, nicht ganz nach oben ziehen (auf dem SE rutschte die Zeile sonst unter die Leiste)
-        bisSichtbar(app, einst)
+        XCTAssertTrue(einst.waitForExistence(timeout: 10), "Seite „Dein Studio“ fehlt")
         foto("ohne-klarna-konto")
         einst.tap()
         XCTAssertTrue(app.staticTexts["Anzahlungsbedingungen"].waitForExistence(timeout: 10) || etwas(app, "ANZAHLUNGSBEDINGUNGEN").exists)
@@ -550,8 +518,7 @@ final class ParitaetRundgangUITests: XCTestCase {
         foto("ohne-klarna-einstellungen")
         zurueck(app)
         let abr = knopf(app, "Abrechnungen")
-        bisSichtbar(app, abr)
-        if abr.exists {
+        if abr.waitForExistence(timeout: 3) {
             abr.tap()
             Thread.sleep(forTimeInterval: 2)
             foto("abrechnungen")
@@ -570,28 +537,29 @@ final class ParitaetRundgangUITests: XCTestCase {
         defer { XCUIDevice.shared.appearance = .light }
         let app = starten(email: "studio@beispiel.test", zusatz: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         anmelden(app)
-        app.tabBars.buttons["Kasse"].tap()
+        foto("dunkel-gross-heute")
+        XCTAssertTrue(app.reiterWaehlen("Kasse"), "Reiter Kasse öffnet nicht")
         Thread.sleep(forTimeInterval: 3)
         foto("dunkel-gross-kasse")
-        app.tabBars.buttons["Werbung"].tap()
-        XCTAssertTrue(app.staticTexts["Dein Werbevideo"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.reiterWaehlen("Werbung"), "Reiter Werbung öffnet nicht")
+        XCTAssertTrue(app.staticTexts["Dein Reel"].waitForExistence(timeout: 15))
         foto("dunkel-gross-werbung")
         let speichern = app.buttons["werbung-video-speichern"]
         bisSichtbar(app, speichern)
         foto("dunkel-gross-werbevideo-knoepfe")
-        let b = app.staticTexts["Deine Beiträge"]
+        let b = app.staticTexts["Beiträge für Feed und Story"]
         nachOben(app, b)
         foto("dunkel-gross-beitraege")
-        let kachel = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Bild 1 von 4")).firstMatch
+        let kachel = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Groß ansehen")).firstMatch
         XCTAssertTrue(kachel.waitForExistence(timeout: 40))
         nachOben(app, kachel)
         foto("dunkel-gross-karussell")
-        let z = app.staticTexts["Deine Zahlseite"]
-        nachOben(app, z)
-        foto("dunkel-gross-zahlseite")
-        app.tabBars.buttons["Konto"].tap()
+        let druck = app.buttons["werbung.druck"]
+        nachOben(app, druck)
+        foto("dunkel-gross-druck-text")
+        kontoSeite(app, "konto.studio")
         let einst = knopf(app, "Einstellungen")
-        bisSichtbar(app, einst)
+        XCTAssertTrue(einst.waitForExistence(timeout: 10), "Seite „Dein Studio“ fehlt")
         einst.tap()
         XCTAssertTrue(app.staticTexts["Anzahlungsbedingungen"].waitForExistence(timeout: 10) || etwas(app, "ANZAHLUNGSBEDINGUNGEN").exists)
         foto("dunkel-gross-einstellungen")

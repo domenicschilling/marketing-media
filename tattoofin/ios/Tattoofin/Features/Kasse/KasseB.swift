@@ -277,6 +277,7 @@ struct KasseDetailsBlatt: View {
                         EingabeB(titel: Texte.Kasse.sitzungen, text: $entwurf.sitzungen, platzhalter: Texte.Kasse.sitzungenBeispiel)
                         Toggle(isOn: $heute) { Text("Kunde wird heute tätowiert").bText(15, .semibold) }
                             .tint(Color.bDunkel).frame(minHeight: 44)
+                            .accessibilityIdentifier("heute-im-studio")
                     }
                     if gutscheinWort { HinweisB(symbol: "info.circle", text: KlarnaTexte.gutscheinHinweis) }
                 }

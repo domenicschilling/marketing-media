@@ -34,6 +34,7 @@ struct WerbungView: View {
             _ = await (p, w)
         }
         .task { await werbung.laden() }
+        // Läuft bei jedem Erscheinen des Reiters erneut; schon gezeichnete Beiträge werden nicht neu gezeichnet
         .task(id: zeichenSchluessel) { await beitraegeZeichnen() }
         .navigationDestination(isPresented: $beitraegeOffen) {
             BeitraegeSeiteB(firma: firma, ort: ort, zahlseite: zahlseite ?? "")
@@ -128,12 +129,15 @@ struct WerbungView: View {
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(b.anzeigeTitel), \(b.anzeigeFormat). Groß ansehen")
                     }
-                    if werbung.zeichnet && werbung.beitraege.count < werbung.vorlagenAnzahl {
+                    // Ladekachel statt Lücke: auch bevor das Zeichnen startet (Befund 1.2: leere Reihe beim ersten Öffnen)
+                    if werbung.zeichenFehler == nil && werbung.beitraege.count < werbung.vorlagenAnzahl
+                        && (werbung.zeichnet || werbung.beitraege.isEmpty) {
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
                             .fill(Color.bFlaeche)
                             .frame(width: 120, height: 150)
                             .overlay { ProgressView() }
                             .accessibilityLabel(WerbungTexte.zeichnet)
+                            .accessibilityIdentifier("werbung.beitraege.laedt")
                     }
                 }
             }

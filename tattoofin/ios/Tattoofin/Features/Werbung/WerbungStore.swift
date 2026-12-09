@@ -179,7 +179,8 @@ final class WerbungStore {
             beitraege = neu
             gezeichnetFuer = k
         } catch {
-            guard lauf == zeichenLauf else { return }
+            // Reiter verlassen (Aufgabe abgebrochen): kein Fehler, beim nächsten Öffnen wird weitergezeichnet
+            guard lauf == zeichenLauf, !Task.isCancelled, !(error is CancellationError) else { return }
             log.error("Beiträge zeichnen: \(String(describing: error), privacy: .public)")
             zeichenFehler = WerbungTexte.zeichnenFehler
         }

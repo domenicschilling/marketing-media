@@ -17,6 +17,6 @@ extension Texte {
         /// Kurzer Satz unter „Dein Werbevideo“ (Platz für ein größeres Vorschaubild)
         static let videoKurz = "Für Instagram, Facebook und TikTok."
         /// Kurzer Satz unter „Deine Beiträge“
-        static let beitraegeKurz = "Fertige Bilder mit deinem Studionamen und dem QR-Code zu deiner Zahlseite."
+        static let beitraegeKurz = "Fertige Bilder mit deinem Studionamen."
     }
 }

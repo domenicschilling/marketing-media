@@ -2,6 +2,8 @@ import XCTest
 
 /// Kasse (Befund 16.11.2026): Beim Tippen darf nichts über dem Ziffernblock verrutschen (sonst wird aus „5-0-0“ schnell 508 €),
 /// und „Zahlungslink erstellen“ steht immer ohne Scrollen über der Tab-Leiste, auch auf dem iPhone SE.
+/// 1.2 (Gestaltung B): eigene Reiterleiste statt UITabBar, gelbe Seite ohne Navigationsleiste; der Knopf steht unter dem
+/// Ziffernblock (nicht mehr angeheftet), Betrag mit Kennung „kasse.betrag“.
 /// Gegen den lokalen Server (dev/app-lokal.mjs, Code 123456), Port über TEST_RUNNER_TF_UI_API=http://localhost:<port>.
 /// Läuft auf jedem Gerät; Abnahme auf dem iPhone 18 Pro und zusätzlich auf einem iPhone SE (3. Generation).
 @MainActor
@@ -35,15 +37,13 @@ final class KasseLayoutUITests: XCTestCase {
         if nichtJetzt.waitForExistence(timeout: 15) { nichtJetzt.tap() }
         let spaeter = app.buttons["Später"]
         if spaeter.waitForExistence(timeout: 5) { spaeter.tap() }
-        XCTAssertTrue(app.tabBars.buttons["Kasse"].waitForExistence(timeout: 15), "Nach der Anmeldung keine Tabs")
+        XCTAssertTrue(app.reiterDa(), "Nach der Anmeldung keine Reiter")
     }
 
-    /// Ganz zu sehen: nicht unter der Tab-Leiste und nicht unter der Navigationsleiste
+    /// Ganz zu sehen: nicht unter der Reiterleiste und nicht unter der Statusleiste (1.2: keine Navigationsleiste mehr)
     private func frei(_ app: XCUIApplication, _ e: XCUIElement) -> Bool {
-        let leiste = app.tabBars.firstMatch
-        let oben = app.navigationBars.firstMatch
-        return e.exists && e.isHittable && (!leiste.exists || e.frame.maxY < leiste.frame.minY - 4)
-            && (!oben.exists || e.frame.minY > oben.frame.maxY)
+        let leiste = app.reiterleisteRahmen
+        return e.exists && e.isHittable && (leiste.isEmpty || e.frame.maxY < leiste.minY - 4) && e.frame.minY > 50
     }
 
     /// Ziffernblock ganz über dem angehefteten Knopf (nicht von ihm verdeckt)
@@ -78,7 +78,7 @@ final class KasseLayoutUITests: XCTestCase {
     private func ablauf(zusatz: [String], name: String, tastenPruefen: Bool = true) throws {
         let app = starten(zusatz: zusatz)
         anmelden(app)
-        app.tabBars.buttons["Kasse"].tap()
+        XCTAssertTrue(app.reiterWaehlen("Kasse"), "Reiter Kasse öffnet nicht")
         let erstellen = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahlungslink erstellen")).firstMatch
         XCTAssertTrue(erstellen.waitForExistence(timeout: 15), "„Zahlungslink erstellen“ fehlt")
         Thread.sleep(forTimeInterval: 1.5)   // Start-Bereich und Gebührenhinweis fertig geladen
@@ -105,7 +105,7 @@ final class KasseLayoutUITests: XCTestCase {
         null.tap()
         XCTAssertEqual(vorher.minY, nachErster.minY, accuracy: 0.5, "Ziffernblock ist nach der ersten Ziffer verrutscht")
         XCTAssertEqual(null.frame.minY, nachZweiter.minY, accuracy: 0.5, "Ziffernblock ist beim Tippen verrutscht")
-        let betrag = app.staticTexts.matching(NSPredicate(format: "label == %@", "Betrag")).firstMatch
+        let betrag = app.descendants(matching: .any)["kasse.betrag"].firstMatch
         XCTAssertTrue(betrag.exists, "Betragsanzeige fehlt")
         XCTAssertEqual(betrag.value as? String, "500 Euro", "Statt 500 € wurde etwas anderes eingetippt")
         XCTAssertTrue(app.descendants(matching: .any)["gebuehr-hinweis"].firstMatch.waitForExistence(timeout: 10), "Gebührenhinweis fehlt bei gültigem Betrag")
@@ -142,11 +142,11 @@ final class KasseLayoutUITests: XCTestCase {
     func testGroessteSchriftZwischenstaende() throws {
         let app = starten(zusatz: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         anmelden(app)
-        app.tabBars.buttons["Kasse"].tap()
+        XCTAssertTrue(app.reiterWaehlen("Kasse"), "Reiter Kasse öffnet nicht")
         let erstellen = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Zahlungslink erstellen")).firstMatch
         XCTAssertTrue(erstellen.waitForExistence(timeout: 15), "„Zahlungslink erstellen“ fehlt")
         Thread.sleep(forTimeInterval: 1.5)
-        let betrag = app.staticTexts.matching(NSPredicate(format: "label == %@", "Betrag")).firstMatch
+        let betrag = app.descendants(matching: .any)["kasse.betrag"].firstMatch
         let alle = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Komma", "0"].map { taste(app, $0) }
             + [app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Löschen")).firstMatch]
         let rot = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Betrag zwischen")).firstMatch
@@ -161,8 +161,8 @@ final class KasseLayoutUITests: XCTestCase {
             }
             if n != "250" {
                 XCTAssertFalse(erstellen.isEnabled, "Unter dem Mindestbetrag muss der Knopf aus sein")
-                // Grenzen-Zeile steht unter den Ziffern (nicht im angehefteten Kopf)
-                if rot.exists { XCTAssertGreaterThan(rot.frame.minY, betrag.frame.maxY + 100, "Grenzen-Zeile steht im angehefteten Kopf") }
+                // Unter dem Mindestbetrag kein roter Grenzen-Fehler (1.2: nur der leise Hinweis „Mindestens …“)
+                XCTAssertFalse(rot.exists, "Unter dem Mindestbetrag steht ein roter Fehler")
             } else {
                 XCTAssertTrue(erstellen.isEnabled, "Mit 250 € muss „Zahlungslink erstellen“ gehen")
             }

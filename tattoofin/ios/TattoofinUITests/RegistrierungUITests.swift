@@ -39,15 +39,13 @@ final class RegistrierungUITests: XCTestCase {
         add(a)
     }
 
-    /// Tab wählen und prüfen, dass er wirklich offen ist (direkt nach einem Neuladen der Kasse geht der erste Tipp manchmal verloren)
+    /// Reiter wählen (an den Anfang des Reiters) bzw. „Konto“ über den runden Knopf oben rechts öffnen (1.2)
     private func tabWaehlen(_ app: XCUIApplication, _ name: String) {
-        let knopf = app.tabBars.buttons[name]
-        XCTAssertTrue(knopf.waitForExistence(timeout: 10), "Tab \(name) fehlt")
-        for _ in 0..<3 {
-            knopf.tap()
-            if app.navigationBars[name].waitForExistence(timeout: 3) { return }
+        if name == "Konto" {
+            XCTAssertTrue(app.kontoOeffnen(), "Konto öffnet nicht")
+        } else {
+            XCTAssertTrue(app.reiterWaehlen(name, zumAnfang: true), "Reiter \(name) öffnet nicht")
         }
-        XCTFail("Tab \(name) öffnet nicht")
     }
 
     private func tastaturWeiter(_ app: XCUIApplication) {
@@ -157,17 +155,23 @@ final class RegistrierungUITests: XCTestCase {
             spaeter.tap()
         }
 
+        // 1.2: nach der Einrichtung „Heute“; die Stripe-Karte steht in der Kasse
+        XCTAssertTrue(app.reiterDa(timeout: 20), "Nach der Einrichtung keine Reiter")
+        tabWaehlen(app, "Kasse")
         let stripe = app.buttons["stripe-einrichten"]
         XCTAssertTrue(stripe.waitForExistence(timeout: 15), "Kasse zeigt keine Stripe-Karte")
         foto(app, "09-kasse-stripe")
 
-        // Konto-Tab: Abschnitt Abo
+        // Konto (runder Knopf) → Abo
         tabWaehlen(app, "Konto")
-        // SE mit größter Schrift: der Abschnitt liegt weiter unten (Liste lädt Zeilen erst beim Scrollen)
+        let aboZeile = app.buttons["konto.abo"]
+        XCTAssertTrue(aboZeile.waitForExistence(timeout: 10), "Konto ohne Zeile „Abo“")
+        aboZeile.tap()
+        // SE mit größter Schrift: der Eintrag liegt evtl. weiter unten
         let apple = app.staticTexts["Apple (App Store)"]
         var gefunden = apple.waitForExistence(timeout: 10)
         for _ in 0..<12 where !gefunden { app.swipeUp(); gefunden = apple.exists }
-        XCTAssertTrue(gefunden)
+        XCTAssertTrue(gefunden, "Abo zeigt nicht „Apple (App Store)“")
         foto(app, "10-konto-abo")
 
         // Stripe verbinden: Einrichtung im Simulator-Safari (Stripe-Nachbau des lokalen Servers), zurück, Status prüfen → Kasse offen
@@ -191,9 +195,9 @@ final class RegistrierungUITests: XCTestCase {
         XCTAssertTrue(erstellen.waitForExistence(timeout: 20), "Kasse nach Stripe-Einrichtung nicht offen")
         foto(app, "13-kasse-offen")
 
-        // Konto kündigen und löschen: Hinweis, das Apple-Abo zusätzlich bei Apple zu kündigen (nichts auslösen)
+        // Konto löschen: Hinweis, das Apple-Abo zusätzlich bei Apple zu kündigen (nichts auslösen)
         tabWaehlen(app, "Konto")
-        let loeschen = app.buttons["Konto kündigen und löschen"]
+        let loeschen = app.buttons["konto.loeschen"]
         // Die Liste lädt Zeilen erst beim Scrollen
         for _ in 0..<10 where !(loeschen.exists && loeschen.isHittable) { app.swipeUp() }
         XCTAssertTrue(loeschen.waitForExistence(timeout: 5))

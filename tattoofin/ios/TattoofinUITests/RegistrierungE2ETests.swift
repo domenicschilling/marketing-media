@@ -66,15 +66,21 @@ final class RegistrierungE2ETests: XCTestCase {
 
     private func neueEmail() -> String { "neu-\(Int(Date().timeIntervalSince1970))-\(Int.random(in: 100...999))@beispiel.test" }
 
-    /// Tab wählen und prüfen, dass er wirklich offen ist (direkt nach einem Neuladen der Kasse geht der erste Tipp manchmal verloren)
+    /// Reiter wählen (an den Anfang des Reiters) bzw. „Konto“ über den runden Knopf oben rechts öffnen (1.2)
     private func tabWaehlen(_ app: XCUIApplication, _ name: String) {
-        let knopf = app.tabBars.buttons[name]
-        XCTAssertTrue(knopf.waitForExistence(timeout: 10), "Tab \(name) fehlt")
-        for _ in 0..<3 {
-            knopf.tap()
-            if app.navigationBars[name].waitForExistence(timeout: 3) { return }
+        if name == "Konto" {
+            XCTAssertTrue(app.kontoOeffnen(), "Konto öffnet nicht")
+        } else {
+            XCTAssertTrue(app.reiterWaehlen(name, zumAnfang: true), "Reiter \(name) öffnet nicht")
         }
-        XCTFail("Tab \(name) öffnet nicht")
+    }
+
+    /// Konto → Abo (1.2: eigene Seite hinter der Zeile „Abo“)
+    private func kontoAbo(_ app: XCUIApplication) {
+        tabWaehlen(app, "Konto")
+        let zeile = app.buttons["konto.abo"]
+        XCTAssertTrue(zeile.waitForExistence(timeout: 10), "Konto ohne Zeile „Abo“")
+        zeile.tap()
     }
 
     private func tastaturWeiter(_ app: XCUIApplication) {
@@ -192,7 +198,7 @@ final class RegistrierungE2ETests: XCTestCase {
 
     private func abmelden(_ app: XCUIApplication) {
         tabWaehlen(app, "Konto")
-        let ab = app.buttons["Abmelden"].firstMatch
+        let ab = app.buttons["konto.abmelden"].firstMatch
         for _ in 0..<12 where !(ab.exists && ab.isHittable) { app.swipeUp() }
         XCTAssertTrue(ab.waitForExistence(timeout: 5), "Abmelden fehlt")
         ab.tap()
@@ -238,12 +244,15 @@ final class RegistrierungE2ETests: XCTestCase {
         }
 
         einrichtung(app, fotos: true)
+        // 1.2: nach der Einrichtung „Heute“; die Stripe-Karte steht in der Kasse
+        XCTAssertTrue(app.reiterDa(timeout: 20), "Nach der Einrichtung keine Reiter")
+        tabWaehlen(app, "Kasse")
         let stripe = app.buttons["stripe-einrichten"]
         XCTAssertTrue(stripe.waitForExistence(timeout: 20), "Kasse zeigt keine Stripe-Karte")
         foto("r11-kasse-stripe-hinweis")
 
-        tabWaehlen(app, "Konto")
-        XCTAssertTrue(app.staticTexts["Apple (App Store)"].waitForExistence(timeout: 10))
+        kontoAbo(app)
+        XCTAssertTrue(app.staticTexts["Apple (App Store)"].waitForExistence(timeout: 10), "Abo zeigt nicht „Apple (App Store)“")
         foto("r12-konto-abo-ueber-apple")
 
         // Stripe verbinden (Nachbau im Simulator-Safari) → Kasse offen
@@ -265,9 +274,9 @@ final class RegistrierungE2ETests: XCTestCase {
         XCTAssertTrue(app.buttons["Zahlungslink erstellen"].waitForExistence(timeout: 20), "Kasse nach Stripe-Einrichtung nicht offen")
         foto("r15-kasse-offen")
 
-        // Konto kündigen und löschen: nur ansehen (Hinweis Apple-Abo), nichts auslösen
+        // Konto löschen: nur ansehen (Hinweis Apple-Abo), nichts auslösen
         tabWaehlen(app, "Konto")
-        let loeschen = app.buttons["Konto kündigen und löschen"]
+        let loeschen = app.buttons["konto.loeschen"]
         for _ in 0..<10 where !(loeschen.exists && loeschen.isHittable) { app.swipeUp() }
         XCTAssertTrue(loeschen.waitForExistence(timeout: 5))
         loeschen.tap()
@@ -276,7 +285,7 @@ final class RegistrierungE2ETests: XCTestCase {
         foto("r16-konto-loeschen-oben")
         for _ in 0..<3 where !appleKnopf.isHittable { app.swipeUp() }
         foto("r17-konto-loeschen-apple-hinweis")
-        app.navigationBars.buttons.firstMatch.tap()
+        app.zurueckB()
 
         // Abmelden und mit derselben Adresse wieder anmelden
         abmelden(app)
@@ -286,6 +295,8 @@ final class RegistrierungE2ETests: XCTestCase {
         app.buttons["Code schicken"].firstMatch.tap()
         codeEingeben(app)
         einrichtung(app, fotos: false)
+        XCTAssertTrue(app.reiterDa(timeout: 20), "Nach erneuter Anmeldung keine Reiter")
+        tabWaehlen(app, "Kasse")
         XCTAssertTrue(app.buttons["Zahlungslink erstellen"].waitForExistence(timeout: 20), "Nach erneuter Anmeldung keine offene Kasse")
         foto("r19-wieder-angemeldet-kasse")
 
@@ -320,7 +331,7 @@ final class RegistrierungE2ETests: XCTestCase {
         schicken.tap()
         codeEingeben(app)
         einrichtung(app, fotos: false)
-        XCTAssertTrue(app.tabBars.buttons["Kasse"].waitForExistence(timeout: 20), "Bekannte Adresse wird nicht angemeldet")
+        XCTAssertTrue(app.reiterDa(timeout: 20), "Bekannte Adresse wird nicht angemeldet")
         foto("r22-adresse-vorhanden-direkt-angemeldet")
     }
 
@@ -352,6 +363,8 @@ final class RegistrierungE2ETests: XCTestCase {
         bisZumAbo(app, fotos: false)
         app.buttons["abo-kaufen"].tap()
         einrichtung(app, fotos: false)
+        XCTAssertTrue(app.reiterDa(timeout: 20), "Nach der Einrichtung keine Reiter")
+        tabWaehlen(app, "Kasse")
         let hinweis = app.descendants(matching: .any)["kasse-testmodus"]
         XCTAssertTrue(hinweis.waitForExistence(timeout: 25), "Kasse zeigt den Testmodus nicht")
         XCTAssertFalse(app.buttons["stripe-einrichten"].exists, "Testmodus darf keine Stripe-Einrichtung anbieten")
@@ -360,7 +373,7 @@ final class RegistrierungE2ETests: XCTestCase {
         let erstellen = app.buttons["Zahlungslink erstellen"]
         // App Review sieht diesen Bildschirm zuerst: Knopf ohne Scrollen sichtbar, nicht unter der Tab-Leiste
         XCTAssertTrue(erstellen.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(erstellen.frame.maxY, app.tabBars.firstMatch.frame.minY + 1, "Testmodus: „Zahlungslink erstellen“ liegt unter der Tab-Leiste")
+        XCTAssertLessThanOrEqual(erstellen.frame.maxY, app.reiterleisteRahmen.minY + 1, "Testmodus: „Zahlungslink erstellen“ liegt unter der Reiterleiste")
         sichtbar(app, erstellen)
         erstellen.tap()
         let testzahlung = app.buttons["Testzahlung auslösen"]
@@ -374,7 +387,7 @@ final class RegistrierungE2ETests: XCTestCase {
         let fertig = app.buttons["Fertig"].firstMatch
         if fertig.exists { fertig.tap() } else { app.swipeDown(velocity: .fast) }
 
-        tabWaehlen(app, "Konto")
+        kontoAbo(app)
         XCTAssertTrue(app.staticTexts["Apple (App Store)"].waitForExistence(timeout: 10))
         foto("r30-konto-abo-hell")
         XCUIDevice.shared.appearance = .dark
@@ -404,9 +417,11 @@ final class RegistrierungE2ETests: XCTestCase {
         bisZumAbo(app, fotos: false)
         app.buttons["abo-kaufen"].tap()
         einrichtung(app, fotos: false)
+        XCTAssertTrue(app.reiterDa(timeout: 20), "Nach der Einrichtung keine Reiter")
+        tabWaehlen(app, "Kasse")
         XCTAssertTrue(app.buttons["stripe-einrichten"].waitForExistence(timeout: 20))
-        tabWaehlen(app, "Konto")
-        let verwalten = app.buttons["Abo verwalten"]
+        kontoAbo(app)
+        let verwalten = app.buttons["abo.verwalten"]
         // SE: der Abo-Abschnitt liegt unter der sichtbaren Fläche (Liste lädt Zeilen erst beim Scrollen)
         var da = verwalten.waitForExistence(timeout: 10)
         for _ in 0..<10 where !(da && verwalten.isHittable) { app.swipeUp(velocity: .slow); da = verwalten.exists }
