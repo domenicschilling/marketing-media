@@ -46,17 +46,22 @@ export const zweckOk = (token, zweck, studioId) => { const p = verify(token, zwe
 export const LOGIN_STUNDEN = 24;
 export const ADMIN_LOGIN_STUNDEN = 2;
 const nonce = () => crypto.randomBytes(9).toString("base64url");
-export const loginLink = (studioId, minutes = LOGIN_STUNDEN * 60) =>
-  `${CFG.siteUrl}/api/auth?token=${sign({ t: "login", sid: studioId, n: nonce(), exp: Date.now() + minutes * 60000 })}`;
+// email (optional, seit 10.12.2026): Adresse, an die der Link ging. Sie kommt ins Sitzungs-Cookie (em) und erlaubt dort den
+// Studio-Wechsel zu allen Studios, bei denen diese Adresse Inhaber- oder Team-Adresse ist (siehe studio-wechsel.mjs).
+// Admin-Links („Login-Link erzeugen“) bekommen bewusst keine Adresse → kein Wechsel.
+export const loginLink = (studioId, minutes = LOGIN_STUNDEN * 60, email) =>
+  `${CFG.siteUrl}/api/auth?token=${sign({ t: "login", sid: studioId, n: nonce(), exp: Date.now() + minutes * 60000, ...(email ? { em: normEmail(email) } : {}) })}`;
 
 // Einmal-Links: verbrauchte Kennungen merken (Schlüssel einmal/<n>). Ältere Token ohne „n“ gelten bis zum Ablauf.
 export const einmalBenutzt = async (p) => Boolean(p?.n) && Boolean(await store.get("einmal/" + p.n));
 export const einmalVerbrauchen = async (p) => { if (p?.n) await store.set("einmal/" + p.n, { am: new Date().toISOString(), t: p.t, exp: p.exp }); };
 
 // Sitzung 30 Tage. „sv“ = Sitzungsversion des Studios: „Auf allen Geräten abmelden“ zählt sie hoch, alte Cookies verfallen.
-export function sessionCookie(studioOderId) {
+// email (optional): bewiesene Anmelde-Adresse für den Studio-Wechsel; nur gespeichert, wenn sie zu diesem Studio gehört.
+export function sessionCookie(studioOderId, email) {
   const s = typeof studioOderId === "object" ? studioOderId : { id: studioOderId };
-  const val = sign({ t: "session", sid: s.id, sv: s.sessionVersion || 0, exp: Date.now() + 30 * 864e5 });
+  const em = email && s.email !== undefined && rolleFuer(s, email) ? normEmail(email) : undefined;
+  const val = sign({ t: "session", sid: s.id, sv: s.sessionVersion || 0, exp: Date.now() + 30 * 864e5, ...(em ? { em } : {}) });
   const secure = CFG.siteUrl.startsWith("https") ? "; Secure" : "";
   return `${COOKIE}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${secure}`;
 }
@@ -126,6 +131,16 @@ export async function currentStudio(req, appOpts = {}) {
   }
   if ((p.sv || 0) !== (s.sessionVersion || 0)) return null;
   return s;
+}
+
+// Studio-Wechsel (10.12.2026): Anmelde-Adresse aus einem gültigen, nicht nur lesenden Sitzungs-Cookie (nie aus dem App-Token).
+export async function sitzungsEmail(req) {
+  if (appToken(req)) return null;
+  const p = verify(readCookie(req), "session");
+  if (!p || p.ro || !p.em) return null;
+  const s = await getStudio(p.sid);
+  if (!s || (p.sv || 0) !== (s.sessionVersion || 0) || !rolleFuer(s, p.em)) return null;
+  return p.em;
 }
 
 // ---- Admin ----

@@ -27,7 +27,38 @@
     if (D.adminAnsicht && !document.getElementById("admin-ansicht")) {
       document.body.insertAdjacentHTML("afterbegin", '<div id="admin-ansicht" role="status" style="position:sticky;top:0;z-index:200;background:#a8231a;color:#fff;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span>Admin-Ansicht: ' + e(D.studio.firma) + ' · nur lesen' + (D.adminAnsicht.aboSperre ? ' · GESPERRT: Abo nicht bezahlt seit ' + e(TF.datum(D.adminAnsicht.aboSperre.seit)) : "") + '</span><a href="/api/admin-ansicht/ende" style="color:#fff;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:99px;text-decoration:none">Zurück zum Admin</a></div>');
     }
-    kopf(); route(); aufRueckkehr();
+    kopf(); route(); aufRueckkehr(); if (!D.adminAnsicht) wechselLaden();
+  }
+
+  // Studio-Wechsel oben rechts (10.12.2026): nur sichtbar, wenn die Anmelde-Adresse zu mehreren Studios gehört
+  async function wechselLaden() {
+    var w;
+    try { w = await TF.api("/api/studio-wechsel"); } catch (err) { return; }
+    var liste = (w && w.studios) || [];
+    if (liste.length < 2) return;
+    var knopf = $("wechsel-knopf"), menue = $("wechsel-menue");
+    menue.innerHTML = "<p>Deine Studios</p>" + liste.map(function (s) {
+      return '<button type="button" role="menuitemradio" aria-checked="' + (s.aktiv ? "true" : "false") + '" data-id="' + e(s.id) + '"><span class="haken" aria-hidden="true">' + (s.aktiv ? "✓" : "") + "</span><span>" + e(s.firma) + (s.ort ? "<small>" + e(s.ort) + "</small>" : "") + "</span></button>";
+    }).join("");
+    $("wechsel").classList.remove("hidden");
+    document.querySelector(".app-top").classList.add("hat-wechsel");
+    function zu() { menue.classList.add("hidden"); knopf.setAttribute("aria-expanded", "false"); }
+    knopf.onclick = function (ev) {
+      ev.stopPropagation();
+      var offen = menue.classList.toggle("hidden") === false;
+      knopf.setAttribute("aria-expanded", offen ? "true" : "false");
+      if (offen) { var a = menue.querySelector('[aria-checked="true"]') || menue.querySelector("button"); if (a) a.focus(); }
+    };
+    document.addEventListener("click", function (ev) { if (!$("wechsel").contains(ev.target)) zu(); });
+    document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && !menue.classList.contains("hidden")) { zu(); knopf.focus(); } });
+    Array.prototype.forEach.call(menue.querySelectorAll("button[data-id]"), function (b) {
+      b.onclick = async function () {
+        if (b.getAttribute("aria-checked") === "true") { zu(); return; }
+        b.disabled = true;
+        try { await TF.api("/api/studio-wechsel", { body: { id: b.getAttribute("data-id") } }); location.hash = "#start"; location.reload(); }
+        catch (err) { b.disabled = false; zu(); toast(err.message); }
+      };
+    });
   }
 
   function kopf() {

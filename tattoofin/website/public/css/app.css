@@ -7,6 +7,18 @@ body.app{background-color:var(--cream);background-image:none;padding-bottom:calc
 .app-brand span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .app-top-r{font-size:12.5px;font-weight:700;background:var(--yellow);color:var(--ink);border-radius:99px;padding:4px 10px;white-space:nowrap}
 .app-top-r.warn{background:#fff;color:var(--ink)}
+.app-top-rechts{display:flex;align-items:center;gap:8px;flex:none}
+/* Studio-Wechsel oben rechts (10.12.2026), nur bei mehreren Studios unter einer Adresse */
+.wechsel{position:relative}
+.wechsel-knopf{font:700 13px/1 var(--body,system-ui),system-ui,sans-serif;color:#fff;background:transparent;border:1.5px solid rgba(255,255,255,.55);border-radius:99px;padding:9px 12px;min-height:40px;cursor:pointer;white-space:nowrap}
+.wechsel-knopf:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.wechsel-menue{position:absolute;right:0;top:calc(100% + 8px);min-width:240px;max-width:calc(100vw - 24px);background:#fff;color:var(--ink);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.25);padding:6px;z-index:60}
+.wechsel-menue p{margin:6px 10px 4px;font-size:12.5px;font-weight:700;color:#5a6470}
+.wechsel-menue button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:10px;padding:11px 10px;font:600 15px/1.25 system-ui,sans-serif;color:var(--ink);cursor:pointer;min-height:44px}
+.wechsel-menue button:hover,.wechsel-menue button:focus-visible{background:var(--cream)}
+.wechsel-menue .haken{width:18px;flex:none;font-weight:800}
+.wechsel-menue small{display:block;font-weight:500;color:#5a6470;font-size:12.5px}
+@media (max-width:420px){.app-top.hat-wechsel .app-top-r{display:none}}
 .sim-hinweis{background:var(--orange-t);color:#fff;font-weight:700;font-size:13px;text-align:center;padding:6px 12px}
 .offline{background:var(--ink-2);color:#fff;font-size:13px;text-align:center;padding:6px 12px}
 .app-main{max-width:620px;margin:0 auto;padding:16px 16px 24px}
