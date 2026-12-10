@@ -265,12 +265,35 @@ struct WerbungView: View {
                 .accessibilityIdentifier("werbung-klarna-stripe")
                 if let stripeFehler { FehlerZeile(text: stripeFehler) }
             }
+            if let z = zahlseite, let url = URL(string: z) {
+                zahlseiteKarte(z, url: url).padding(.top, 4)
+            }
             Link(destination: StudioMehrAbschnitt.whatsappURL) {
                 Label(WerbungTexte.hilfeWhatsApp, systemImage: "message")
             }
             .buttonStyle(.zweitB)
             .accessibilityHint("Öffnet WhatsApp")
         }
+    }
+
+    /// Ohne Klarna: Link zur Zahlseite zum Teilen (Instagram-Profil, WhatsApp-Status, Website)
+    private func zahlseiteKarte(_ z: String, url: URL) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Deine Zahlseite").bText(17, .bold).accessibilityAddTraits(.isHeader)
+            Text(z.replacingOccurrences(of: "https://", with: "")).bText(15, farbe: .bLeise)
+                .lineLimit(2).truncationMode(.middle)
+                .textSelection(.enabled)
+            HStack(spacing: 10) {
+                ShareLink(item: url) { Label("Link teilen", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(.hauptB)
+                    .accessibilityIdentifier("werbung.zahlseite.teilen")
+                Button { TeilenB.kopieren(z) } label: { Label("Kopieren", systemImage: "doc.on.doc") }
+                    .buttonStyle(.zweitB)
+                    .accessibilityIdentifier("werbung.zahlseite.kopieren")
+            }
+        }
+        .padding(16)
+        .background(Color.bFlaeche, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     /// Stripe-Dashboard (nur Inhaber, Server prüft) im In-App-Safari
@@ -394,7 +417,8 @@ struct BeitragVorschauB: View {
             .frame(width: 120, height: 150)
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.tfBlau, lineWidth: 2.5))
-            Text(beitrag.anzeigeFormat).bText(12, .semibold, farbe: .bLeise).lineLimit(1)
+            Text(beitrag.anzeigeFormat).bText(12, .semibold, farbe: .bLeise)
+                .fixedSize(horizontal: false, vertical: true)  // große Schrift: umbrechen statt abschneiden (DS-Audit)
         }
         .frame(width: 120)
         .task(id: beitrag.stand) { bild = beitrag.bilder.first.flatMap { UIImage(data: $0) } }

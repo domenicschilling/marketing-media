@@ -57,10 +57,6 @@ struct KasseB: View {
         .onChange(of: trinkgeld) { _, neu in UserDefaults.standard.set(neu, forKey: "tf.trinkgeldStandard") }
         .sheet(isPresented: $detailsOffen) { KasseDetailsBlatt(entwurf: $entwurf, heute: $heute, anzahlung: anzahlung, gutscheinWort: gutscheinWort) }
         .sheet(isPresented: $gesamtpreisOffen) { GesamtpreisBlatt(cent: $gesamtpreisCent, mindestens: eingabe.cent ?? 0) }
-        .onAppear {
-            if app.kasseTapToPay, bereit { tapToPay() }
-            app.kasseTapToPay = false
-        }
     }
 
     @ViewBuilder private var formular: some View {
@@ -76,13 +72,16 @@ struct KasseB: View {
             .accessibilityLabel(Texte.Kasse.betragLabel)
             .accessibilityValue(eingabe.cent.map(Euro.gesprochen) ?? "0 Euro")
             .accessibilityIdentifier("kasse.betrag")
-        Group {
+        // Der Gebührenhinweis hält seinen Platz immer frei (auch unsichtbar); Fehler und „Mindestens …“ liegen darüber.
+        // So verrutscht der Ziffernblock nicht, wenn nach der ersten Ziffer „Mindestens …“ statt des Hinweises erscheint.
+        ZStack(alignment: .top) {
+            let unterMin = (eingabe.cent ?? 0) > 0 && (eingabe.cent ?? 0) < portal.config.min
+            GebuehrHinweis(cent: eingabe.cent, sichtbar: betragFehler == nil && (eingabe.cent ?? 0) >= portal.config.min,
+                           alsInfo: schrift.isAccessibilitySize)
             if let b = betragFehler {
                 Text(b).foregroundStyle(Color.bRot)
-            } else if (eingabe.cent ?? 0) > 0, (eingabe.cent ?? 0) < portal.config.min {
+            } else if unterMin {
                 Text("Mindestens \(Euro.text(portal.config.min))")
-            } else {
-                GebuehrHinweis(cent: eingabe.cent, sichtbar: (eingabe.cent ?? 0) >= portal.config.min, alsInfo: schrift.isAccessibilitySize)
             }
         }
         .bText(12.5, farbe: .bLeise)
@@ -99,11 +98,21 @@ struct KasseB: View {
                       unter: rest.map { "Rest \(Euro.text($0)) im Studio" },
                       wert: gesamtpreisCent.map(Euro.text) ?? "Eintragen", wertLeise: gesamtpreisCent == nil,
                       kennung: "kasse.gesamtpreis") { gesamtpreisOffen = true }
+        } else if !keineAnzahlung, schrift <= .xxLarge {
+            // Normale Schrift: Platz der Zeile freihalten (bei großer Schrift wird ohnehin gescrollt): beim Wechsel Anzahlung ↔ Gesamtpreis springt der Ziffernblock nicht
+            feldZeile(titel: "Gesamtpreis", zusatz: "(optional)", unter: nil, wert: "Eintragen", wertLeise: true,
+                      kennung: "kasse.gesamtpreis-platz") {}
+                .hidden()
+                .disabled(true)
+                .accessibilityHidden(true)
         }
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Trinkgeld anbieten").bText(15, .semibold)
-                Text("Dein Kunde wählt es auf der Zahlseite selbst.").bText(13, farbe: .bLeise)
+                // Große Schrift: Erklärung weglassen, sonst rutscht der Ziffernblock unter die Reiterleiste
+                if schrift <= .xLarge {
+                    Text("Dein Kunde wählt es auf der Zahlseite selbst.").bText(13, farbe: .bLeise)
+                }
             }
             Spacer()
             Toggle("Trinkgeld anbieten", isOn: $trinkgeld).labelsHidden().tint(Color.bDunkel)
@@ -139,11 +148,6 @@ struct KasseB: View {
             .buttonStyle(HauptKnopfB())
             .disabled(!bereit)
             .accessibilityIdentifier("kasse.erstellen")
-            Button(action: tapToPay) { Label("Tap to Pay", systemImage: "wave.3.right") }
-                .buttonStyle(ZweitKnopfB(hoehe: 54))
-                .frame(width: schrift.isAccessibilitySize ? nil : 128)
-                .disabled(!bereit || gutscheinWort)
-                .accessibilityIdentifier("kasse.taptopay")
         }
         .padding(.top, 12)
     }
@@ -158,7 +162,10 @@ struct KasseB: View {
                     if let unter { Text(unter).bText(13, farbe: .bLeise) }
                 }
                 Spacer(minLength: 8)
-                Text(wert).bText(15, .semibold, farbe: wertLeise ? .bLeise : .bText).lineLimit(1)
+                Text(wert).bText(15, .semibold, farbe: wertLeise ? .bLeise : .bText).multilineTextAlignment(.trailing)
+                    // Bis XXXL umbrechen statt abschneiden; bei Bedienungshilfen-Größen eine Zeile (sonst rutscht der Ziffernblock unter die Leiste)
+                    .lineLimit(schrift.isAccessibilitySize ? 1 : nil)
+                    .minimumScaleFactor(schrift.isAccessibilitySize ? 0.6 : 1)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.bLeise)
             }
             .frame(minHeight: unter == nil ? 44 : 52)
@@ -167,13 +174,6 @@ struct KasseB: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(kennung)
-    }
-
-    private func tapToPay() {
-        guard let cent = eingabe.cent else { return }
-        let e = entwurf.passend(keineAnzahlung: keineAnzahlung)
-        app.oeffnen(.tapToPay(TapToPayAuftrag(betragCent: cent, art: anzahlung ? "anzahlung" : "gesamt",
-                                              kunde: e.kunde.leerAlsNil, gesamtpreisCent: anzahlung ? gesamtpreisCent : nil)))
     }
 
     private func erstellen() {

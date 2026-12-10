@@ -95,6 +95,9 @@ struct KontoKnopf: View {
 
 /// Reiterleiste B: aktiver Reiter mit gelber Pille
 struct ReiterleisteB: View {
+    /// Sichtbare Höhe über dem unteren Rand (7 oben + 49 Knopfzeile)
+    static let hoehe: CGFloat = 56
+
     @Binding var auswahl: HauptTab
     /// Tippen auf den aktiven Reiter: zurück an den Anfang dieses Reiters
     var nochmal: (HauptTab) -> Void = { _ in }

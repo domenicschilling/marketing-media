@@ -112,7 +112,69 @@ Datenschutz: https://tattoofin.de/datenschutz.html#app
 
 Untertitel und Schlüsselwörter für 1.1: siehe `store-texte-1-1.md` (1.0 hatte: `Zahlungslinks fürs Studio`, `Tattoo,Studio,Kasse,Zahlungslink,QR,Gutschein,Anzahlung,Stripe`).
 
-## Review-Notiz (App Review Information → Notes), Englisch
+## Review-Notiz (App Review Information → Notes), Englisch – Stand 1.2
+
+```
+Tattoofin is a B2B tool for tattoo studios in Germany. Studios use it to create payment links for their customers,
+see incoming payments and payouts of their own Stripe account, and redeem gift vouchers.
+
+1) Create an account and subscribe (In-App Purchase)
+On the sign-in screen tap "Neues Studio? Konto anlegen" and use this review address (no e-mail is sent, use the fixed code):
+  E-mail: <APP_REVIEW_REG_EMAIL>
+  Code:   <APP_REVIEW_CODE>
+Enter any business details (German postcode = 5 digits, phone numbers at least 6 digits), switch on the four confirmations,
+tap "Weiter zum Abo" and subscribe with your sandbox account (auto-renewable subscription "Tattoofin Monatlich", 1 month,
+with an introductory offer of 1 week free for eligible accounts; the free week unlocks the same features as the paid subscription).
+After the sandbox purchase the cash register ("Kasse") is unlocked in test mode: type an amount, tap "Zahlungslink erstellen",
+then "Testzahlung auslösen" marks the link as paid. No real money moves in the cash register, and the Stripe setup is switched off for
+sandbox and TestFlight purchases on purpose (real studios connect their own Stripe account in Safari after the purchase; that is not a purchase).
+This review address always starts a fresh account, so you can repeat it. To repeat the purchase, cancel the sandbox subscription first
+or use another sandbox account.
+Account deletion: Konto → "Konto kündigen und löschen" (type LÖSCHEN). You may run it on the account you created. The screen also
+links to the Apple subscription settings.
+
+2) Demo studio with sample data
+Sign-in (no password): enter the e-mail below and tap "Code schicken". No e-mail is sent; use the fixed code.
+  E-mail: <APP_REVIEW_EMAIL>
+  Code:   <APP_REVIEW_CODE>
+Navigation (new design in 1.2): five tabs at the bottom (Heute, Kasse, Zahlungen, Gutscheine, Werbung); the account ("Konto") opens
+with the round button at the top right of every tab.
+- Kasse: type an amount, tap "Zahlungslink erstellen", then "Testzahlung auslösen" (no payment, no Stripe).
+- Zahlungen → a paid payment → "Geld zurückgeben": refund all or part of a payment (confirmed with Face ID / passcode). In the
+  demo studio this is simulated; for real studios it refunds through the studio's own Stripe account. No money goes to us.
+- Heute → "Noch offen" → "Erinnern": prepares a reminder text that the studio sends itself (share sheet / WhatsApp). The app
+  does not send messages on its own.
+- Gutscheine: search one of the listed codes or scan the QR code on a voucher PDF; redeem and undo.
+- Zahlungen: list of sample payments; the "Auszahlungen" card at the top opens sample payouts.
+- Installments ("Raten") via Klarna: Klarna is offered to the studio's customer in the Stripe Checkout in the browser, not in the
+  app. It requires Klarna to be switched on in the studio's own Stripe account; in the demo studio it is switched off. In the app
+  the studio only sees the result, e.g. "Bezahlt mit: Klarna" on a payment (see screenshot 1).
+- Konto: Impressum and privacy policy (also on the sign-in screen), notification settings, team, devices.
+- Werbung (marketing tab): in the demo studio, Klarna is switched off in its (simulated) Stripe account. The tab therefore shows the
+  card "Klarna ist bei dir noch aus" and the link to the studio's payment page (share or copy).
+  Studios with Klarna switched on additionally get a ready-made promo video (streamed from our own server, can be saved to Photos
+  with add-only access) and Instagram posts with the studio's name; the post images are drawn on the device from JavaScript files bundled with the app
+  (an invisible WKWebView used only as a renderer, no remote code, no web UI); all controls are native SwiftUI. Where offered, printable sheets
+  open on tattoofin.de in SFSafariViewController. No digital content or features are sold in this tab.
+- So geht's (Konto → "Hilfe und Kontakt" → "So geht's"): a short tutorial video with chapters. It shows the same features in the browser
+  version of Tattoofin; the chapter about adding the web app to the home screen is skipped.
+3) Studio with an expired subscription
+Sign in the same way with:
+  E-mail: <APP_REVIEW_ABGELAUFEN_EMAIL>
+  Code:   <APP_REVIEW_CODE>
+The Kasse shows the locked state "Dein Abo ist abgelaufen" with the button "Abo wieder abschließen" (In-App Purchase with your
+sandbox account). Every sign-in with this address resets the account to "expired", so you can repeat it.
+
+Nothing in the app can be bought outside the App Store.
+Please run account deletion on the account from step 1, not on the demo studio.
+Push notifications are sent when a payment arrives (APNs).
+
+Contact: info@tattoofin.de
+```
+
+Vorherige Fassung (1.1):
+
+
 
 ```
 Tattoofin is a B2B tool for tattoo studios in Germany. Studios use it to create payment links and QR codes for their customers,

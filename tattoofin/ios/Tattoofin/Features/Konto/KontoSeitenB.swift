@@ -83,9 +83,9 @@ struct AboStatusSeiteB: View {
     }
 }
 
-// MARK: - Trinkgeld und Tap to Pay
+// MARK: - Trinkgeld (Tap to Pay raus, Domenic 08.12.2026)
 
-/// Trinkgeld auf der Zahlseite an/aus (lokal + Server, nur Inhaber ändert den Server) und Stand von Tap to Pay
+/// Trinkgeld auf der Zahlseite an/aus (lokal + Server, nur Inhaber ändert den Server)
 struct TrinkgeldTapToPayB: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var app
@@ -125,22 +125,6 @@ struct TrinkgeldTapToPayB: View {
             }
             if let fehler { FehlerZeile(text: fehler).padding(.top, 6) }
 
-            LinieB().padding(.vertical, 16)
-            UeberB("Tap to Pay")
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "wave.3.right")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Color.bText)
-                    .frame(width: 44, height: 44)
-                    .background(Color.bFlaeche, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Karte ans iPhone halten").bText(17, .semibold)
-                    Text(tapToPayText).bText(14, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
-                    Abzeichen(text: tapToPayAbzeichen.0, art: tapToPayAbzeichen.1)
-                }
-            }
-            .accessibilityElement(children: .combine)
         }
         .task {
             // Server-Stand gilt; lokal merken (Vorgabe an der Kasse)
@@ -150,18 +134,6 @@ struct TrinkgeldTapToPayB: View {
             }
             geladen = true
         }
-    }
-
-    private var tapToPayText: String {
-        if TapToPayDienst.echtVerfuegbar { return "Kunden zahlen kontaktlos mit Karte oder Handy direkt an deinem iPhone." }
-        if portal.studio?.hatTestkasse == true { return "Im Testmodus kannst du Tap to Pay ohne echtes Geld ausprobieren." }
-        return "Kommt, sobald Apple freigibt. Bis dahin nimmst du Zahlungen per Zahlungslink an."
-    }
-
-    private var tapToPayAbzeichen: (String, AbzeichenArt) {
-        if TapToPayDienst.echtVerfuegbar { return ("Eingeschaltet", .bezahlt) }
-        if portal.studio?.hatTestkasse == true { return ("Testmodus", .neutral) }
-        return ("Kommt bald", .offen)
     }
 
     private func speichern(_ an: Bool) {

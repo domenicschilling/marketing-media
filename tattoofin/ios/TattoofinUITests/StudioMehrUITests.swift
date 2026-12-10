@@ -203,6 +203,10 @@ final class StudioMehrUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1. Studio"].waitForExistence(timeout: 10) || app.staticTexts["1. STUDIO"].waitForExistence(timeout: 2))
         foto("b09-fragebogen")
         bisSichtbar(app, senden, versuche: 25)
+        // Ganz nach unten: der Knopf muss vollständig über der Reiterleiste liegen (sonst trifft der Tipp die Leiste)
+        let leiste = app.descendants(matching: .any)["reiter.zahlungen"].firstMatch
+        for _ in 0..<4 where leiste.exists && senden.frame.maxY > leiste.frame.minY - 7 { app.swipeUp(velocity: .slow) }
+        if leiste.exists { XCTAssertLessThanOrEqual(senden.frame.maxY, leiste.frame.minY - 7, "„Speichern und absenden“ liegt unter der Reiterleiste") }
         senden.tap()
         let danke = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Danke, gespeichert")).firstMatch
         // Bei sehr großer Schrift steht die Rückmeldung außerhalb des sichtbaren Bereichs: erst warten, dann suchen

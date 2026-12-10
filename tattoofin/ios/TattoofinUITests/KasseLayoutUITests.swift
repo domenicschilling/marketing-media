@@ -119,12 +119,25 @@ final class KasseLayoutUITests: XCTestCase {
         let vorUmschalten = abstand()
         anzahlung.tap()
         Thread.sleep(forTimeInterval: 0.5)
-        XCTAssertEqual(abstand(), vorUmschalten, accuracy: 0.5, "Ziffernblock springt beim Wechsel auf Anzahlung")
-        XCTAssertTrue(frei(app, erstellen), "Anzahlung: „Zahlungslink erstellen“ ist nicht sichtbar")
+        // Große Schrift: Die Zeile „Gesamtpreis (optional)“ kommt dazu, Scrollen ist dort erlaubt (Platz nur bei normaler Schrift frei)
+        if tastenPruefen { XCTAssertEqual(abstand(), vorUmschalten, accuracy: 0.5, "Ziffernblock springt beim Wechsel auf Anzahlung") }
+        if !tastenPruefen {
+            // Große Schrift (Gestaltung B, Knopf nicht angeheftet): Scrollen ist erlaubt
+            for _ in 0..<3 where !frei(app, erstellen) {
+                app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+        }
+        if tastenPruefen {
+            XCTAssertTrue(frei(app, erstellen), "Anzahlung: „Zahlungslink erstellen“ ist nicht sichtbar")
+        } else {
+            // Große Schrift: Der Knopf darf bis an die Reiterleiste reichen, muss aber sichtbar und tippbar sein
+            XCTAssertTrue(erstellen.exists && erstellen.isHittable, "Anzahlung: „Zahlungslink erstellen“ ist nicht tippbar")
+        }
         foto("\(name)-03-anzahlung")
         gesamt.tap()
         Thread.sleep(forTimeInterval: 0.5)
-        XCTAssertEqual(abstand(), vorUmschalten, accuracy: 0.5, "Ziffernblock springt beim Wechsel zurück auf Gesamtpreis")
+        if tastenPruefen { XCTAssertEqual(abstand(), vorUmschalten, accuracy: 0.5, "Ziffernblock springt beim Wechsel zurück auf Gesamtpreis") }
 
         // Löschen bis leer: wieder nichts verrutscht
         let loeschen = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Löschen")).firstMatch

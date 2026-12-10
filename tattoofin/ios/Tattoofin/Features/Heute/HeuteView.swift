@@ -5,6 +5,7 @@ import SwiftUI
 struct HeuteView: View {
     @Environment(AppState.self) private var app
     @Environment(PortalStore.self) private var portal
+    @Environment(\.dynamicTypeSize) private var schrift
     @State private var store = HeuteStore.shared
     @State private var erinnern: HeuteAntwort.Offen?
 
@@ -83,13 +84,14 @@ struct HeuteView: View {
         .bText(14, farbe: .bLeise)
         .padding(.top, 8)
 
-        // Woche
-        HStack(alignment: .bottom) {
+        // Woche (Bedienungshilfen-Größen: Balken unter die Summe, damit die Tageskürzel mitwachsen können)
+        let wocheLayout = schrift.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(alignment: .bottom))
+        wocheLayout {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Diese Woche").bText(13, .semibold, farbe: .bLeise)
-                Text(Euro.text(d?.wocheCent ?? 0)).bText(22, .bold)
+                Text(Euro.text(d?.wocheCent ?? 0)).bText(22, .bold).accessibilityLabel(Euro.gesprochen(d?.wocheCent ?? 0))
             }
-            Spacer()
+            if !schrift.isAccessibilitySize { Spacer() }
             WochenBalken(werte: d?.woche ?? Array(repeating: 0, count: 7))
         }
         .padding(.top, 12)
@@ -125,10 +127,6 @@ struct HeuteView: View {
         // Schnellknöpfe
         HStack(alignment: .top, spacing: 0) {
             SchnellKnopf(symbol: "plus", text: "Neue Zahlung", erst: true, kennung: "schnell.zahlung") { app.tab = .kasse }
-            SchnellKnopf(symbol: "wave.3.right", text: "Tap to Pay", kennung: "schnell.taptopay") {
-                app.kasseTapToPay = true
-                app.tab = .kasse
-            }
             SchnellKnopf(symbol: "ticket", text: "Gutschein", kennung: "schnell.gutschein") { app.oeffnen(.gutscheinVerkaufen, in: .gutscheine) }
             SchnellKnopf(symbol: "megaphone", text: "Werbung", kennung: "schnell.werbung") { app.tab = .werbung }
         }
@@ -143,7 +141,8 @@ struct HeuteView: View {
                         Text("Alle \(d.offenAnzahl) · \(Euro.text(d.offenCent))").bText(14, .semibold)
                         Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.bText)
                     }
-                    .frame(minHeight: 44)
+                    .padding(.vertical, 13)  // Tippfläche mind. 44 pt (DS-Audit maß mit minHeight nur die Textzeile)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("heute.alleOffen")
@@ -166,6 +165,7 @@ struct WochenBalken: View {
     let werte: [Int]
     var jetzt: Date = .now
     private let tage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
+    @Environment(\.dynamicTypeSize) private var schrift
 
     var body: some View {
         let k = DatumB.kalender
@@ -185,10 +185,11 @@ struct WochenBalken: View {
                             }
                         }
                         .frame(width: 17, height: zukunft || wert == 0 ? 5 : max(8, CGFloat(wert) / CGFloat(maxWert) * 36))
-                    Text(tage[i]).font(.system(size: 11, weight: heute ? .bold : .semibold))
-                        .foregroundStyle(heute ? Color.bText : Color.bLeise)
+                    // wächst mit der Schrift; bei Bedienungshilfen-Größen nur der erste Buchstabe (vorgelesen wird die ganze Woche)
+                    Text(schrift.isAccessibilitySize ? String(tage[i].prefix(1)) : tage[i])
+                        .bText(11, heute ? .bold : .semibold, farbe: heute ? Color.bText : Color.bLeise)
                 }
-                .frame(width: 19)
+                .frame(minWidth: 19)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -214,7 +215,7 @@ struct SchnellKnopf: View {
                     .background(erst ? Color.bGelb : Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.tfBlau, lineWidth: erst ? 2 : 1.5))
                     .background(erst ? RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.tfBlau).offset(y: 2) : nil)
-                Text(text).bText(12.5, .semibold).lineLimit(1).minimumScaleFactor(0.75)
+                Text(text).bText(12.5, .semibold).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
         }
@@ -247,14 +248,14 @@ struct OffenZeile: View {
                 HStack(spacing: 12) {
                     Initialen(name: offen.kunde, groesse: kompakt ? 38 : 42)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(offen.kunde?.leerAlsNil ?? "Ohne Namen").bText(kompakt ? 15.5 : 16, .semibold).lineLimit(1)
-                        Text(unter).bText(12.5, farbe: .bLeise).lineLimit(1)
+                        Text(offen.kunde?.leerAlsNil ?? "Ohne Namen").bText(kompakt ? 15.5 : 16, .semibold).fixedSize(horizontal: false, vertical: true)
+                        Text(unter).bText(12.5, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
                         if !kompakt {
                             if let s = DatumB.seit(offen.createdAt) {
-                                Text("Offen \(s)").bText(12.5, .semibold).lineLimit(1)
+                                Text("Offen \(s)").bText(12.5, .semibold).fixedSize(horizontal: false, vertical: true)
                             }
                             Text(offen.erinnertAm.flatMap { Datum.parse($0) }.map { "Erinnert am \(DatumB.tagKurz($0))" } ?? "Noch nicht erinnert")
-                                .bText(12.5, farbe: .bLeise).lineLimit(1)
+                                .bText(12.5, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

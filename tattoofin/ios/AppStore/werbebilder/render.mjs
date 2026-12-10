@@ -14,7 +14,8 @@ const { chromium } = createRequire(path.join(process.env.PLAYWRIGHT_DIR || path.
 
 const hier = path.dirname(fileURLToPath(import.meta.url));
 const [quelle = path.join(hier, "aufnahmen"), ziel = path.join(hier, "fertig")] = process.argv.slice(2);
-const bilder = JSON.parse(fs.readFileSync(path.join(hier, "bilder.json"), "utf8"));
+// BILDER=bilder-1-2.json für App 1.2 (Gestaltung B, ohne Theken-QR)
+const bilder = JSON.parse(fs.readFileSync(path.join(hier, process.env.BILDER || "bilder.json"), "utf8"));
 const assets = path.resolve(hier, "../../../website/public/assets");
 const b64 = (f) => fs.readFileSync(f).toString("base64");
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");

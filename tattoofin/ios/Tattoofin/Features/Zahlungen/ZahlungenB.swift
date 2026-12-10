@@ -118,7 +118,7 @@ struct ZahlungenB: View {
                 .frame(width: 36, height: 36).background(Color.bBlatt, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text("Monatsbericht \(DatumB.monatName(vormonat))").bText(15, .semibold).lineLimit(1).minimumScaleFactor(0.8)
+                Text("Monatsbericht \(DatumB.monatName(vormonat))").bText(15, .semibold).fixedSize(horizontal: false, vertical: true)
                 Text("Für die Buchhaltung").bText(12.5, farbe: .bLeise)
             }
             Spacer(minLength: 6)

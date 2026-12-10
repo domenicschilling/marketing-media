@@ -44,18 +44,26 @@ struct GelbSeite<Titel: View, Rechts: View, Kopf: View, Inhalt: View>: View {
     @ViewBuilder var kopf: () -> Kopf
     @ViewBuilder var inhalt: () -> Inhalt
 
+    @Environment(\.reiterleisteHoehe) private var reiterleiste
+
     var body: some View {
         Group {
             if scrollt {
                 ScrollView { seite }
                     .scrollBounceBehavior(.basedOnSize)
+                    // Platz für die eigene Reiterleiste (liegt als Overlay über den Reitern): sonst endet der letzte Knopf
+                    // langer Seiten unter der Leiste (Fragebogen „Speichern und absenden“)
+                    .contentMargins(.bottom, reiterleiste, for: .scrollContent)
             } else {
                 seite.frame(maxHeight: .infinity, alignment: .top)
+                    .padding(.bottom, reiterleiste)
             }
         }
         .background {
+            // Kopf-Farbe nur oben (hinter dem Kopf und beim Herunterziehen); sonst schaut sie bei kurzem Inhalt
+            // unter dem Blatt hervor (Befund TestFlight 1.2 (6), Werbung ohne Klarna)
             VStack(spacing: 0) {
-                Color.bKopf
+                Color.bKopf.frame(height: 240)
                 Color.bBlatt
             }
             .ignoresSafeArea()
@@ -357,9 +365,9 @@ struct ListenZeileB<Rechts: View>: View {
         HStack(spacing: 12) {
             Initialen(name: name, groesse: initialenGroesse, symbol: symbol)
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).bText(16, .semibold).lineLimit(1)
+                Text(name).bText(16, .semibold).fixedSize(horizontal: false, vertical: true)
                 if let unter, !unter.isEmpty {
-                    Text(unter).bText(13, farbe: .bLeise).lineLimit(2)
+                    Text(unter).bText(13, farbe: .bLeise).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -407,6 +415,7 @@ extension UeberB where Rechts == EmptyView {
 // MARK: - Segment (Anzahlung | Gesamtpreis, Alle | Offen)
 
 struct SegmentB<Wert: Hashable>: View {
+    @Environment(\.dynamicTypeSize) private var schrift
     @Binding var auswahl: Wert
     let optionen: [(wert: Wert, text: String, zahl: Int?)]
     var kennung: String = "segment"
@@ -420,7 +429,10 @@ struct SegmentB<Wert: Hashable>: View {
                     withAnimation(.easeOut(duration: 0.15)) { auswahl = o.wert }
                 } label: {
                     HStack(spacing: 7) {
-                        Text(o.text).bText(15, .semibold, farbe: an ? .bDunkelText : .bLeise).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(o.text).bText(15, .semibold, farbe: an ? .bDunkelText : .bLeise).multilineTextAlignment(.center)
+                            // Bedienungshilfen-Größen: eine Zeile, verkleinert (kein Bruch mitten im Wort wie „Anzahlu-ng“)
+                            .lineLimit(schrift.isAccessibilitySize ? 1 : nil)
+                            .minimumScaleFactor(schrift.isAccessibilitySize ? 0.4 : 1)
                         if let z = o.zahl, z > 0 {
                             Text("\(z)").bText(12, .bold, farbe: .tfBlau)
                                 .padding(.horizontal, 6).frame(minWidth: 20, minHeight: 20)
@@ -458,7 +470,7 @@ struct BetragB: View {
             .foregroundStyle(farbe)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
-            .accessibilityLabel(Euro.text(cent))
+            .accessibilityLabel(Euro.gesprochen(cent))  // „1080 Euro“ statt „1.080,00 €“ (DS-Audit: Label lesbar)
     }
 
     /// „1.080“ und „,00 €“
@@ -533,4 +545,9 @@ struct HinweisB: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.bFlaeche, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
+}
+
+extension EnvironmentValues {
+    /// Höhe der eigenen Reiterleiste über dem unteren Rand; 0 außerhalb der Reiter (Anmeldung, Blätter)
+    @Entry var reiterleisteHoehe: CGFloat = 0
 }

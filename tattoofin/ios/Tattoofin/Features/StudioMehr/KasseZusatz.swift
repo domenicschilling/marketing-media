@@ -76,6 +76,13 @@ struct GebuehrHinweis: View {
             .task(id: portal.geladenAm) {
                 if portal.geladenAm != nil { await mehr.laden(wennAelterAls: 300) }
             }
+        } else if alsInfo {
+            // Große Schrift ohne gültigen Betrag: genau so viel Platz wie die Info-Zeile (44 pt), damit nichts verrutscht
+            Color.clear.frame(maxWidth: .infinity).frame(height: 44)
+                .accessibilityHidden(true)
+                .task(id: portal.geladenAm) {
+                    if portal.geladenAm != nil { await mehr.laden(wennAelterAls: 300) }
+                }
         } else {
             voll
         }

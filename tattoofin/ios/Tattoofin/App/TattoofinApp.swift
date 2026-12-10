@@ -106,6 +106,8 @@ struct HauptView: View {
                 Tab(value: tab) {
                     ReiterStapel(tab: tab)
                         .toolbar(.hidden, for: .tabBar)
+                        // Platz für die eigene Reiterleiste: GelbSeite hält unten so viel frei (safeAreaInset kam in den Reitern nicht an)
+                        .environment(\.reiterleisteHoehe, ReiterleisteB.hoehe)
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("bildschirm.\(tab.kennung)")
                 }

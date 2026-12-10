@@ -99,6 +99,10 @@ final class DSRundgangUITests: XCTestCase {
         // 1) Kontrast an Zeilen unter bzw. direkt über der Reiterleiste (teilweise verdeckt bzw. am Rand abgeschnitten):
         //    Das Audit misst gegen die Leiste statt gegen den Hintergrund. Gescrollt sind dieselben Zeilen frei und ohne Befund.
         if b.auditType == .contrast, !tabLeiste.isEmpty, e.frame.maxY > tabLeiste.minY - 60 { return true }
+        // 6) Tageskürzel unter den Wochenbalken (Heute): wachsen nachweislich mit (AX3: 36 pt hoch statt 13 pt), das Audit meldet
+        //    trotzdem „teilweise nicht änderbar“. VoiceOver liest sie nicht einzeln, sondern die ganze Woche („Woche: Mo 0 Euro, …“).
+        let tage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So", "M", "D", "F", "S"]
+        if b.auditType == .dynamicType, tage.contains(e.label), e.frame.height > 20 { return true }
         // 3) Suchfeld „Kunde suchen“ ist das System-Suchfeld (.searchable, UIKit). Größe und Platzhalterfarbe bestimmt iOS.
         if e.elementType == .searchField { return true }
         // 5) Kennzahl-Kacheln in Zahlungen (Kennung „kpi-kachel“): Das Audit meldet dort in jeder Lage „Kontrast“, auch mit

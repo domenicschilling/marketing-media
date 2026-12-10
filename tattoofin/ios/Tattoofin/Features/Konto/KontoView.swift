@@ -2,7 +2,7 @@ import StoreKit
 import SwiftUI
 
 /// 14 Konto (Gestaltung B), erreichbar über das Kürzel oben rechts. Studio-Karte, dann Zeilen: Abo, Auszahlungen,
-/// Studioname für die Werbung, Trinkgeld und Tap to Pay, Team, Geräte, Mitteilungen und Face ID, Dein Studio, Monatsbericht,
+/// Studioname für die Werbung, Trinkgeld, Team, Geräte, Mitteilungen und Face ID, Dein Studio, Monatsbericht,
 /// Hilfe und Kontakt, Datenschutz und Impressum, (nur Admins) Admin. Unten Abmelden und Konto löschen (Apple 5.1.1(v)).
 /// Preise nur bei Apple-Abos (aus dem App Store); Studios, die über die Website zahlen, sehen keinen Preis (Apple 3.1.3).
 struct KontoView: View {
@@ -75,7 +75,7 @@ struct KontoView: View {
             }
             LinieB()
             NavigationLink { TrinkgeldTapToPayB() } label: {
-                KontoZeileB(symbol: "wave.3.right", titel: "Trinkgeld und Tap to Pay", unter: trinkgeldUnter) { Pfeil() }
+                KontoZeileB(symbol: "eurosign.circle", titel: "Trinkgeld", unter: trinkgeldUnter) { Pfeil() }
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("konto.trinkgeld")
@@ -222,14 +222,8 @@ struct KontoView: View {
     }
 
     private var trinkgeldUnter: String {
-        let tg = studio?.trinkgeld ?? Einstellungen.trinkgeldStandard
-        let ttp = TapToPayDienst.moeglich(studio: studio)
-        switch (tg, ttp) {
-        case (true, true): return "Beides eingeschaltet"
-        case (true, false): return "Trinkgeld an · Tap to Pay kommt bald"
-        case (false, true): return "Trinkgeld aus · Tap to Pay an"
-        case (false, false): return "Trinkgeld aus · Tap to Pay kommt bald"
-        }
+        // Tap to Pay ist raus (Domenic 08.12.2026)
+        (studio?.trinkgeld ?? Einstellungen.trinkgeldStandard) ? "Eingeschaltet" : "Ausgeschaltet"
     }
 
     private func laden() async {

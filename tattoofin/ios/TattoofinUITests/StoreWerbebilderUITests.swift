@@ -1,7 +1,7 @@
 import XCTest
 
 /// Rohaufnahmen für die gestalteten App-Store-Bilder (AppStore/werbebilder). Läuft gegen den lokalen Server
-/// (dev/app-lokal.mjs, Studio „Nordlicht Tattoo“, sam@nordlicht-tattoo.de, Code 123456) auf einem 6,9-Zoll-iPhone (1320 × 2868):
+/// Gestaltung B (App 1.2). (dev/app-lokal.mjs, Studio „Nordlicht Tattoo“, sam@nordlicht-tattoo.de, Code 123456) auf einem 6,9-Zoll-iPhone (1320 × 2868):
 ///   xcrun simctl status_bar <sim> override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 ///   TEST_RUNNER_TF_UI_API=http://localhost:<port> TEST_RUNNER_TF_STORE_BILDER=1 xcodebuild test-without-building … \
 ///     -only-testing:TattoofinUITests/StoreWerbebilderUITests
@@ -17,107 +17,111 @@ final class StoreWerbebilderUITests: XCTestCase {
         add(a)
     }
 
+    /// Anmelden in Gestaltung B (Test-Code vorausgefüllt), Face ID „Nicht jetzt“, Mitteilungen erlauben (für Bild 5) oder „Später“
+    private func anmelden(_ app: XCUIApplication, mitteilungen: Bool) {
+        let schicken = app.buttons["Code schicken"]
+        XCTAssertTrue(schicken.waitForExistence(timeout: 15))
+        schicken.tap()
+        let anmelden = app.buttons["Anmelden"], nichtJetzt = app.buttons["Nicht jetzt"]
+        for _ in 0..<3 where !nichtJetzt.waitForExistence(timeout: 5) {
+            if anmelden.exists, anmelden.isHittable, anmelden.isEnabled { anmelden.tap() }
+        }
+        if nichtJetzt.waitForExistence(timeout: 8) { nichtJetzt.tap() }
+        let erlauben = app.buttons["Mitteilungen erlauben"], spaeter = app.buttons["Später"]
+        if mitteilungen, erlauben.waitForExistence(timeout: 8) {
+            erlauben.tap()
+            let ok = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Erlauben"]
+            if ok.waitForExistence(timeout: 8) { ok.tap() }
+        } else if spaeter.waitForExistence(timeout: 8) {
+            spaeter.tap()
+        }
+        XCTAssertTrue(app.reiterDa(), "Nach der Anmeldung fehlt die Reiterleiste")
+    }
+
+    private func starten(_ email: String) -> XCUIApplication {
+        let env = ProcessInfo.processInfo.environment
+        XCUIDevice.shared.appearance = .light
+        let app = XCUIApplication()
+        app.launchArguments = ["-TFApiBase", env["TF_UI_API"] ?? "http://localhost:8888", "-TFTestEmail", email, "-TFTestCode", "123456",
+                               "-TFZuruecksetzen", "YES", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
+                               "-TFQRZiel", env["TF_QR_ZIEL"] ?? "https://tattoofin.de"]
+        app.launch()
+        return app
+    }
+
+    private func zurueck(_ app: XCUIApplication) {
+        let z = app.buttons["knopf.zurueck"].firstMatch
+        if z.waitForExistence(timeout: 3) { z.tap() }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Rohaufnahmen für Gestaltung B (App 1.2): Heute, Zahlungen, Klarna-Zahlung, Kasse, Link fertig, Gutscheine, Werbung,
+    /// Auszahlungen, Team. Kein Theken-QR mehr (seit 1.2 nicht in der App).
     func testRohaufnahmen() throws {
         let env = ProcessInfo.processInfo.environment
         guard env["TF_STORE_BILDER"] == "1" else { throw XCTSkip("Nur für Store-Bilder (TF_STORE_BILDER=1)") }
         continueAfterFailure = false
-        XCUIDevice.shared.appearance = .light
-        let app = XCUIApplication()
-        let api = env["TF_UI_API"] ?? "http://localhost:8888"
-        app.launchArguments = ["-TFApiBase", api, "-TFTestEmail", "sam@nordlicht-tattoo.de", "-TFZuruecksetzen", "YES",
-                               "-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
-                               // QR-Codes in den Store-Bildern zeigen auf die öffentliche Seite, nie auf localhost (Prüfschritt in render.mjs)
-                               "-TFQRZiel", env["TF_QR_ZIEL"] ?? "https://tattoofin.de"]
-        app.launch()
+        let app = starten("sam@nordlicht-tattoo.de")
+        anmelden(app, mitteilungen: true)
 
-        // Anmelden
-        let schicken = app.buttons["Code schicken"]
-        XCTAssertTrue(schicken.waitForExistence(timeout: 15))
-        schicken.tap()
-        let code = app.textFields["Code mit 6 Ziffern"]
-        XCTAssertTrue(code.waitForExistence(timeout: 10))
-        code.tap()
-        code.typeText("123456")
-        // Face ID: nicht jetzt. Mitteilungen erlauben (für den echten Sperrbildschirm, Bild 5)
-        let nichtJetzt = app.buttons["Nicht jetzt"]
-        if nichtJetzt.waitForExistence(timeout: 8) { nichtJetzt.tap() }
-        let erlauben = app.buttons["Mitteilungen erlauben"]
-        if erlauben.waitForExistence(timeout: 8) {
-            erlauben.tap()
-            let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            let ok = sb.buttons["Erlauben"]
-            if ok.waitForExistence(timeout: 8) { ok.tap() }
-        }
-        XCTAssertTrue(app.tabBars.buttons["Konto"].waitForExistence(timeout: 15))
+        // a00: Startseite Heute
+        Thread.sleep(forTimeInterval: 3)
+        foto(app, "a00-heute")
 
-        // a01: Zahlung über Klarna (Detail)
-        app.tabBars.buttons["Zahlungen"].tap()
-        let jonas = app.staticTexts["Jonas Keller"].firstMatch
+        // a04: Zahlungen, a01: Zahlung über Klarna
+        XCTAssertTrue(app.reiterWaehlen("Zahlungen"))
+        let jonas = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "zahlung.", "Jonas Keller")).firstMatch
         XCTAssertTrue(jonas.waitForExistence(timeout: 10), "Klarna-Zahlung fehlt")
-        // a04: Zahlungsliste
         foto(app, "a04-zahlungen")
         jonas.tap()
-        XCTAssertTrue(app.staticTexts["Klarna"].firstMatch.waitForExistence(timeout: 10) || app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Klarna'")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Klarna'")).firstMatch.waitForExistence(timeout: 10))
         foto(app, "a01-zahlung-klarna")
-        app.navigationBars.buttons.firstMatch.tap()
+        zurueck(app)
 
-        // a06: Auszahlungen
-        let ausz = app.buttons["auszahlungen-karte"].firstMatch  // Karte oben in Zahlungen (Abnahme G4, statt Umschalter)
-        if ausz.waitForExistence(timeout: 5) { ausz.tap(); Thread.sleep(forTimeInterval: 2); foto(app, "a06-auszahlungen") }
-
-        // a02 → a03 → a03b: EIN Vorgang (Bild 2): 150 € Anzahlung eintippen, Link erstellen, echtes Teilen-Blatt
-        app.tabBars.buttons["Kasse"].tap()
-        let anz = app.segmentedControls.buttons["Anzahlung"].firstMatch
-        if anz.waitForExistence(timeout: 5) { anz.tap() } else { app.buttons["Anzahlung"].firstMatch.tap() }
-        for t in ["1", "5", "0"] { app.buttons[t].firstMatch.tap() }
-        foto(app, "a02-kasse-betrag")
-        app.buttons["Zahlungslink erstellen"].tap()
-        let teilen = app.buttons["Teilen"]
-        XCTAssertTrue(teilen.waitForExistence(timeout: 20), "Zahlungslink nicht erstellt")
-        foto(app, "a03-zahlungslink-qr")
-        teilen.tap()
-        Thread.sleep(forTimeInterval: 3)
-        foto(app, "a03b-teilen")
-        let blattZu = app.buttons["Schließen"].firstMatch
-        if blattZu.exists { blattZu.tap() } else { app.swipeDown(velocity: .fast) }
+        // a02 → a03: EIN Vorgang: 150 € Anzahlung eintippen, Link erstellen, „Link fertig“
+        XCTAssertTrue(app.reiterWaehlen("Kasse"))
+        let anz = app.buttons["Anzahlung"].firstMatch
+        if anz.waitForExistence(timeout: 5) { anz.tap() }
+        for t in ["1", "5", "0"] { app.buttons.matching(NSPredicate(format: "label == %@", t)).firstMatch.tap() }
         Thread.sleep(forTimeInterval: 1)
-        let fertig = app.buttons["Fertig"]
-        if fertig.exists { fertig.tap() }
+        foto(app, "a02-kasse-betrag")
+        app.buttons["kasse.erstellen"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Link fertig")).firstMatch.waitForExistence(timeout: 20),
+                      "Zahlungslink nicht erstellt")
+        foto(app, "a03-link-fertig")
+        zurueck(app)
 
-        // a05: Gutscheine (Liste) und a05b: Gutschein-Detail
-        app.tabBars.buttons["Gutscheine"].tap()
+        // a05: Gutscheine, a05b: Gutschein-Detail
+        XCTAssertTrue(app.reiterWaehlen("Gutscheine"))
         Thread.sleep(forTimeInterval: 2)
         foto(app, "a05-gutscheine")
         let greta = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Greta Hansen'")).firstMatch
         if greta.waitForExistence(timeout: 5) {
-            if !greta.isHittable { app.swipeUp(velocity: .slow) }
+            for _ in 0..<4 where !greta.isHittable { app.swipeUp(velocity: .slow) }
             greta.tap()
             foto(app, "a05b-gutschein-detail")
-            app.navigationBars.buttons.firstMatch.tap()
+            zurueck(app)
         }
 
-        // a07: Werbung
-        app.tabBars.buttons["Werbung"].tap()
-        Thread.sleep(forTimeInterval: 5)
+        // a07: Werbung (Beiträge fertig gezeichnet)
+        XCTAssertTrue(app.reiterWaehlen("Werbung"))
+        let laedt = app.descendants(matching: .any)["werbung.beitraege.laedt"]
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: laedt)], timeout: 30)
         foto(app, "a07-werbung")
 
-        // a08: Theken-QR (Vollbild aus der Kasse)
-        app.tabBars.buttons["Kasse"].tap()
-        let theke = app.buttons["Theken-QR"].firstMatch
-        if theke.waitForExistence(timeout: 5) {
-            theke.tap()
-            Thread.sleep(forTimeInterval: 2)
-            foto(app, "a08-zahlseite-qr")
-            let zu = app.buttons["Schließen"].firstMatch
-            if zu.exists { zu.tap() } else { app.swipeDown(velocity: .fast) }
+        // a06: Auszahlungen, a09: Team (Konto)
+        XCTAssertTrue(app.reiterWaehlen("Heute"))
+        XCTAssertTrue(app.kontoOeffnen())
+        for (kennung, name) in [("konto.auszahlungen", "a06-auszahlungen"), ("konto.team", "a09-team")] {
+            let z = app.buttons[kennung].firstMatch
+            for _ in 0..<6 where !(z.exists && z.isHittable) { app.swipeUp(velocity: .slow) }
+            if z.exists {
+                z.tap()
+                Thread.sleep(forTimeInterval: 2)
+                foto(app, name)
+                zurueck(app)
+            }
         }
-
-        // a09: Team-Adressen
-        app.tabBars.buttons["Konto"].tap()
-        Thread.sleep(forTimeInterval: 2)
-        let team = app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Team-Adressen'")).firstMatch
-        for _ in 0..<5 where !(team.exists && team.isHittable) { app.swipeUp(velocity: .slow) }
-        if team.exists { team.tap(); Thread.sleep(forTimeInterval: 2); foto(app, "a09-team") }
 
         // a10: echter Sperrbildschirm mit der Mitteilung des Servers (Bild 5). Das Lauf-Skript schickt sie per `xcrun simctl push`,
         // sobald die Marker-Datei TF_PUSH_MARKER existiert, und legt danach <marker>.gesendet an.
@@ -127,8 +131,7 @@ final class StoreWerbebilderUITests: XCTestCase {
             FileManager.default.createFile(atPath: marker, contents: Data("bereit".utf8))
             let gesendet = marker + ".gesendet"
             for _ in 0..<60 where !FileManager.default.fileExists(atPath: gesendet) { Thread.sleep(forTimeInterval: 1) }
-            Thread.sleep(forTimeInterval: 6)  // Banner abwarten
-            // Mitteilungszentrale von oben links herunterziehen (sieht aus wie der Sperrbildschirm, mit Uhrzeit und Mitteilung)
+            Thread.sleep(forTimeInterval: 6)
             let sb = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             let oben = sb.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.003))
             oben.press(forDuration: 0.1, thenDragTo: sb.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.75)))
@@ -137,29 +140,15 @@ final class StoreWerbebilderUITests: XCTestCase {
         }
     }
 
-    /// Bild 7 „Dein Team kassiert mit“: Kasse, angemeldet als Team-Adresse (kai@nordlicht-tattoo.de), Betrag eingetippt.
-    /// Läuft mit TF_STORE_BILDER=1 nach testRohaufnahmen (eigener App-Start, eigene Anmeldung).
+    /// Bild „Dein Team kassiert mit“: Kasse, angemeldet als Team-Adresse (kai@nordlicht-tattoo.de), Betrag eingetippt.
     func testTeamKasse() throws {
         let env = ProcessInfo.processInfo.environment
         guard env["TF_STORE_BILDER"] == "1" else { throw XCTSkip("Nur für Store-Bilder (TF_STORE_BILDER=1)") }
         continueAfterFailure = false
-        XCUIDevice.shared.appearance = .light
-        let app = XCUIApplication()
-        app.launchArguments = ["-TFApiBase", env["TF_UI_API"] ?? "http://localhost:8888", "-TFTestEmail", "kai@nordlicht-tattoo.de",
-                               "-TFZuruecksetzen", "YES", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
-                               "-TFQRZiel", env["TF_QR_ZIEL"] ?? "https://tattoofin.de"]
-        app.launch()
-        let schicken = app.buttons["Code schicken"]
-        XCTAssertTrue(schicken.waitForExistence(timeout: 15))
-        schicken.tap()
-        let code = app.textFields["Code mit 6 Ziffern"]
-        XCTAssertTrue(code.waitForExistence(timeout: 10))
-        code.tap()
-        code.typeText("123456")
-        for t in ["Nicht jetzt", "Später"] { let b = app.buttons[t]; if b.waitForExistence(timeout: 6) { b.tap() } }
-        XCTAssertTrue(app.tabBars.buttons["Kasse"].waitForExistence(timeout: 15), "Team-Anmeldung ohne Tabs")
-        app.tabBars.buttons["Kasse"].tap()
-        for t in ["3", "8", "0"] { app.buttons[t].firstMatch.tap() }
+        let app = starten("kai@nordlicht-tattoo.de")
+        anmelden(app, mitteilungen: false)
+        XCTAssertTrue(app.reiterWaehlen("Kasse"))
+        for t in ["3", "8", "0"] { app.buttons.matching(NSPredicate(format: "label == %@", t)).firstMatch.tap() }
         foto(app, "a11-team-kasse")
     }
 

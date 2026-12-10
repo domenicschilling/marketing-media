@@ -146,23 +146,27 @@ final class ParitaetRundgangUITests: XCTestCase {
         anmelden(app)
 
         // Heute: Einrichtungs-Checkliste (1.1 stand sie in der Kasse)
+        // Die Zeile steht nur, solange etwas offen ist. Seit 1.2 zählt der Theken-QR nicht mehr; das Beispielstudio ist damit
+        // fertig eingerichtet und die Zeile fehlt zu Recht. Steht sie da, muss sie sich öffnen lassen.
         let einrichtung = app.buttons["heute.einrichtung"]
-        XCTAssertTrue(einrichtung.waitForExistence(timeout: 15), "Checkliste fehlt")
-        foto("heute-einrichtung")
-        einrichtung.tap()
-        XCTAssertTrue(etwas(app, "Fragebogen").waitForExistence(timeout: 5), "Checkliste ohne Fragebogen")
-        foto("heute-checkliste-offen")
-        // Knopf „Lesen“ öffnet die rechtliche Lage direkt (in der Checkliste)
-        let lesen = app.buttons["Lesen"].firstMatch
-        if lesen.waitForExistence(timeout: 3) {
-            bisSichtbar(app, lesen)
-            lesen.tap()
-            XCTAssertTrue(app.buttons["recht-lesen"].waitForExistence(timeout: 10), "„Lesen“ öffnet die rechtliche Lage nicht")
-            foto("heute-checkliste-recht")
-            zurueck(app)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "eingegangen")).firstMatch.waitForExistence(timeout: 15), "Heute lädt nicht")
+        if einrichtung.waitForExistence(timeout: 5) {
+            foto("heute-einrichtung")
+            einrichtung.tap()
+            XCTAssertTrue(etwas(app, "Fragebogen").waitForExistence(timeout: 5), "Checkliste ohne Fragebogen")
+            foto("heute-checkliste-offen")
+            // Knopf „Lesen“ öffnet die rechtliche Lage direkt (in der Checkliste)
+            let lesen = app.buttons["Lesen"].firstMatch
+            if lesen.waitForExistence(timeout: 3) {
+                bisSichtbar(app, lesen)
+                lesen.tap()
+                XCTAssertTrue(app.buttons["recht-lesen"].waitForExistence(timeout: 10), "„Lesen“ öffnet die rechtliche Lage nicht")
+                foto("heute-checkliste-recht")
+                zurueck(app)
+            }
+            app.buttons["Fertig"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 1)
         }
-        app.buttons["Fertig"].firstMatch.tap()
-        Thread.sleep(forTimeInterval: 1)
 
         // Kasse
         XCTAssertTrue(app.reiterWaehlen("Kasse"), "Reiter Kasse öffnet nicht")

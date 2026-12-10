@@ -64,4 +64,35 @@ final class WerbungBeitraegeUITests: XCTestCase {
             foto(String(format: "%02d-alle", i))
         }
     }
+
+    /// Studio ohne Klarna (Befund TestFlight 1.2 (6)): kein leerer Reiter, sondern Link zur Zahlseite zum Teilen;
+    /// das Blatt reicht bis unten (kein Kopf-Streifen unter der Karte). Dunkelmodus wie auf Domenics iPhone.
+    func testOhneKlarnaZahlseite() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        let api = ProcessInfo.processInfo.environment["TF_UI_API"] ?? "http://localhost:8888"
+        app.launchArguments = ["-TFApiBase", api, "-TFTestEmail", "ohne@beispiel.test", "-TFTestCode", "123456",
+                               "-TFZuruecksetzen", "YES", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE",
+                               "-AppleInterfaceStyle", "Dark"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Code schicken"].waitForExistence(timeout: 15))
+        app.buttons["Code schicken"].tap()
+        let anmelden = app.buttons["Anmelden"], nichtJetzt = app.buttons["Nicht jetzt"]
+        for _ in 0..<3 where !nichtJetzt.waitForExistence(timeout: 5) {
+            if anmelden.exists, anmelden.isHittable, anmelden.isEnabled { anmelden.tap() }
+        }
+        XCTAssertTrue(nichtJetzt.waitForExistence(timeout: 10), "Face-ID-Seite fehlt")
+        nichtJetzt.tap()
+        XCTAssertTrue(app.buttons["Später"].waitForExistence(timeout: 10))
+        app.buttons["Später"].tap()
+        XCTAssertTrue(app.reiterDa())
+        XCTAssertTrue(app.reiterWaehlen("Werbung"))
+        let teilen = app.buttons["werbung.zahlseite.teilen"]
+        XCTAssertTrue(teilen.waitForExistence(timeout: 15), "Ohne Klarna: „Link teilen“ fehlt")
+        XCTAssertTrue(app.buttons["werbung.zahlseite.kopieren"].exists, "Ohne Klarna: „Kopieren“ fehlt")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'QR-Code'")).firstMatch.exists,
+                       "Ohne Klarna: Text verspricht einen QR-Code, den es nicht gibt")
+        sleep(1)
+        foto("10-ohne-klarna-dunkel")
+    }
 }
