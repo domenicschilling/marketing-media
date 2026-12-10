@@ -11,7 +11,7 @@ enum WerbungTexte {
 
     // Kopf
     static let einleitung = "Dein QR-Code für die Theke."
-    static let ohneKlarnaTitel = "Werbevideo und fertige Beiträge"
+    static let ohneKlarnaTitel = "Gut zu wissen"
     static let ohneKlarnaText = "Die bekommst du, sobald Klarna bei dir fest freigeschaltet ist. Fragen? Schreib unserem Team."
     static let hilfeWhatsApp = "Hilfe per WhatsApp"
     // Sprungleiste oben

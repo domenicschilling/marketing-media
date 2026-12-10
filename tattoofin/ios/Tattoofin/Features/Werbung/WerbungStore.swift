@@ -90,9 +90,11 @@ final class WerbungStore {
         guard let start else { return nil }
         return StartCheckpunkte.punkte(studio: studio, start: start.studio, hatZahlungen: hatZahlungen, istInhaber: istInhaber)
     }
-    /// Druckvorlagen sagen „Ratenzahlung möglich*“ → nur mit Klarna (wie der Server)
+    /// Creatives (Reel, Beiträge, Druck) immer zeigen, sobald Werbe-Daten da sind (Domenic 10.12.2026: „die creatives sollen
+    /// immer bei werbung angezeigt werden“). Klarna-Pflichtsatz bleibt an den Creatives.
+    var creativesZeigen: Bool { werbung != nil || start != nil || startServer != nil }
+    /// Druckvorlagen (seit 10.12.2026 für alle Studios, Server liefert sie immer)
     var druckMaterial: [DruckMaterial] {
-        guard klarnaMaterial else { return [] }
         return (werbung?.materialLinks ?? start?.materialLinks ?? []).filter { !$0.url.isEmpty }
     }
     var videoText: String { werbung?.video?.text ?? WerbungRegeln.Werbevideo.text }

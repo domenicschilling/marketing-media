@@ -83,13 +83,63 @@ struct KontoKnopf: View {
     @Environment(AppState.self) private var app
     @Environment(PortalStore.self) private var portal
 
+    private var wechsel: StudioWechselStore { StudioWechselStore.shared }
+
+    private var avatar: some View {
+        StudioAvatar(name: portal.studio?.name ?? app.sitzung?.firma ?? "Tattoofin")
+            .overlay {
+                if wechsel.wechseltZu != nil {
+                    Circle().fill(.black.opacity(0.45))
+                    ProgressView().tint(.white)
+                }
+            }
+    }
+
     var body: some View {
-        Button { app.oeffnen(.konto) } label: {
-            StudioAvatar(name: portal.studio?.name ?? app.sitzung?.firma ?? "Tattoofin")
+        // Wechsel oben rechts am Konto-Knopf (Domenic 10.12.2026): nur bei mehreren Studios derselben Adresse
+        if wechsel.mehrere {
+            Menu {
+                Section("Deine Studios") {
+                    ForEach(wechsel.studios) { s in
+                        Button {
+                            Task { await app.studioWechseln(zu: s) }
+                        } label: {
+                            if s.id == app.sitzung?.studioId {
+                                Label(titel(s), systemImage: "checkmark")
+                            } else {
+                                Text(titel(s))
+                            }
+                        }
+                        .accessibilityIdentifier("wechsel.\(s.id)")
+                    }
+                }
+                Section {
+                    Button { app.oeffnen(.konto) } label: { Label("Konto", systemImage: "person.crop.circle") }
+                        .accessibilityIdentifier("wechsel.konto")
+                }
+            } label: {
+                avatar
+            }
+            .disabled(wechsel.wechseltZu != nil)
+            .accessibilityLabel("Konto und Studio wechseln")
+            .accessibilityIdentifier("knopf.konto")
+            .alert("Wechsel hat nicht geklappt", isPresented: Binding(get: { wechsel.fehler != nil }, set: { if !$0 { wechsel.fehler = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(wechsel.fehler ?? "")
+            }
+        } else {
+            Button { app.oeffnen(.konto) } label: { avatar }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Konto")
+                .accessibilityIdentifier("knopf.konto")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Konto")
-        .accessibilityIdentifier("knopf.konto")
+    }
+
+    private func titel(_ s: StudioWahl) -> String {
+        let f = s.firma ?? "Studio"
+        if let o = s.ort, !o.isEmpty, !f.localizedCaseInsensitiveContains(o) { return "\(f) · \(o)" }
+        return f
     }
 }
 

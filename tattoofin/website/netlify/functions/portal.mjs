@@ -235,7 +235,7 @@ export default handler(async (req, context) => {
       },
       ratenText: ratenWhatsapp({ vorname: "[Name]", projekt: "[Motiv]", betrag: "[Betrag]", link: "[Zahlungslink]", firma: s.firma, klarna: klarnaFuer(s) }),
       // Druckvorlagen sagen „Ratenzahlung möglich*“ → nur bei Klarna dauerhaft (gleiche Regel wie GET /api/app/werbung, _lib/werbung.mjs)
-      materialLinks: werbungMitKlarna(s) ? materialLinks(s) : [],
+      materialLinks: materialLinks(s),  // seit 10.12.2026 für alle Studios (Creatives immer)
       config: { provisionProzent: provisionSatz(s), ustProzent: CFG.ustProzent, rechtVersion: CFG.rechtVersion, ruecklastGebuehrCent: CFG.ruecklastGebuehrCent, garantieTage: CFG.garantieTage, minBetragCent: CFG.minBetragCent, maxBetragCent: CFG.maxBetragCent },
     });
   }
