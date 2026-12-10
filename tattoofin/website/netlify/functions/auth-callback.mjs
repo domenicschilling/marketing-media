@@ -32,7 +32,7 @@ export default async (req) => {
     return abgelaufen(token);
   }
   await einmalVerbrauchen(p);
-  return weiter(ziel(next), { "Set-Cookie": sessionCookie(s, p.em) });
+  return weiter(ziel(next), { "Set-Cookie": sessionCookie(s) });
 };
 
 export const config = { path: "/api/auth" };

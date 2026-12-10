@@ -3,7 +3,6 @@
 //                                                     Einladung mit Gratismonat, sonst die alte Geschenk-Einladung
 //   POST /api/vorschau/gratismonat { email, stufe }  → Zeit vorspulen für ein Gratismonat-Studio: stufe "bald" (Ende in 6 Tagen) oder "vorbei"
 //                                                     (Ende gestern), dann die tägliche Aufgabe → Erinnerungs- bzw. Ablauf-Mail im Vorschau-Postfach
-//   POST /api/vorschau/zwei-studios { email }      → zwei Test-Studios (München, Landshut) mit derselben Adresse, für den Studio-Wechsel (10.12.2026)
 //   GET  /api/vorschau/mails                      → Vorschau-Postfach (alle E-Mails, die verschickt worden wären)
 // Auf tattoofin.de immer 404.
 import { CFG } from "./_lib/config.mjs";
@@ -12,7 +11,6 @@ import { store, studioBy, saveStudio } from "./_lib/store.mjs";
 import { GRATIS_MONATE, istGratismonat, berlinTag, berlinMitternacht } from "./_lib/config.mjs";
 import { gratismonatJobs } from "./_lib/domain.mjs";
 import { randomBytes } from "node:crypto";
-import { studiosPerEmail } from "./_lib/store.mjs";
 
 export default handler(async (req) => {
   if (!CFG.vorschau) return new Response("Nicht gefunden", { status: 404 });
@@ -39,21 +37,6 @@ export default handler(async (req) => {
     s.gratismonat = { ...s.gratismonat, bisTag, ende: new Date(berlinMitternacht(danach)).toISOString(), ...(b.stufe === "vorbei" ? {} : { erinnertAm: null, abgelaufenAm: null }) };
     await saveStudio(s);
     return json({ ok: true, bisTag, jobs: await gratismonatJobs() });
-  }
-  if (teil === "zwei-studios" && req.method === "POST") {
-    const email = clean((await body(req)).email, 160).toLowerCase();
-    if (!isEmail(email)) return fail("E-Mail angeben.");
-    const da = await studiosPerEmail(email);
-    const out = [];
-    for (const [ort, plz] of [["München", "80331"], ["Landshut", "84028"]]) {
-      const firma = "TEST Studio " + ort;
-      const s = da.find((x) => x.firma === firma) || { id: "st_" + randomBytes(9).toString("base64url").replace(/[-_]/g, "x").slice(0, 12), createdAt: now() };
-      Object.assign(s, { firma, inhaber: "Test Inhaber", email, slug: "test-" + ort.toLowerCase().replace("ü", "ue") + "-" + s.id.slice(3, 7).toLowerCase(), strasse: "Teststraße 1", plz, ort, land: "DE",
-        modell: "kauf", paket: "monatlich", zahlart: "abo", status: "live", goLiveAt: s.goLiveAt || now(), teamEmails: [], vorschau: true,
-        stripe: { accountId: "acct_vorschau_" + s.id.slice(3), chargesEnabled: true, payoutsEnabled: true, detailsSubmitted: true, kontoTyp: "standard" } });
-      await saveStudio(s); out.push({ id: s.id, firma });
-    }
-    return json({ ok: true, studios: out, login: `${CFG.siteUrl}/login.html` });
   }
   if (teil === "mails" && req.method === "GET") {
     const keys = (await store.list("mail/")).slice(-40).reverse();

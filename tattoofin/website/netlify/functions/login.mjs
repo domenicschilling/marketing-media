@@ -28,7 +28,7 @@ export default handler(async (req, context) => {
     const s = p && (await getStudio(p.sid));
     if (!ipOk || !s || !s.email) return antwort();
     if (!(await zaehleVersuch(`rl/login-neu/${hash(s.id)}`, 3, 15 * 60e3))) return antwort({ an: maskiert(s.email), gedrosselt: true });
-    const ok = await notify(s, mails.login(s, { url: loginLink(s.id, undefined, s.email), stunden: LOGIN_STUNDEN }));
+    const ok = await notify(s, mails.login(s, { url: loginLink(s.id), stunden: LOGIN_STUNDEN }));
     return antwort({ an: maskiert(s.email), gesendet: ok === true });
   }
 
@@ -40,7 +40,7 @@ export default handler(async (req, context) => {
   // Link geht an die eingegebene Adresse (Hauptadresse oder hinterlegte Team-Adresse – beides passt laut studiosPerEmail)
   for (const s of (await studiosPerEmail(email)).filter(AKTIV).slice(0, 3)) {
     const an = normEmail(s.email) === normEmail(email) ? undefined : (s.teamEmails || []).find((t) => normEmail(t) === normEmail(email));
-    await notify(s, mails.login(s, { url: loginLink(s.id, undefined, email), stunden: LOGIN_STUNDEN }), an);
+    await notify(s, mails.login(s, { url: loginLink(s.id), stunden: LOGIN_STUNDEN }), an);
   }
   return antwort();
 });
