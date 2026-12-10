@@ -58,33 +58,35 @@ export function materialLinks(s) {
 // Klarna-/Raten-Material für dieses Studio? (gleiche Regel wie data-klarna-dauer im Dashboard)
 export const werbungMitKlarna = (s) => Boolean(klarnaDauerhaft(s));
 
+// Seit 10.12.2026 (Domenic: „die creatives sollen immer bei werbung angezeigt werden“): Video, Beiträge und Druckvorlagen für
+// JEDES Studio, mit Klarna-Pflichtsatz. „klarna“ sagt weiter, ob das Studio Klarna dauerhaft hat (App zeigt dann keinen Hinweis).
 export function werbungFuer(s) {
   const klarna = werbungMitKlarna(s);
   const k = { firma: s.firma, ort: s.ort || "", zahlseite: zahlseite(s) };
   const abs = (p) => CFG.siteUrl + p;
-  const beitraege = klarna ? W.vorlagen(K).map((v) => ({
+  const beitraege = W.vorlagen(K).map((v) => ({
     id: v.id, titel: v.titel, format: v.format, art: v.art, wofuer: v.wofuer, seiten: v.seiten,
     // kopieren: text = ganzer Posting-Text, link = nur der Link (Link-Sticker), sticker = Text für den Fragen-Sticker
     kopieren: v.kopieren || "text", text: v.text(k),
     breite: 1080, hoehe: v.art === "story" ? 1920 : 1350,
-  })) : [];
+  }));
   return {
     klarna,
     // klein, aber lesbar, überall in der App, wo Raten vorkommt (Video, Beiträge, Druckmaterial)
-    fussnote: klarna ? PFLICHTSATZ : null,
+    fussnote: PFLICHTSATZ,
     studio: { firma: s.firma, ort: s.ort || "", zahlseite: k.zahlseite },
     zahlseite: k.zahlseite,
     hashtags: W.hashtags(k),
     // Werbevideo: sagt „in Raten“ → nur mit Klarna. OFFEN (Entscheidung Domenic bis 20.11.2026): Die Raten-Aussage im Video
     // („Bei uns geht das ganz bequem in Raten.“) ist nicht der freigegebene Wortlaut (klarna-texte.js AUSSAGE) → Video neu schneiden,
     // ab dem Stichtag ausblenden oder ausdrücklich so lassen.
-    video: klarna ? {
+    video: {
       formate: W.VIDEO.formate.map((f) => ({ id: f.id, titel: f.titel, url: abs(f.datei), cover: abs(f.cover), breite: f.breite, hoehe: f.hoehe, dauer: f.dauer, dateiname: W.VIDEO.dateiname(f.id) })),
       text: W.videoText(K),
-    } : null,
+    },
     beitraege,
     // Druckvorlagen sagen „Ratenzahlung möglich*“ → nur mit Klarna
-    materialLinks: klarna ? materialLinks(s) : [],
+    materialLinks: materialLinks(s),
     soGehts: {
       url: abs(SO_GEHTS.hoch.pfad), poster: abs(SO_GEHTS.hoch.poster), breite: SO_GEHTS.hoch.breite, hoehe: SO_GEHTS.hoch.hoehe,
       quer: { url: abs(SO_GEHTS.quer.pfad), poster: abs(SO_GEHTS.quer.poster), breite: SO_GEHTS.quer.breite, hoehe: SO_GEHTS.quer.hoehe },

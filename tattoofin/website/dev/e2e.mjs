@@ -1089,13 +1089,13 @@ try {
   await pA.waitForSelector(".chip.ok");
   check(mailsAn("domenicschilling@gmail.com").some((m) => m.subject.includes("Extra angefragt")), "Extra angefragt → interne Meldung, keine Abrechnung");
   check((await api(pA, "/api/portal/checkliste", { method: "POST", body: { punkt: "theke", erledigt: true } })).data.checkliste?.theke, "Checklisten-Punkt gespeichert");
-  // Druckvorlagen sagen „Ratenzahlung möglich*“ → bei Risikofrei (Klarna nicht dauerhaft) keine Liste und keine Karte „Zum Ausdrucken“
+  // Seit 10.12.2026 (Domenic: Creatives immer): Druckvorlagen auch bei Risikofrei (Klarna nicht dauerhaft), mit Pflichtsatz
   await pA.goto(BASE + "/app.html#werbung");
   await pA.waitForFunction(() => (document.getElementById("zs-url").value || "").includes("/zahlen/"), null, { timeout: 15000 });
-  check(await pA.evaluate(() => document.getElementById("mat-karte").classList.contains("hidden") && !document.querySelector("#mat a")), "Dashboard Risikofrei: Karte „Zum Ausdrucken“ ausgeblendet (keine Druckvorlagen mit Raten-Aussage)");
+  check(await pA.evaluate(() => !document.getElementById("mat-karte").classList.contains("hidden") && document.querySelectorAll("#mat a").length >= 1), "Dashboard Risikofrei: Karte „Zum Ausdrucken“ sichtbar (Creatives immer)");
   await pA.goto(BASE + "/portal.html");
   await pA.waitForFunction(() => (document.getElementById("zs-url").value || "").includes("/zahlen/"), null, { timeout: 15000 });
-  check(await pA.evaluate(() => document.getElementById("mat-karte").classList.contains("hidden")), "Portal Risikofrei: Bereich „Studio Kit“ ausgeblendet");
+  check(await pA.evaluate(() => !document.getElementById("mat-karte").classList.contains("hidden")), "Portal Risikofrei: Bereich „Studio Kit“ sichtbar (Creatives immer)");
 
   // ---------------------------------------------------------------- Kündigung, Garantie, Sicherheit
   console.log("Kündigung & Rücknahme, Garantie");
