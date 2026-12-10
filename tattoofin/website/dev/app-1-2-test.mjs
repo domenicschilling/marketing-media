@@ -47,7 +47,7 @@ const studio = async (id, firma, extra = {}) => {
   await saveStudio(s);
   const inhaber = (await geraetAnlegen(s, { email: s.email, rolle: "inhaber", platform: "ios", name: "iPhone Inhaber" })).token;
   const team = (await geraetAnlegen(s, { email: `team@${id}.test`, rolle: "team", platform: "ios", name: "iPhone Team" })).token;
-  return { s, id, inhaber, team, cookie: sessionCookie(s).split(";")[0] };
+  return { s, id, inhaber, team, cookie: sessionCookie(s, { inhaber: true }).split(";")[0] };
 };
 const link = async (st, body) => call("POST", "/api/portal/zahlung", { token: st.inhaber, body: { betrag: "100", kunde: "Mia Muster", email: "mia@kunde.test", beschreibung: "Rose Unterarm", ...body } });
 const letzteSitzung = async () => Object.values((await mockState()).sessions).at(-1);

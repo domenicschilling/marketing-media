@@ -30,6 +30,8 @@
 //                                          Stripe, Mail oder Hersteller-Link (Bestellen = nur „angefordert“ vermerkt, pruefung: true).
 //   POST   /api/portal/checkliste          { punkt, erledigt } Einrichtungs-Checkliste (manuelle Punkte)
 //   POST   /api/portal/abmelden            Auf allen Geräten abmelden (Sitzungsversion hochzählen)
+//   GET    /api/portal/studios             Studios der angemeldeten Adresse (Studio-Wechsel, seit 23.11.2026; nur Web, Adress-Sitzung)
+//   POST   /api/portal/studio-wechseln     { studioId } aktives Studio wechseln: neues Sitzungs-Cookie, ohne neue Login-Mail
 //   POST   /api/portal/zahlung { art: "gutschein", betrag, kunde (Käufer), email (Pflicht), empfaenger?, nachricht? }  Gutschein-Zahlungslink
 //   POST   /api/portal/gutschein/:id/einloesen   { notiz? } Gutschein als eingelöst markieren
 //   DELETE /api/portal/gutschein/:id/einloesen   Einlösung zurücknehmen (Versehen)
@@ -47,13 +49,17 @@
 // recht (Bestätigung mit Namen), fragebogen (lesen und senden). Checkliste, Nachweis, Zahlungen, Gutscheine: auch Team.
 // aufsteller und aufsteller-pruefen antworten für die App 410 (_lib/werbung.mjs AUFSTELLER_ENTFALLEN), auch für das Team. Ausnahme bis Apple 1.0
 // freigegeben hat: Prüf-Studios (Team dort 403 nur_inhaber wie früher).
+// Im Browser (Cookie) seit 10.12.2026 (Entscheidung Domenic) dieselben Grenzen fürs Team: WEB_NUR_INHABER (_lib/auth.mjs) = die Team-Sperren der
+// App plus die Bereiche, die die App gar nicht hat (Stripe-Bausteine/Auszahlungskonto, Rechnungen, Umstellung, Erstattung, Extras, Weiter).
+// Team → 403 nur_inhaber, ältere Sitzung ohne Adresse in einem Studio mit Team-Adressen → 403 neu_einloggen. GET /api/portal liefert „rolle“.
 // Mandantentrennung: Jede Abfrage nutzt ausschließlich das Studio aus dem Session-Cookie bzw. App-Token; Zahlungen werden
 // über zahlung/<studioId>/<id> gelesen, fremde IDs ergeben immer 404.
 import { CFG, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse, aboGesperrt, ZUGANG_GESPERRT_TEXT } from "./_lib/config.mjs";
 import { sperreOeffentlich } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, id, now, handler, isEmail, parseBetrag, clientIp, euro } from "./_lib/util.mjs";
 import { saveStudio, zahlungenVon, getZahlung, saveZahlung, abrechnungenVon, getLeistung, store, log } from "./_lib/store.mjs";
-import { currentStudio, clearCookie, appZugangGesperrt } from "./_lib/auth.mjs";
+import { currentStudio, clearCookie, appZugangGesperrt, sessionCookie, webRolle, WEB_NUR_INHABER, inhaberSperre } from "./_lib/auth.mjs";
+import { studiosFuerWechsel, wechselZiel } from "./_lib/studio-wechsel.mjs";
 import { geraeteWiderrufen } from "./_lib/app-geraete.mjs";
 import { stripe, dashboardLink, accountSession, ensureConnectedAccount } from "./_lib/stripe.mjs";
 import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, gratisWeiterCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen, gesamtCent } from "./_lib/domain.mjs";
@@ -109,7 +115,8 @@ const CHECK_MANUELL = ["app", "werbung", "theke"];
 import { mails } from "./_lib/emails.mjs";
 
 // Mit App-Token gesperrte Bereiche (nur im Dashboard)
-const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "extra", "weiter"];
+// erstattung seit App 1.2 auch in der App (nur Inhaber); studios/studio-wechseln nur im Browser (App: /api/app/studios …)
+const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "extra", "weiter", "studios", "studio-wechseln"];
 // Mit App-Token einer Team-Adresse gesperrt (nur der Inhaber darf das; im Web gilt das Cookie wie bisher)
 const NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "recht", "fragebogen", "adresse", "erstattung"];
 
@@ -195,6 +202,10 @@ export default handler(async (req, context) => {
   if (aboGesperrt(s) && !s._ansicht && !SPERRE_OFFEN(bereich, sub, url.pathname.split("/").filter(Boolean).pop(), req.method)) return json(sperrAntwort(s), 403);
   if (s._app && (NUR_WEB.includes(bereich) || (bereich === "kuendigung" && req.method === "DELETE"))) return json({ error: "Das geht nur im Dashboard.", code: "nur_web" }, 403);
   if (s._app && s._app.rolle !== "inhaber" && NUR_INHABER.includes(bereich)) return json({ error: "Das kann nur der Inhaber.", code: "nur_inhaber" }, 403);
+  // Browser (seit 10.12.2026, Entscheidung Domenic): Team-Adressen dürfen dasselbe wie in der App, also kein Kündigen, kein Paket- oder
+  // Vertragswechsel, kein Auszahlungskonto (Stripe-Bausteine, Stripe-Dashboard), keine Inhaber-Einstellungen, keine Erstattungen.
+  const rolle = webRolle(s);
+  if (!s._app && WEB_NUR_INHABER.includes(bereich)) { const sp = inhaberSperre(s); if (sp) return json(sp.body, sp.status); }
   // Admin-Ansicht („Dashboard ansehen“): nur lesen. Keine Änderungen, kein Geld bewegen, nichts an Kunden schicken.
   if (s._ansicht) {
     if (bereich === "stripe-session") return json({ modus: "ansicht", hinweis: "In der Admin-Ansicht werden die Stripe-Bausteine nicht geladen (sie würden echte Änderungen am Konto des Studios erlauben). Den Stripe-Status siehst du oben und im Admin." });
@@ -212,7 +223,9 @@ export default handler(async (req, context) => {
       adminAnsicht: s._ansicht ? { admin: s._ansicht.admin, aboSperre: aboGesperrt(s) ? sperreOeffentlich(s) : null } : null,
       studio: oeffentlich(s), zahlungen: zahlungen.map(fuerStudio), abrechnungen: await abrechnungenVon(s.id),
       // Extras mit Preisen nicht in der App (Apple 3.1.1/3.1.3)
-      extras: s._app ? [] : EXTRAS,
+      extras: s._app || !["inhaber", "ansicht"].includes(rolle) ? [] : EXTRAS,
+      // Rolle der Sitzung (Oberfläche blendet für das Team Inhaber-Bereiche aus; der Server sperrt sie ohnehin)
+      rolle,
       kpis: {
         umsatzMonatCent: imMonat.reduce((a, z) => a + gesamtCent(z), 0), zahlungenMonat: imMonat.length,
         provisionMonatBruttoCent: imMonat.reduce((a, z) => a + provisionVerdient(z), 0),
@@ -512,7 +525,7 @@ export default handler(async (req, context) => {
   if (bereich === "aufsteller" && req.method === "POST") {
     const b = await body(req);
     // Datenschutz: ein früher hochgeladenes Logo lässt sich weiter löschen (nur im Dashboard bzw. vom Inhaber)
-    if (b.logo === null && (!s._app || s._app.rolle === "inhaber")) {
+    if (b.logo === null && rolle === "inhaber") {
       await aufstellerLogoLoeschen(s, s._app ? "app" : "web");
       if (!s._app) return json({ ok: true, logoGeloescht: true });
     }
@@ -592,6 +605,27 @@ export default handler(async (req, context) => {
       const ok = await gutscheinSenden(s, z);
       return json({ ...fuerStudio(z), gesendet: ok });
     }
+  }
+
+  // Studio-Wechsel im Dashboard (seit 23.11.2026). Nur mit Adress-Sitzung (Login-Link ab 23.11.2026, auth.mjs sessionCookie email/svs).
+  // Der Server prüft beim Wechsel und danach bei jedem Aufruf (currentStudio), ob die Adresse im Zielstudio Inhaber oder Team ist.
+  if (bereich === "studios" && req.method === "GET") {
+    const sz = s._sitzung;
+    if (!sz) return json({ studios: [], wechselMoeglich: false });
+    return json({ studios: await studiosFuerWechsel(sz.email, s), email: sz.email, rolle: sz.rolle, wechselMoeglich: true });
+  }
+  if (bereich === "studio-wechseln" && req.method === "POST") {
+    const sz = s._sitzung;
+    if (!sz) return json({ error: "Bitte einmal neu einloggen, dann kannst du zwischen deinen Studios wechseln.", code: "neu_einloggen" }, 400);
+    const b = await body(req);
+    const ziel = await wechselZiel(sz.email, clean(b.studioId, 40));
+    if (!ziel) return json({ error: "Für dieses Studio ist deine Adresse nicht (mehr) freigeschaltet.", code: "kein_zugang" }, 403);
+    // „Auf allen Geräten abmelden“ im Zielstudio nach dem Login → kein Wechsel mehr mit dieser Sitzung
+    const svBekannt = sz.svs?.[ziel.id];
+    if (svBekannt !== undefined && svBekannt !== (ziel.sessionVersion || 0)) return json({ error: "In diesem Studio wurden alle Geräte abgemeldet. Bitte logge dich neu ein.", code: "neu_einloggen" }, 403);
+    const svs = { ...(sz.svs || {}), [ziel.id]: ziel.sessionVersion || 0 };
+    await log("web-studio-gewechselt", { von: s.id, nach: ziel.id });
+    return json({ ok: true, studio: { id: ziel.id, firma: ziel.firma } }, 200, { "Set-Cookie": sessionCookie(ziel, { email: sz.email, svs, exp: sz.exp }) });
   }
 
   if (bereich === "abmelden" && req.method === "POST") {

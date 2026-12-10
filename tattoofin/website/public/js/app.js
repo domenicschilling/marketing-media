@@ -24,11 +24,66 @@
       $("laden").innerHTML = "<p>" + e(err.message) + "</p>"; return;
     }
     $("laden").classList.add("hidden"); $("app").setAttribute("aria-busy", "false");
+    rolleSetzen();
     if (D.adminAnsicht && !document.getElementById("admin-ansicht")) {
       document.body.insertAdjacentHTML("afterbegin", '<div id="admin-ansicht" role="status" style="position:sticky;top:0;z-index:200;background:#a8231a;color:#fff;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span>Admin-Ansicht: ' + e(D.studio.firma) + ' · nur lesen' + (D.adminAnsicht.aboSperre ? ' · GESPERRT: Abo nicht bezahlt seit ' + e(TF.datum(D.adminAnsicht.aboSperre.seit)) : "") + '</span><a href="/api/admin-ansicht/ende" style="color:#fff;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:99px;text-decoration:none">Zurück zum Admin</a></div>');
     }
-    kopf(); route(); aufRueckkehr();
+    kopf(); route(); aufRueckkehr(); studiosLaden();
   }
+
+  // ---------- Rolle (seit 10.12.2026, Entscheidung Domenic) ----------
+  // Team-Adressen haben im Browser dieselben Grenzen wie in der App: kein Kündigen, kein Paket- oder Vertragswechsel, kein Auszahlungskonto,
+  // keine Inhaber-Einstellungen. CSS blendet .nur-inhaber aus (html[data-rolle="team"]), der Server sperrt die Bereiche ohnehin (403).
+  // "unklar" (ältere Sitzung ohne Adresse): alles sichtbar, Inhaber-Bereiche antworten mit „Bitte einmal neu einloggen“.
+  function team() { return Boolean(D && D.rolle === "team"); }
+  function inhaberBereich() { return Boolean(D && (D.rolle === "inhaber" || !D.rolle)); }
+  function rolleSetzen() { document.documentElement.setAttribute("data-rolle", (D && D.rolle) || "inhaber"); }
+  var NUR_INHABER_TEXT = "Das macht der Inhaber deines Studios. Mit deiner Team-Adresse kannst du Zahlungslinks erstellen, Zahlungen ansehen und Gutscheine verkaufen und einlösen.";
+  function teamKarte(was) { return '<div class="card-a"><b>' + e(was) + '</b><p class="klein muted">' + e(NUR_INHABER_TEXT) + "</p></div>"; }
+
+  // ---------- Studio-Wechsel (seit 23.11.2026) ----------
+  // Nur mit Adress-Sitzung (Login-Link ab 23.11.2026) und mehr als einem Studio sichtbar. Der Server prüft beim Wechsel und bei jedem
+  // weiteren Aufruf, ob die Adresse im Zielstudio Inhaber oder Team ist. Wechsel = neues Cookie, dann Seite neu laden (keine alten Daten).
+  var studios = [];
+  async function studiosLaden() {
+    if (D.adminAnsicht) return;
+    var r; try { r = await TF.api("/api/portal/studios"); } catch (err) { return; }
+    studios = (r && r.studios) || [];
+    var mehrere = studios.length > 1;
+    $("studio-wechsel").classList.toggle("hidden", !mehrere);
+    $("studio-wechsel-2").classList.toggle("hidden", !mehrere);
+    $("studio-dialog-email").textContent = r.email || "";
+  }
+  function studioDialog() {
+    var dlg = $("studio-dialog"), liste = $("studio-liste");
+    liste.innerHTML = studios.map(function (x) {
+      var rolle = x.rolle === "inhaber" ? "Inhaber" : "Team";
+      return '<li><button type="button" data-studio="' + e(x.id) + '"' + (x.aktuell ? ' aria-current="true"' : "") + '><span><b>' + e(x.firma) + "</b><small>" + e([x.ort, rolle].filter(Boolean).join(" · ")) + "</small></span>" + (x.aktuell ? '<span class="marke">Aktuell</span>' : "") + "</button></li>";
+    }).join("");
+    liste.querySelectorAll("button[data-studio]").forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.getAttribute("data-studio");
+        var x = studios.find(function (y) { return y.id === id; });
+        if (!x || x.aktuell) { dlg.close(); return; }
+        b.disabled = true;
+        try {
+          await TF.api("/api/portal/studio-wechseln", { body: { studioId: id } });
+          try { sessionStorage.setItem("tf-gewechselt", x.firma); } catch (y) {}
+          location.hash = "#start"; location.reload();
+        } catch (err) {
+          b.disabled = false; dlg.close();
+          if (err.status === 401) { location.href = "/login.html?app=1"; return; }
+          toast(err.message, true); studiosLaden();
+        }
+      };
+    });
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+    var aktiv = liste.querySelector('[aria-current="true"]') || liste.querySelector("button"); if (aktiv) aktiv.focus();
+  }
+  $("studio-wechsel").onclick = studioDialog;
+  $("studio-wechsel-2").onclick = studioDialog;
+  $("studio-dialog-zu").onclick = function () { $("studio-dialog").close(); };
+  try { var gew = sessionStorage.getItem("tf-gewechselt"); if (gew) { sessionStorage.removeItem("tf-gewechselt"); setTimeout(function () { toast("Du bist jetzt in " + gew + "."); }, 300); } } catch (y) {}
 
   function kopf() {
     var s = D.studio;
@@ -47,7 +102,7 @@
   // Daten auffrischen, wenn sie älter als maxAlter ms sind (z. B. neue Zahlung eingegangen)
   async function frisch(maxAlter) {
     if (Date.now() - geladenAm < maxAlter) return;
-    try { D = await TF.api("/api/portal"); geladenAm = Date.now(); kopf(); } catch (err) { if (err.status === 401) location.href = "/login.html?app=1"; else if (err.code === "abo_gesperrt") gesperrt(err.data); }
+    try { D = await TF.api("/api/portal"); geladenAm = Date.now(); rolleSetzen(); kopf(); } catch (err) { if (err.status === 401) location.href = "/login.html?app=1"; else if (err.code === "abo_gesperrt") gesperrt(err.data); }
   }
   // Abo nicht bezahlt: Dashboard ausblenden, nur Hinweis (TF.sperrBox) zeigen
   function gesperrt(d) {
@@ -96,7 +151,7 @@
     return sessLaden;
   }
   function banner() {
-    if (!D.studio.eingebettet || !D.studio.stripe.verbunden) return;
+    if (!D.studio.eingebettet || !D.studio.stripe.verbunden || (!inhaberBereich() && !D.adminAnsicht)) return;
     stripeSitzung().then(function (s) { if (s.modus !== "weiterleitung" && s.modus !== "ansicht") TFStripe.zeige($("stripe-banner"), "notification-banner", { offen: !D.studio.stripe.freigegeben && D.studio.stripe.angabenGemacht }); }).catch(function () {});
   }
 
@@ -162,18 +217,20 @@
       { ok: true, t: "Vertrag abgeschlossen", s: "Paket " + s.paketName + (s.provisionProzent ? " · " + s.provisionProzent + " % pro Zahlung, alles inklusive" : s.paket === "monatlich" ? " · " + TF.monatPreis(s.monatNetto || 4900) + ", keine Provision" : " · keine Provision") },
       { ok: s.stripe.freigegeben, warte: s.stripe.angabenGemacht && !s.stripe.freigegeben, t: "Zahlungskonto einrichten",
         s: s.stripe.freigegeben ? "Freigegeben. Stripe zahlt das Geld deiner Kunden auf dein Bankkonto aus. Bei neuen Konten wird es erst 7 Tage nach der Zahlung freigegeben." : s.stripe.angabenGemacht ? "Stripe prüft deine Angaben, meist 1 bis 3 Werktage." : "Ca. 10 Minuten. Ausweis und IBAN bereithalten. Das ist der nächste Schritt, danach geht alles andere.",
-        knopf: s.stripe.freigegeben || s.stripe.angabenGemacht ? null : ["#einrichtung", "Jetzt einrichten", "gold"] },
+        knopf: s.stripe.freigegeben || s.stripe.angabenGemacht ? null : ["#einrichtung", "Jetzt einrichten", "gold"], inhaber: true },
       // Nach dem Stripe-Konto: Adresse der Zahlseite bestätigen (vorbefüllt aus Stripe) bzw. eintragen. Vorher grau, damit niemand sie doppelt tippt.
-      { ok: !adresseOffen(s), adresse: true, t: "Adresse deiner Zahlseite",
+      { ok: !adresseOffen(s), adresse: true, inhaber: true, t: "Adresse deiner Zahlseite",
         s: !adresseOffen(s) ? "So sehen deine Kunden, bei welchem Studio sie bezahlen." : s.stripe.angabenGemacht || s.stripe.freigegeben ? (s.zahlseiteAdresse.vorschlag ? (s.zahlseiteAdresse.privat ? "Aus deinem Stripe-Konto (deine private Adresse). Sie erscheint erst nach „Stimmt so“ auf deiner Zahlseite. Für die Studio-Adresse einfach überschreiben." : "Aus deinem Stripe-Konto übernommen. Passt das so?") : "Steht auf deiner Zahlseite und im Warenkorb deiner Kunden. Erst damit kannst du kassieren.") : "Kommt direkt nach dem Zahlungskonto.",
         grau: !adresseOffen(s) || s.stripe.angabenGemacht || s.stripe.freigegeben ? null : "nach dem Zahlungskonto" },
-      { ok: Boolean(s.fragebogenAm), t: "Fragebogen ausfüllen", s: "Hilft uns bei der Einrichtung.", knopf: ["/onboarding.html", "Ausfüllen", "dark"] },
-      { ok: s.recht && s.recht.aktuell, t: "Deine rechtliche Lage lesen", s: "Wer trägt welches Risiko?", knopf: ["#recht", "Lesen", "dark"] },
+      { ok: Boolean(s.fragebogenAm), t: "Fragebogen ausfüllen", s: "Hilft uns bei der Einrichtung.", knopf: ["/onboarding.html", "Ausfüllen", "dark"], inhaber: true },
+      { ok: s.recht && s.recht.aktuell, t: "Deine rechtliche Lage lesen", s: "Wer trägt welches Risiko?", knopf: ["#recht", "Lesen", "dark"], inhaber: true },
       { ok: D.zahlungen.length > 0, t: "Ersten Zahlungslink erstellen", s: frei ? "Zum Ausprobieren gern an dich selbst." : "Geht, sobald dein Zahlungskonto freigegeben ist.", grau: ab, knopf: frei ? ["#link", "Erstellen", "dark"] : null },
       { ok: c.app || standalone, t: "Tattoofin auf den Startbildschirm", s: "Dann hast du die App immer griffbereit.", manuell: "app" },
       { ok: c.theke, t: "QR-Code an die Theke", s: "Zum Ausdrucken unter Werbung.", knopf: ["#werbung", "Ansehen", "ghost"], manuell: "theke" },
       { ok: c.werbung, t: "Ersten Instagram-Beitrag posten", s: "Fertige Bilder unter Werbung.", knopf: ["#werbung", "Bilder", "ghost"], manuell: "werbung" },
     ];
+    // Team: Inhaber-Punkte ohne Knopf und ohne Adress-Formular, mit Hinweis
+    if (team()) punkte.forEach(function (p) { if (p.inhaber && !p.ok) { p.knopf = null; p.adresse = false; p.s = p.s + " Das macht der Inhaber."; } });
     var fertig = punkte.filter(function (p) { return p.ok; }).length;
     if (fertig === punkte.length) { $("checkliste").innerHTML = '<div class="card-a"><b>✓ Alles eingerichtet.</b> <span class="muted klein">Viel Erfolg mit Tattoofin!</span></div>'; return; }
     $("checkliste").innerHTML = '<div class="card-a" id="checkliste-karte"><div class="card-h"><h2>Einrichtung</h2><span class="muted klein">' + fertig + " von " + punkte.length + '</span></div><div class="fortschritt"><i style="width:' + Math.round(100 * fertig / punkte.length) + '%"></i></div><ul class="check-a">' +
@@ -301,7 +358,7 @@
     var aktionen = "";
     if (z.status === "offen") aktionen = '<div class="row-a"><a class="btn wa small" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent("Hier ist dein Zahlungslink: " + zl) + '">WhatsApp</a><button class="btn dark small" data-copytext="' + e(zl) + '">Link kopieren</button><button class="btn ghost small" id="z-storno">Stornieren</button></div>';
     var erstattbar = prov() && (z.abwicklung === "plattform" || z.abwicklung === "direkt") && z.status === "bezahlt" && rest > 0 && !(z.rueckbuchung && !z.rueckbuchung.abgeschlossenAm);
-    if (erstattbar) aktionen += '<div class="row-a"><button class="btn ghost small" id="z-erstatten">Geld zurückgeben (Erstattung)</button></div>';
+    if (erstattbar && !team()) aktionen += '<div class="row-a"><button class="btn ghost small" id="z-erstatten">Geld zurückgeben (Erstattung)</button></div>';
     if (z.rueckbuchung && !z.rueckbuchung.abgeschlossenAm) aktionen += '<div class="card-a" style="border-color:var(--red)"><b>⚠️ Rückbuchung läuft.</b><p class="klein">Schick uns bitte schnell deine Nachweise (PDF oben) per WhatsApp. Wir reichen sie bei Stripe ein.</p></div>';
     box.innerHTML = '<div class="detail-kopf"><span class="chip ' + e(z.status) + '">' + e(STATUS[z.status] || z.status) + '</span><div class="amt">' + euro(z.betragCent, true) + "</div><b>" + e(z.kunde || "Kunde") + "</b></div>" +
       '<div class="card-a"><table class="tbl-a">' + zeilen.map(function (r) { return "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>"; }).join("") + "</table>" + aktionen + "</div>" + nachweise;
@@ -425,6 +482,7 @@
       ? "Stripe zahlt dir " + (100 - s.provisionProzent) + " % jeder Zahlung automatisch auf dein Bankkonto aus. Bei neuen Konten wird das Geld 7 Tage nach der Zahlung freigegeben, danach läuft die Auszahlung täglich. Auf deinem Konto ist es meist 1–2 Bankarbeitstage später. Die " + s.provisionProzent + " % für Tattoofin sind schon abgezogen, weitere Gebühren gibt es nicht."
       : "Das Geld landet auf deinem eigenen Stripe-Konto und wird automatisch auf dein Bankkonto ausgezahlt. Bei neuen Konten wird das Geld 7 Tage nach der Zahlung freigegeben, danach läuft die Auszahlung täglich. Auf deinem Konto ist es meist 1–2 Bankarbeitstage später. Die Gebühren des Zahlungsanbieters zieht Stripe direkt ab.";
     var box = $("geld-box");
+    if (team()) { box.innerHTML = teamKarte("Auszahlungen und Bankkonto sieht der Inhaber."); return; }
     if (!s.stripe.freigegeben) { box.innerHTML = '<div class="card-a"><b>Noch kein Zahlungskonto freigegeben.</b><p class="klein muted">Sobald es eingerichtet ist, siehst du hier deine Auszahlungen.</p>' + (s.stripe.angabenGemacht ? "" : '<a class="btn gold small" href="#einrichtung">Jetzt einrichten</a>') + "</div>"; return; }
     if (!s.eingebettet) { box.innerHTML = '<div class="card-a"><p class="klein">Deine Auszahlungen zeigt Stripe auf einer eigenen Seite.</p><button class="btn dark" id="dash">Auszahlungen ansehen</button></div>'; $("dash").onclick = dashboard; return; }
     box.innerHTML = "";
@@ -435,6 +493,7 @@
   // ---------- Einrichtung (eingebettet) ----------
   function einrichtung() {
     var s = D.studio, box = $("einr-box"), st = $("einr-status");
+    if (team()) { st.innerHTML = teamKarte("Das Zahlungskonto richtet der Inhaber ein."); box.innerHTML = ""; return; }
     if (s.stripe.freigegeben) { st.innerHTML = '<div class="card-a"><b>✓ Dein Zahlungskonto ist freigegeben.</b><p class="klein muted">Du kannst Zahlungslinks erstellen. Bankdaten änderst du unter Mehr → Bankkonto &amp; Daten.</p><a class="btn gold small" href="#link">Ersten Zahlungslink erstellen</a></div>'; box.innerHTML = ""; return; }
     st.innerHTML = s.stripe.angabenGemacht ? '<div class="card-a"><b>Danke! Stripe prüft deine Angaben.</b><p class="klein muted">Meist dauert das 1 bis 3 Werktage. Du bekommst eine E-Mail. Falls Stripe noch etwas braucht, steht es unten.</p></div>' : "";
     box.innerHTML = "";
@@ -557,6 +616,7 @@
       } catch (err) { $("recht-inhalt").innerHTML = '<p class="leer">' + e(err.message) + "</p>"; }
     }
     var s = D.studio, box = $("recht-ok");
+    if (team() && !(s.recht && s.recht.aktuell)) { box.innerHTML = '<p class="klein muted">Bestätigen kann nur der Inhaber.</p>'; return; }
     if (s.recht && s.recht.aktuell) { box.innerHTML = "<b>✓ Gelesen und bestätigt</b><p class=\"klein muted\">am " + dat(s.recht.am) + " · Version " + e(s.recht.version) + '</p><div class="row-a"><a class="btn dark small" href="/recht.html?druck=1" target="_blank">Als PDF speichern</a></div>'; return; }
     box.innerHTML = '<h2>Bestätigen</h2><label class="haken"><input type="checkbox" id="r-ok"> <span>Ich habe das Blatt gelesen und verstanden. Mir ist klar, dass es keine Rechtsberatung ist.</span></label>' +
       '<label class="lbl" for="r-name">Dein Name</label><input type="text" id="r-name" autocomplete="name" value="' + e(s.inhaber || "") + '">' +
@@ -571,6 +631,7 @@
   // ---------- Extras ----------
   function extras() {
     var angefragt = D.studio.extrasAngefragt || [];
+    if (team()) { $("extras-liste").innerHTML = teamKarte("Extras bucht der Inhaber."); return; }
     $("extras-liste").innerHTML = (D.extras || []).map(function (x) {
       var ok = angefragt.indexOf(x.id) >= 0;
       return '<div class="card-a extra"><span class="em">' + e(x.icon) + "</span><div><h2>" + e(x.titel) + "</h2><p class=\"klein\">" + e(x.text) + '</p><div class="preis">' + e(x.preis) + "</div>" +
@@ -580,6 +641,7 @@
 
   function konto() {
     var s = D.studio, box = $("konto-box");
+    if (team()) { box.innerHTML = teamKarte("Bankkonto und Firmendaten verwaltet der Inhaber."); return; }
     if (!s.stripe.verbunden || !s.eingebettet) { box.innerHTML = '<div class="card-a"><p class="klein">' + (s.stripe.verbunden ? "Deine Bank- und Firmendaten verwaltet Stripe auf einer eigenen Seite." : "Noch kein Zahlungskonto.") + "</p>" + (s.stripe.verbunden ? '<button class="btn dark" id="dash2">Bei Stripe ansehen</button>' : '<a class="btn gold small" href="#einrichtung">Jetzt einrichten</a>') + "</div>"; var d2 = $("dash2"); if (d2) d2.onclick = dashboard; return; }
     box.innerHTML = "";
     stripeSitzung().then(function (r) { if (r.modus === "ansicht") { box.innerHTML = '<p class="leer">' + e(r.hinweis) + "</p>"; return; } TFStripe.zeige(box, "account-management", { firma: s.firma, adresse: [s.strasse, [s.plz, s.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ") }); }).catch(function (err) { box.innerHTML = '<p class="leer">' + e(err.message) + "</p>"; });

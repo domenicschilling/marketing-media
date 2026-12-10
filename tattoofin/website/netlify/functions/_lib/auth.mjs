@@ -46,19 +46,26 @@ export const zweckOk = (token, zweck, studioId) => { const p = verify(token, zwe
 export const LOGIN_STUNDEN = 24;
 export const ADMIN_LOGIN_STUNDEN = 2;
 const nonce = () => crypto.randomBytes(9).toString("base64url");
-export const loginLink = (studioId, minutes = LOGIN_STUNDEN * 60) =>
-  `${CFG.siteUrl}/api/auth?token=${sign({ t: "login", sid: studioId, n: nonce(), exp: Date.now() + minutes * 60000 })}`;
+// email (seit 23.11.2026, Studio-Wechsel): Link aus /api/login gilt für die Adresse und damit für alle ihre Studios; sid = Start-Studio.
+// Ohne email (Anmelde-Mails an die Hauptadresse, Admin-Link): ih = Inhaber-Link (seit 10.12.2026; ältere Links ohne ih/email konnten
+// auch an Team-Adressen gehen, siehe webRolle).
+export const loginLink = (studioId, minutes = LOGIN_STUNDEN * 60, email = null) =>
+  `${CFG.siteUrl}/api/auth?token=${sign({ t: "login", sid: studioId, ...(email ? { email: normEmail(email) } : { ih: 1 }), n: nonce(), exp: Date.now() + minutes * 60000 })}`;
 
 // Einmal-Links: verbrauchte Kennungen merken (Schlüssel einmal/<n>). Ältere Token ohne „n“ gelten bis zum Ablauf.
 export const einmalBenutzt = async (p) => Boolean(p?.n) && Boolean(await store.get("einmal/" + p.n));
 export const einmalVerbrauchen = async (p) => { if (p?.n) await store.set("einmal/" + p.n, { am: new Date().toISOString(), t: p.t, exp: p.exp }); };
 
 // Sitzung 30 Tage. „sv“ = Sitzungsversion des Studios: „Auf allen Geräten abmelden“ zählt sie hoch, alte Cookies verfallen.
-export function sessionCookie(studioOderId) {
+// Studio-Wechsel (seit 23.11.2026): Sitzungen aus einem Adress-Link tragen „email“ (gilt für alle Studios dieser Adresse, aktiv ist
+// „sid“) und „svs“ = Sitzungsversionen aller Studios beim Anmelden. Wechsel behält Ablauf (exp), Adresse und svs.
+// inhaber (seit 10.12.2026): Sitzung ohne Adresse, die sicher dem Inhaber gehört (Anmeldung, Inhaber-Link) → ih: 1
+export function sessionCookie(studioOderId, { email = null, svs = null, exp = null, inhaber = false } = {}) {
   const s = typeof studioOderId === "object" ? studioOderId : { id: studioOderId };
-  const val = sign({ t: "session", sid: s.id, sv: s.sessionVersion || 0, exp: Date.now() + 30 * 864e5 });
+  const bis = exp && exp > Date.now() ? exp : Date.now() + 30 * 864e5;
+  const val = sign({ t: "session", sid: s.id, sv: s.sessionVersion || 0, ...(email ? { email: normEmail(email), svs: svs || {} } : inhaber ? { ih: 1 } : {}), exp: bis });
   const secure = CFG.siteUrl.startsWith("https") ? "; Secure" : "";
-  return `${COOKIE}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${secure}`;
+  return `${COOKIE}=${val}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.max(60, Math.round((bis - Date.now()) / 1000))}${secure}`;
 }
 
 export const clearCookie = () => `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
@@ -125,7 +132,40 @@ export async function currentStudio(req, appOpts = {}) {
     return s;
   }
   if ((p.sv || 0) !== (s.sessionVersion || 0)) return null;
+  // Adress-Sitzung (Studio-Wechsel): Die Adresse muss im aktiven Studio noch Inhaber oder Team sein (Team-Adresse entfernt → abgemeldet)
+  if (p.email) {
+    const rolle = rolleFuer(s, p.email);
+    if (!rolle) return null;
+    Object.defineProperty(s, "_sitzung", { value: { email: p.email, rolle, svs: p.svs || {}, exp: p.exp }, enumerable: false });
+  } else if (p.ih) Object.defineProperty(s, "_inhaberSitzung", { value: true, enumerable: false });
   return s;
+}
+
+// Rolle im Studio (seit 10.12.2026, Entscheidung Domenic: Team-Adressen haben im Browser dieselben Grenzen wie in der App).
+//   "inhaber" | "team"  aus App-Token bzw. Adress-Sitzung (Login-Link über /api/login trägt seit 10.12.2026 die Adresse)
+//   "ansicht"           Admin-Ansicht (nur lesen, portal.mjs sperrt alles außer GET)
+//   "inhaber"           auch: Sitzung mit ih (Anmeldung, Inhaber-Link an die Hauptadresse, Admin-Link; seit 10.12.2026)
+//   "unklar"            Web-Sitzung ohne Adresse und ohne ih (vor dem 10.12.2026 entstanden) in einem Studio MIT Team-Adressen: Bis
+//                       10.12.2026 bekam auch das Team solche Links, darum gehen Inhaber-Bereiche erst nach einem neuen Login.
+//                       Ohne Team-Adressen kann nur der Inhaber so eine Sitzung haben → "inhaber".
+export function webRolle(s) {
+  if (!s) return null;
+  if (s._app) return s._app.rolle;
+  if (s._ansicht) return "ansicht";
+  if (s._sitzung) return s._sitzung.rolle;
+  if (s._inhaberSitzung) return "inhaber";
+  return (s.teamEmails || []).some((t) => normEmail(t)) ? "unklar" : "inhaber";
+}
+// Bereiche, die im Browser nur der Inhaber nutzen darf: NUR_INHABER der App (portal.mjs) plus die Bereiche, die die App gar nicht hat
+// (NUR_WEB: Stripe-Bausteine = Auszahlungskonto, Tattoofin-Rechnungen, Paketwechsel, Erstattungen, Extras, Weiter nach dem Gratismonat).
+export const WEB_NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "recht", "fragebogen", "adresse",
+  "stripe-session", "rechnungen", "umstellung", "erstattung", "extra", "weiter"];
+// Antwort für das Team ("nur_inhaber") bzw. eine unklare ältere Sitzung ("neu_einloggen"); null = erlaubt
+export function inhaberSperre(s) {
+  const r = webRolle(s);
+  if (r === "inhaber" || r === "ansicht") return null;
+  if (r === "unklar") return { status: 403, body: { error: "Zur Sicherheit bitte einmal neu einloggen (Login-Link an deine E-Mail-Adresse). Danach geht das wieder.", code: "neu_einloggen" } };
+  return { status: 403, body: { error: "Das kann nur der Inhaber.", code: "nur_inhaber" } };
 }
 
 // ---- Admin ----

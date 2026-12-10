@@ -16,12 +16,15 @@
       return;
     }
     $("app").classList.remove("hidden");
+    // Rolle (seit 10.12.2026): Team sieht Vertrag, Konto und Fragebogen nicht (CSS .nur-inhaber, Server sperrt ohnehin)
+    document.documentElement.setAttribute("data-rolle", D.rolle || "inhaber");
     render();
   }
 
   function tab() {
     var t = (location.hash || "#uebersicht").slice(1);
     if (!document.querySelector('[data-tab="' + t + '"]')) t = "uebersicht";
+    if (D && D.rolle === "team" && ["vertrag", "konto"].indexOf(t) >= 0) t = "uebersicht";
     document.querySelectorAll("[data-tab]").forEach(function (s) { s.classList.toggle("hidden", s.dataset.tab !== t); });
     document.querySelectorAll("#tabs a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + t); });
   }
