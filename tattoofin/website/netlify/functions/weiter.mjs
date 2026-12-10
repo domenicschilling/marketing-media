@@ -7,7 +7,7 @@ import { istGratismonat, LAUFENDE_STATUS } from "./_lib/config.mjs";
 import { handler } from "./_lib/util.mjs";
 import { getStudio, log } from "./_lib/store.mjs";
 import { gratisWeiterCheckout } from "./_lib/domain.mjs";
-import { currentStudio, zweckOk } from "./_lib/auth.mjs";
+import { currentStudio, zweckOk, webRolle } from "./_lib/auth.mjs";
 
 const redirect = (to) => new Response(null, { status: 302, headers: { Location: to, "cache-control": "no-store" } });
 
@@ -16,6 +16,8 @@ export default handler(async (req) => {
   const sitzung = await currentStudio(req);
   const s = await getStudio(u.searchParams.get("id") || sitzung?.id);
   const mitSitzung = Boolean(s && sitzung && sitzung.id === s.id && !sitzung._ansicht);
+  // Abo abschließen nur der Inhaber (seit 10.12.2026, Entscheidung Domenic): Team bzw. unklare ältere Sitzung → Dashboard
+  if (mitSitzung && webRolle(sitzung) !== "inhaber" && !zweckOk(u.searchParams.get("t"), "weiter", s.id)) return redirect("/app.html#start");
   if (!(mitSitzung || (s && zweckOk(u.searchParams.get("t"), "weiter", s.id)))) return redirect("/login.html");
   if (s.demo || !istGratismonat(s) || !LAUFENDE_STATUS.includes(s.status)) return redirect("/app.html#start");
   try {

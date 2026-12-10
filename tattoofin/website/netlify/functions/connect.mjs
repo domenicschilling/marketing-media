@@ -9,7 +9,7 @@ import { handler } from "./_lib/util.mjs";
 import { getStudio, saveStudio } from "./_lib/store.mjs";
 import { stripe, ensureConnectedAccount, onboardingLink } from "./_lib/stripe.mjs";
 import { kontoAbgleichen, notifyAdmin, eingebettet } from "./_lib/domain.mjs";
-import { currentStudio, zweckOk } from "./_lib/auth.mjs";
+import { currentStudio, zweckOk, webRolle } from "./_lib/auth.mjs";
 
 const redirect = (to) => new Response(null, { status: 302, headers: { Location: to } });
 
@@ -19,6 +19,8 @@ export default handler(async (req) => {
   const s = await getStudio(u.searchParams.get("id") || sitzung?.id);
   // Admin-Ansicht (nur lesend) darf keine Einrichtung starten
   const mitSitzung = Boolean(s && sitzung && sitzung.id === s.id && !sitzung._ansicht);
+  // Auszahlungskonto richtet nur der Inhaber ein (seit 10.12.2026, Entscheidung Domenic): Team bzw. unklare ältere Sitzung → Dashboard
+  if (mitSitzung && webRolle(sitzung) !== "inhaber" && !zweckOk(u.searchParams.get("t"), "connect", s.id)) return redirect("/app.html#start");
   const erlaubt = mitSitzung || Boolean(s && zweckOk(u.searchParams.get("t"), "connect", s.id));
   if (!erlaubt) return redirect("/login.html?weiter=einrichtung");
   if (["entwurf", "abgebrochen", "beendet", "erstattet"].includes(s.status)) return redirect("/login.html");

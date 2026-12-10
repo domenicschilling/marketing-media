@@ -10,6 +10,8 @@
 .row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 @media (max-width:640px){.link-out{grid-template-columns:1fr}}
 .tag.bezahlt{background:#dff5e7;color:#14532d}.tag.in_pruefung{background:#e6effa;color:#1f3f66}.tag.storniert,.tag.abgebrochen,.tag.fehlgeschlagen{background:#eceae4;color:#5b6370}.tag.erstattet,.tag.rueckgebucht{background:#fde8e8;color:#8a1c1c}
+/* Team-Adressen (seit 10.12.2026): dieselben Grenzen wie in der App, der Server sperrt die Bereiche ohnehin */
+.nur-team{display:none}html[data-rolle="team"] .nur-team{display:block}html[data-rolle="team"] .nur-inhaber{display:none!important}
 </style>
 </head><body>
 <header class="nav"><div class="wrap"><a class="brand" href="/" aria-label="Tattoofin, zur Startseite"><img src="/assets/figur.png" alt=""><img class="wm" src="/assets/wortmarke.png" alt="Tattoofin"></a>
@@ -19,9 +21,10 @@
   <div id="app" class="hidden">
     <h1 style="font-size:34px;margin-bottom:4px" id="titel"></h1>
     <p class="muted" style="margin:0 0 20px" id="untertitel"></p>
+    <p class="muted nur-team" style="margin:-12px 0 20px" id="team-hinweis">Du bist mit einer Team-Adresse angemeldet. Vertrag, Kündigung, Bankkonto und Einstellungen macht der Inhaber.</p>
     <nav class="tabs" id="tabs">
       <a href="#uebersicht" class="on">Übersicht</a><a href="#anfordern">Zahlung anfordern</a><a href="#zahlungen">Zahlungen</a>
-      <a href="#abrechnungen">Abrechnungen</a><a href="#kit">Studio Kit</a><a href="#vertrag">Vertrag</a><a href="#konto">Konto</a>
+      <a href="#abrechnungen">Abrechnungen</a><a href="#kit">Studio Kit</a><a href="#vertrag" class="nur-inhaber">Vertrag</a><a href="#konto" class="nur-inhaber">Konto</a>
     </nav>
 
     <section data-tab="uebersicht">
@@ -75,7 +78,7 @@
         <p class="muted">Mit deinem Studionamen und QR-Code zu deiner Zahlseite. Öffnen → „Drucken / PDF“.</p>
         <div class="cards" id="mat" style="margin-top:14px"></div>
       </div>
-      <div class="panel"><h2>Fragebogen</h2><p class="muted" id="fb-status"></p><a class="btn gold small" href="/onboarding.html">Fragebogen öffnen</a></div>
+      <div class="panel nur-inhaber"><h2>Fragebogen</h2><p class="muted" id="fb-status"></p><a class="btn gold small" href="/onboarding.html">Fragebogen öffnen</a></div>
     </section>
 
     <section data-tab="vertrag" class="hidden">
