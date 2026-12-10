@@ -64,7 +64,7 @@ struct LinkFertigInhalt: View {
 
     private var nachricht: String { erstellt.whatsappText ?? erstellt.link }
     private var kurzlink: String {
-        erstellt.link.replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
+        LinkAnzeige.oeffentlich(erstellt.link).replacingOccurrences(of: "https://", with: "").replacingOccurrences(of: "http://", with: "")
     }
     private var storniert: Bool { zahlung.status == "storniert" }
     private var vorname: String? { ErinnernText.vorname(zahlung.kunde) }
@@ -188,7 +188,7 @@ struct LinkFertigInhalt: View {
         .padding(.top, 10)
 
         Text("Das steht in der Nachricht").bText(13, .bold, farbe: .bLeise).padding(.top, 18)
-        Text(nachricht)
+        Text(LinkAnzeige.oeffentlich(nachricht))
             .bText(13.5)
             .textSelection(.enabled)
             .padding(14)
@@ -203,13 +203,7 @@ struct LinkFertigInhalt: View {
         .frame(maxWidth: .infinity)
         .padding(.top, 12)
 
-        if !zahlung.istGutschein {
-            Text("\(vorname ?? "Dein Kunde") steht vor dir? Dann nimm **Tap to Pay** in der Kasse.")
-                .bText(12.5, farbe: .bLeise)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 6)
-        }
+        // Hinweis auf Tap to Pay entfernt (Domenic 08.12.2026: Tap to Pay ist endgültig raus)
     }
 
     private var bezahlt: some View {

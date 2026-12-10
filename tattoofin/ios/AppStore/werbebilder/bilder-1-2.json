@@ -28,10 +28,10 @@
         "drehung": -3,
         "markierung": [
           {
-            "x": 56,
-            "y": 1110,
-            "w": 1208,
-            "h": 156,
+            "x": 70,
+            "y": 1288,
+            "w": 1180,
+            "h": 134,
             "text": "Mit Klarna",
             "tx": 820
           }
@@ -114,46 +114,23 @@
       {
         "datei": "a05b-gutschein-detail.png",
         "breite": 1000,
-        "y": 1250,
-        "abdecken": [
-          {
-            "x": 60,
-            "y": 1528,
-            "w": 1200,
-            "h": 432,
-            "farbe": "#ffffff"
-          }
-        ]
+        "y": 1250
       }
     ],
     "auszuege": [
       {
         "datei": "a05b-gutschein-detail.png",
         "quelle": {
-          "x": 44,
-          "y": 450,
-          "w": 1232,
-          "h": 340
+          "x": 40,
+          "y": 360,
+          "w": 1240,
+          "h": 345
         },
         "x": 40,
         "y": 1575,
         "breite": 1240,
         "drehung": -2,
         "rund": 56
-      },
-      {
-        "datei": "a05b-gutschein-detail.png",
-        "quelle": {
-          "x": 30,
-          "y": 2070,
-          "w": 1260,
-          "h": 245
-        },
-        "x": 90,
-        "y": 2496,
-        "breite": 1140,
-        "drehung": 2,
-        "rund": 44
       }
     ]
   },

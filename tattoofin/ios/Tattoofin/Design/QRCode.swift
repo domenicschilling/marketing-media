@@ -56,6 +56,18 @@ struct QRCodeView: View {
     }
 }
 
+/// Nur Test-Build: Mit „-TFQRZiel“ zeigen sichtbare Links den öffentlichen Host statt localhost (Store-Bilder). Sonst unverändert.
+enum LinkAnzeige {
+    static func oeffentlich(_ text: String) -> String {
+        #if DEBUG
+        if let ziel = UserDefaults.standard.string(forKey: "TFQRZiel"), let host = URL(string: ziel)?.host {
+            return text.replacingOccurrences(of: #"http://localhost:\d+"#, with: "https://" + host, options: .regularExpression)
+        }
+        #endif
+        return text
+    }
+}
+
 /// Während ein QR-Code sichtbar ist: Helligkeit auf Maximum, Bildschirmsperre aus. Danach alles zurück.
 struct QRAnzeigeModifier: ViewModifier {
     @State private var vorher: CGFloat?
