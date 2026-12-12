@@ -1,0 +1,4 @@
+# Medien entstehen mit bauen.mjs aus den Quellordnern neu; eingereiht (und versioniert) sind die Kopien in content/tattoofin/<datum>_w2-tagN/
+*.mp4
+*.jpg
+*.png

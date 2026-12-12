@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:"Anton";src:url(Anton-latin.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:100 900;src:url(Inter-latin-1.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:100 900;src:url(Inter-latin-ext-0.woff2) format("woff2");unicode-range:U+0100-024F}
+:root{--nacht:#0A0908;--tinte:#14110E;--gold:#F5C518;--papier:#F6F1E7;--leise:#B9B1A3}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;overflow:hidden;font-family:Inter,sans-serif}
+body.feed{height:1350px} body.story{height:1920px}
+.m{position:relative;width:1080px;height:100%;overflow:hidden;display:none}
+.zeige{display:block}
+.plakat{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:.92;letter-spacing:.004em}
+.chip{display:inline-flex;font:800 28px/1 Inter;letter-spacing:.12em;text-transform:uppercase}
+.chip span{padding:13px 18px}
+.chip span:first-child{background:var(--gold);color:var(--tinte);border-radius:10px 0 0 10px}
+.chip span:last-child{background:var(--papier);color:var(--tinte);border-radius:0 10px 10px 0;border-left:3px dashed var(--tinte)}
+.knopf{display:inline-flex;align-items:center;gap:18px;background:var(--gold);color:var(--tinte);font:800 40px/1 Inter;padding:30px 46px;border-radius:999px}
+.knopf.dunkel{background:var(--tinte);color:var(--gold)}
+.fuss{font:500 32px/1.35 Inter;color:#D9D1C3}
+.fuss b{font-weight:800;color:#fff}
+.story .fuss{font-size:34px}
+.logo{width:150px;height:auto;display:block}
+
+/* M1 Verschenken (dunkel, Andy freigestellt) */
+.m1{background:radial-gradient(900px 700px at 78% 70%,#3A2A0C 0%,rgba(10,9,8,0) 60%),var(--nacht);color:var(--papier)}
+.m1 .andy{position:absolute;right:-230px;bottom:-80px;height:1420px;filter:drop-shadow(0 30px 60px rgba(0,0,0,.6))}
+.story .m1 .andy{height:1640px;bottom:-60px;right:-300px;-webkit-mask-image:linear-gradient(180deg,#000 82%,transparent 97%)}
+.m1 .oben{position:absolute;left:72px;top:64px;right:72px}
+.story .m1 .oben{top:230px}
+.m1 .logo{margin-bottom:30px;width:130px}
+.m1 h1{font-size:112px;margin-top:26px;max-width:640px}
+.m1 h1 em{font-style:normal;color:var(--gold)}
+.m1 .preise{list-style:none;margin-top:30px;display:grid;gap:14px;max-width:560px}
+.m1 .preise li{display:flex;align-items:center;gap:16px;background:rgba(20,17,14,.86);border:2px solid rgba(245,197,24,.35);border-radius:16px;padding:12px 18px;font:600 29px/1.2 Inter}
+.m1 .preise b{display:grid;place-items:center;min-width:56px;height:56px;border-radius:50%;background:var(--gold);color:var(--tinte);font:400 34px/1 Anton}
+.m1 .preise li:nth-child(3) b{font-size:26px}
+.m1 .unten{position:absolute;left:72px;bottom:52px;right:72px}
+.story .m1 .fuss{max-width:600px}
+.m1 .fuss{margin-top:16px;max-width:580px}
+
+/* M2 Goldenes Los */
+.m2{background:var(--nacht);color:var(--papier);text-align:center}
+.m2 .innen{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 70px}
+.story .m2 .innen{padding:250px 70px 360px}
+.m2 .logo{width:170px;margin-bottom:34px}
+.m2 .ueber{font-size:88px;margin-bottom:46px}
+.m2 .los{position:relative;width:900px;transform:rotate(-4deg);background:var(--gold);color:var(--tinte);border-radius:26px;padding:46px 210px 46px 76px;text-align:left;box-shadow:0 40px 90px rgba(245,197,24,.18),0 20px 40px rgba(0,0,0,.5);
+  -webkit-mask:radial-gradient(circle at 0 50%,transparent 30px,#000 31px) left/51% 100% no-repeat,radial-gradient(circle at 100% 50%,transparent 30px,#000 31px) right/51% 100% no-repeat}
+.m2 .los::after{content:"";position:absolute;right:170px;top:26px;bottom:26px;border-left:4px dashed rgba(20,17,14,.4)}
+.m2 .los-t{font:800 24px/1 Inter;letter-spacing:.14em;text-transform:uppercase}
+.m2 .los-platz{font-size:64px;line-height:1;letter-spacing:.02em;text-transform:uppercase}
+.m2 .los-h{font-size:104px;margin:12px 0 12px}
+.m2 .los-w{font:600 30px/1.3 Inter}
+.m2 .stempel{position:absolute;right:28px;top:50%;transform:translateY(-50%) rotate(-90deg);font:400 46px/1 Anton;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.m2 .weitere{margin-top:52px;font:600 32px/1.4 Inter;color:#E9E2D4}
+.m2 .weitere b{color:var(--gold)}
+.m2 .knopf{margin-top:40px}
+.m2 .fuss{margin-top:22px}
+
+/* M4 Andy Danke (echtes Bild) */
+.m4{background:#000;color:#fff}
+.m4 .bild{position:absolute;inset:0;background:url(andy-voll.jpg) center 30%/cover no-repeat}
+.feed .m4 .bild{background-position:center 64%}
+.m4 .verlauf{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,0) 18%,rgba(0,0,0,0) 46%,rgba(10,9,8,.9) 66%,var(--nacht) 100%)}
+.story .m4 .verlauf{background:linear-gradient(180deg,rgba(0,0,0,.5) 0%,rgba(0,0,0,0) 16%,rgba(0,0,0,0) 48%,rgba(10,9,8,.92) 62%,var(--nacht) 100%)}
+.m4 .logo{position:absolute;left:60px;top:54px;width:140px}
+.story .m4 .logo{top:220px}
+.m4 .unten{position:absolute;left:66px;right:66px;bottom:54px}
+.story .m4 .unten{bottom:360px}
+.m4 .zitat{font-size:84px;line-height:.98}
+.m4 .zitat em{font-style:normal;color:var(--gold)}
+.m4 .wer{font:600 28px/1 Inter;color:#E9E2D4;margin-top:18px}
+.m4 .streifen{display:flex;gap:12px;margin-top:26px;flex-wrap:wrap}
+.m4 .streifen span{background:rgba(245,197,24,.14);border:2px solid var(--gold);color:#fff;border-radius:12px;padding:12px 16px;font:700 28px/1 Inter}
+.m4 .streifen b{color:var(--gold)}
+.m4 .knopf{margin-top:28px}
+.m4 .fuss{margin-top:20px}
+
+/* M5 Wert (Gold) */
+.m5{background:var(--gold);color:var(--tinte)}
+.m5 .innen{position:absolute;inset:0;padding:70px 72px}
+.story .m5 .innen{padding:240px 72px 360px}
+.m5 .kopf{display:flex;justify-content:space-between;align-items:center}
+.m5 .kopf .logo{width:150px;background:var(--tinte);border-radius:18px;padding:12px}
+.m5 .chip span:first-child{background:var(--tinte);color:var(--gold)}
+.m5 .chip span:last-child{background:var(--papier)}
+.m5 .bis{font:800 44px/1 Inter;margin-top:56px}
+.m5 .zahl{font-size:250px;line-height:.86;margin-top:12px;letter-spacing:-.01em}
+.m5 .zahl small{font-size:.62em;letter-spacing:0;margin-left:.04em}
+.m5 .was{font-size:92px;margin-top:10px}
+.m5 .netto{font:600 28px/1.3 Inter;margin-top:16px;color:#3B3221}
+.m5 .liste{list-style:none;margin-top:40px;border-top:3px solid var(--tinte)}
+.m5 .liste li{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid var(--tinte);padding:18px 0;font:600 31px/1.2 Inter}
+.m5 .liste li b{font-weight:800}
+.m5 .knopf{margin-top:40px}
+.m5 .fuss{color:#3B3221;margin-top:20px}
+.m5 .fuss b{color:var(--tinte)}
+
+/* ---------- Story/Reels 9:16 (Runde 2, 04.12.): alles Wichtige zwischen 280 px und 1248 px (oben 14 %, unten 35 % frei) ---------- */
+.story .marke{position:absolute;left:0;right:0;top:1440px;display:flex;justify-content:center}
+.story .marke .logo{width:200px}
+.feed .marke{display:none}
+.story .m1 .oben .logo{display:none}
+.m1.zeige{display:flex;flex-direction:column;padding:64px 72px 0}
+.story .m1.zeige{padding-top:280px}
+.m1 .oben,.m1 .unten{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important}
+.feed .m1 .unten{margin-top:30px}
+.feed .m1 h1{max-width:800px}
+.feed .m1 .andy{right:-300px}
+.feed .m1 .fuss{max-width:540px}
+.story .m1 .unten{margin-top:36px}
+.story .m1 h1{font-size:104px;max-width:940px;margin-top:24px}
+.story .m1 .preise{margin-top:28px}
+.story .m1 .andy{height:1320px;bottom:-40px;right:-150px;-webkit-mask-image:none}
+.story .m1 .marke{display:none}
+.story .m2 .innen{justify-content:flex-start;padding:280px 70px 0}
+.story .m2 .innen>.logo{display:none}
+.story .m2 .ueber{font-size:80px;margin-bottom:40px}
+.story .m2 .los-h{font-size:104px}
+.story .m2 .weitere{margin-top:36px}
+.story .m2 .knopf{margin-top:28px}
+.story .m2 .fuss{margin-top:18px}
+.story .m4 .bild{background-size:1300px auto;background-position:50% 35%}
+.story .m4 .verlauf{background:linear-gradient(180deg,rgba(10,9,8,.94) 0%,rgba(10,9,8,.9) 44%,rgba(10,9,8,.1) 51%,rgba(10,9,8,0) 60%,rgba(10,9,8,.5) 100%)}
+.story .m4 .logo{display:none}
+.story .m4 .unten{top:280px;bottom:auto}
+.story .m4 .zitat{font-size:78px}
+.story .m4 .marke{top:1660px}.story .m4 .marke .logo{width:150px}
+.story .m5 .innen{padding:280px 72px 0;display:flex;flex-direction:column;align-items:stretch}
+.story .m5 .knopf{align-self:flex-start}
+.story .m5 .kopf .logo{width:120px;padding:10px}
+.story .m5 .bis{margin-top:30px}
+.story .m5 .zahl{font-size:190px}
+.story .m5 .was{font-size:72px}
+.story .m5 .netto{margin-top:12px}
+.story .m5 .knopf{margin-top:28px}
+.story .m5 .fuss{margin-top:16px}
+.story .m5 .liste{margin-top:28px;margin-right:60px}
+.story .m5 .liste li{padding:12px 0;font-size:30px}
+.story .m5 .marke{display:none}
+/* Runde 4 (04.12.): Liste im Feed größer (M1, M5), Story M2 unten mit Andy */
+.feed .m1 .preise{max-width:660px;gap:16px}
+.feed .m1 .preise li{font-size:37px;padding:14px 22px;gap:20px}
+.feed .m1 .preise b{min-width:68px;height:68px;font-size:40px}
+.feed .m1 .preise li:nth-child(3) b{font-size:31px}
+.feed .m1 .fuss{max-width:490px}
+.feed .m5 .zahl{font-size:228px}
+.feed .m5 .liste{margin-top:34px}
+.feed .m5 .liste li{font-size:38px;padding:15px 0}
+.m2 .andy-unten{display:none}
+.story .m2 .andy-unten{display:block;position:absolute;right:-120px;bottom:-60px;height:1000px;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 16%);filter:drop-shadow(0 30px 60px rgba(0,0,0,.6))}
+.story .m2 .marke{justify-content:flex-start;padding-left:110px;top:1500px}
+</style></head>
+<body>
+
+<section class="m m1">
+  <img class="andy" src="andy-frei.png" alt="">
+  <div class="oben">
+    <img class="logo" src="logo-512.png" alt="">
+    <p class="chip"><span>Gewinnspiel</span><span>bis 31.12.</span></p>
+    <h1 class="plakat">Wir verschenken <em>unser Marketing</em></h1>
+    <ul class="preise">
+      <li><b>1</b>2 Monate komplett gratis</li>
+      <li><b>2</b>1 Monat komplett gratis</li>
+      <li><b>3–5</b>je 50&nbsp;% Rabatt auf 1 Monat</li>
+    </ul>
+  </div>
+  <div class="unten">
+    <p class="knopf">Kostenlos teilnehmen <span>→</span></p>
+    <p class="fuss">Für alle, die noch nicht bei TattooLeadz sind.<br><b>Werbebudget zahlt der Gewinner selbst.</b></p>
+  </div>
+</section>
+
+<section class="m m2">
+  <div class="innen">
+    <img class="logo" src="logo-512.png" alt="">
+    <p class="ueber plakat">Das Hauptlos im Januar</p>
+    <div class="los">
+      <p class="los-platz plakat">Platz 1</p>
+      <p class="los-h plakat">2 Monate Marketing gratis</p>
+      <p class="los-w">Paket Komplett · Wert 2.598&nbsp;€ netto</p>
+      <span class="stempel">Gewinn</span>
+    </div>
+    <p class="weitere"><b>Platz 2:</b> 1 Monat gratis · <b>Platz 3–5:</b> je 50&nbsp;% Rabatt</p>
+    <p class="knopf">Kostenlos eintragen bis 31.12. <span>→</span></p>
+    <p class="fuss">Für alle, die noch nicht bei TattooLeadz sind.<br><b>Werbebudget zahlt der Gewinner selbst.</b></p>
+  </div>
+  <img class="andy-unten" src="andy-frei.png" alt="">
+  <div class="marke"><img class="logo" src="logo-512.png" alt=""></div>
+</section>
+
+<section class="m m4">
+  <div class="bild"></div><div class="verlauf"></div>
+  <div class="marke"><img class="logo" src="logo-512.png" alt=""></div>
+  <img class="logo" src="logo-512.png" alt="">
+  <div class="unten">
+    <p class="zitat plakat">„Im Dezember wollen wir <em>Danke</em> sagen.“</p>
+    <p class="wer">Andy, TattooLeadz · Danke an die Szene</p>
+    <div class="streifen"><span><b>Platz 1:</b> 2 Monate gratis</span><span><b>Platz 2:</b> 1 Monat gratis</span><span><b>Platz 3–5:</b> je 50&nbsp;% Rabatt</span></div>
+    <p class="knopf">Kostenlos teilnehmen <span>→</span></p>
+    <p class="fuss">Für alle, die noch nicht bei TattooLeadz sind.<br><b>Werbebudget zahlt der Gewinner selbst.</b></p>
+  </div>
+</section>
+
+<section class="m m5">
+  <div class="innen">
+    <div class="kopf"><img class="logo" src="logo-512.png" alt=""><p class="chip"><span>Gewinnspiel</span><span>bis 31.12.</span></p></div>
+    <p class="bis">Gewinne bis zu</p>
+    <p class="zahl plakat">2.598<small>€</small></p>
+    <p class="was plakat">Marketing für dein Studio</p>
+    <p class="netto">Netto-Wert von 2 Monaten Paket Komplett.</p>
+    <ul class="liste">
+      <li><span>Platz 1</span><b>2 Monate gratis</b></li>
+      <li><span>Platz 2</span><b>1 Monat gratis</b></li>
+      <li><span>Platz 3–5</span><b>je 50 % Rabatt auf 1 Monat</b></li>
+    </ul>
+    <p class="knopf dunkel">Kostenlos teilnehmen <span>→</span></p>
+    <p class="fuss">Für alle, die noch nicht bei TattooLeadz sind.<br><b>Werbebudget zahlt der Gewinner selbst.</b></p>
+  </div>
+</section>
+
+<script>
+const q = new URLSearchParams(location.search);
+document.body.className = q.get("f") || "feed";
+document.querySelector(".m" + (q.get("m") || "1")).classList.add("zeige");
+</script>
+</body></html>
