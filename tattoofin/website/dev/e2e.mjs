@@ -1168,6 +1168,9 @@ try {
   const aResp = await formPost("/api/admin-login", { token: aTok });
   const aCookie = (aResp.headers.get("set-cookie") || "").split(";")[0];
   check(aResp.headers.get("location") === "/admin.html" && /^tf_admin=/.test(aCookie) && /HttpOnly/i.test(aResp.headers.get("set-cookie")), "Admin-Sitzung als httpOnly-Cookie");
+  const aKopf = aResp.headers.get("set-cookie") || "";
+  const aAblauf = (() => { try { return JSON.parse(Buffer.from(aCookie.split("=").slice(1).join("=").split(".")[0], "base64url").toString()).exp; } catch { return 0; } })();
+  check(/Max-Age=2592000\b/.test(aKopf) && /SameSite=Strict/i.test(aKopf) && Math.abs(aAblauf - Date.now() - 30 * 86400e3) < 120e3, "Admin-Sitzung hält 30 Tage (Cookie und signierter Ablauf)");
   check((await formPost("/api/admin-login", { token: aTok })).headers.get("location") === "/admin.html?abgelaufen=1", "Admin-Link nur einmal verwendbar");
   const aStudios = await fetch(`${BASE}/api/admin/studios`, { headers: { cookie: aCookie } });
   check(aStudios.status === 200 && (await aStudios.json()).length > 3, "Admin-Sitzung hat Admin-Rechte (Studios-Liste)");

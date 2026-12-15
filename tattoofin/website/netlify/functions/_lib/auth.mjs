@@ -174,10 +174,12 @@ export const adminEmails = () => String(process.env.ADMIN_EMAILS || CFG.adminEma
 export const istAdminEmail = (email) => Boolean(email) && adminEmails().includes(normEmail(email));
 const ADMIN_COOKIE = "tf_admin";
 export const adminLoginLink = (email) => `${CFG.siteUrl}/api/admin-login?token=${sign({ t: "adminlogin", email: normEmail(email), n: nonce(), exp: Date.now() + ADMIN_LOGIN_STUNDEN * 3600e3 })}`;
+// Admin-Sitzung 30 Tage (Domenic 15.12.2026, vorher 12 Stunden)
+export const ADMIN_SITZUNG_TAGE = 30;
 export function adminCookie(email) {
-  const val = sign({ t: "admin", email: normEmail(email), exp: Date.now() + 12 * 3600e3 });
+  const val = sign({ t: "admin", email: normEmail(email), exp: Date.now() + ADMIN_SITZUNG_TAGE * 86400e3 });
   const secure = CFG.siteUrl.startsWith("https") ? "; Secure" : "";
-  return `${ADMIN_COOKIE}=${val}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${12 * 3600}${secure}`;
+  return `${ADMIN_COOKIE}=${val}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${ADMIN_SITZUNG_TAGE * 86400}${secure}`;
 }
 export const clearAdminCookie = () => `${ADMIN_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`;
 // E-Mail des eingeloggten Admins (Cookie) – nur, solange die Adresse noch in der Admin-Liste steht
