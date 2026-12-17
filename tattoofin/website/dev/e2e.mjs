@@ -1258,7 +1258,7 @@ try {
   // Anmeldung per Code (Homescreen-App hat eigene Cookies)
   await post("/api/admin-login", { email: "domenicschilling@googlemail.com" });
   const codeMail = mailsAn("domenicschilling@googlemail.com").filter((m) => /Admin-Login/.test(m.subject)).pop();
-  const code = (codeMail?.html.match(/letter-spacing:6px">(\d{6})</) || [])[1];
+  const code = (codeMail?.html.match(/letter-spacing:[68]px[^>]*>(\d{6})</) || [])[1];
   check(Boolean(code) && /TF Admin/.test(codeMail.html), "Admin-Login-Mail enthält 6-stelligen Code für die App „TF Admin“");
   const falsch = code === "000000" ? "111111" : "000000";
   check((await post("/api/admin-login/code", { email: "domenicschilling@gmail.com", code: falsch })).status === 401, "Code: falscher Code → 401");
@@ -1268,14 +1268,14 @@ try {
   check(cOk.status === 200 && /^tf_admin=/.test(cCookie) && /HttpOnly/i.test(cOk.headers.get("set-cookie")) && (await fetch(`${BASE}/api/admin/uebersicht`, { headers: { cookie: cCookie } })).status === 200, "Code: richtiger Code → Admin-Sitzung (httpOnly), Übersicht erlaubt");
   check((await post("/api/admin-login/code", { email: "domenicschilling@gmail.com", code })).status === 401, "Code: nur einmal verwendbar");
   await post("/api/admin-login", { email: "domenicschilling@googlemail.com" });
-  const code2 = (mailsAn("domenicschilling@googlemail.com").filter((m) => /Admin-Login/.test(m.subject)).pop()?.html.match(/letter-spacing:6px">(\d{6})</) || [])[1];
+  const code2 = (mailsAn("domenicschilling@googlemail.com").filter((m) => /Admin-Login/.test(m.subject)).pop()?.html.match(/letter-spacing:[68]px[^>]*>(\d{6})</) || [])[1];
   const falsch2 = code2 === "000000" ? "111111" : "000000";
   for (let i = 0; i < 5; i++) await post("/api/admin-login/code", { email: "domenicschilling@gmail.com", code: falsch2 });
   check(Boolean(code2) && (await post("/api/admin-login/code", { email: "domenicschilling@gmail.com", code: code2 })).status === 401, "Code: nach 5 falschen Versuchen gesperrt (auch der richtige)");
   // Neuer Code setzt die Fehlversuche je Adresse NICHT zurück: höchstens 10 falsche in 24 Std., dann gesperrt (+ Admin-Mail), Link geht weiter
   // (andere Schreibweise derselben Adresse: das Mail-Limit 3/15 Min. zählt je Schreibweise, der Code-Zähler je normalisierter Adresse)
   await post("/api/admin-login", { email: "domenicschilling@gmail.com" });
-  const code3 = (mailsAn("domenicschilling@gmail.com").filter((m) => /Admin-Login/.test(m.subject)).pop()?.html.match(/letter-spacing:6px">(\d{6})</) || [])[1];
+  const code3 = (mailsAn("domenicschilling@gmail.com").filter((m) => /Admin-Login/.test(m.subject)).pop()?.html.match(/letter-spacing:[68]px[^>]*>(\d{6})</) || [])[1];
   const falsch3 = code3 === "000000" ? "111111" : "000000";
   const st3 = [];
   for (let i = 0; i < 4; i++) st3.push((await post("/api/admin-login/code", { email: "domenicschilling@gmail.com", code: falsch3 })).status);

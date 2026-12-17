@@ -11,7 +11,7 @@
     var b = $("toast"); b.textContent = t; b.className = "toast" + (fehler ? " err" : "");
     clearTimeout(toast.t); toast.t = setTimeout(function () { b.classList.add("hidden"); }, fehler ? 6000 : 3500);
   }
-  function qr(el, text, size) { el.innerHTML = ""; if (window.QRCode) new QRCode(el, { text: text, width: size || 300, height: size || 300, colorDark: "#13243d", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); }
+  function qr(el, text, size) { el.innerHTML = ""; if (window.QRCode) new QRCode(el, { text: text, width: size || 300, height: size || 300, colorDark: "#13243d", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); var im = el.querySelector("img"); if (im) im.alt = "QR-Code: " + text; }
   var prov = function () { return D.studio.modell === "provision"; };
   var an = function (z) { return z.status === "rueckgebucht" ? 0 : z.betragCent - (z.erstattetCent || 0) - Math.max(0, (z.gebuehrBruttoCent || 0) - (z.gebuehrErstattetCent || 0)); };
 
