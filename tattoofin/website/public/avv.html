@@ -30,7 +30,7 @@ body{background:#fbb316 radial-gradient(rgba(31,61,92,.13) 1.3px,transparent 1.6
 @media print{.webnav{display:none}body{background:#fff}.doc{border:0;box-shadow:none}}
 </style>
 <link rel="stylesheet" href="/assets/site/werte.css?v=20261123a">
-<link rel="stylesheet" href="/assets/site/rahmen.css?v=20261123a">
+<link rel="stylesheet" href="/assets/site/rahmen.css?v=20261217a">
 </head><body>
 <a class="sprung" href="#inhalt">Zum Inhalt springen</a>
 <header class="kopf kopf-web" data-nur-web>
@@ -119,7 +119,7 @@ body{background:#fbb316 radial-gradient(rgba(31,61,92,.13) 1.3px,transparent 1.6
 
 
 <h2 class="pb" style="font-size:14pt">Anlage 1 · Art, Zweck und Umfang der Verarbeitung</h2>
-<table>
+<table tabindex="0">
   <tr><th style="width:30%">Zweck</th><td>Bereitstellung der Tattoofin-Zahlungsstruktur für das Studio des Auftraggebers: Erstellung und Bereitstellung von Zahlungslinks und der Zahlseite, Anzeige des Zahlungsstatus und der Zahlungsübersicht im Studio-Portal, Speicherung der Bestätigungen der Endkunden als Nachweis für den Auftraggeber (z. B. bei Rückfragen und Rückbuchungen), Versand von Benachrichtigungen an den Auftraggeber und gegebenenfalls an Endkunden (z. B. Zahlungsbestätigung), Support, Abrechnung der Vergütung.</td></tr>
   <tr><th>Art der Verarbeitung</th><td>Erfassung, Speicherung, Übermittlung an Stripe über die Stripe-Connect-Schnittstelle, Abruf des Zahlungsstatus, Anzeige, Versand per E-Mail, Löschung.</td></tr>
   <tr><th>Betroffene Personen</th><td>Endkunden und Interessenten des Auftraggebers; Mitarbeitende des Auftraggebers mit Zugang zum Studio-Portal.</td></tr>
@@ -128,7 +128,7 @@ body{background:#fbb316 radial-gradient(rgba(31,61,92,.13) 1.3px,transparent 1.6
 </table>
 
 <h2 style="font-size:14pt">Anlage 2 · Technische und organisatorische Maßnahmen (Art. 32 DSGVO)</h2>
-<table>
+<table tabindex="0">
   <tr><th style="width:30%">Zugangs- &amp; Zugriffskontrolle</th><td>Zugriff auf Systeme und Konten der eingesetzten Dienste nur für benannte Personen; personalisierte Zugänge; starke Passwörter und Zwei-Faktor-Authentifizierung, wo verfügbar; Rechte nach dem Need-to-know-Prinzip; Entzug der Zugänge bei Ausscheiden. Zugang zum Studio-Portal nur mit persönlichen Zugangsdaten des Studios.</td></tr>
   <tr><th>Weitergabekontrolle</th><td>Übertragung ausschließlich verschlüsselt (TLS); Kommunikation mit Stripe nur über die offizielle Schnittstelle mit geheimen Schlüsseln, die nicht im Browser gespeichert werden; Benachrichtigungen nur an die vom Auftraggeber hinterlegten Empfänger.</td></tr>
   <tr><th>Eingabe- &amp; Auftragskontrolle</th><td>Protokollierung der Erstellung von Zahlungslinks und relevanter Systemereignisse; dokumentierte Konfiguration je Studio; schriftliche Verträge mit Unterauftragsverarbeitern.</td></tr>
@@ -139,7 +139,7 @@ body{background:#fbb316 radial-gradient(rgba(31,61,92,.13) 1.3px,transparent 1.6
 </table>
 
 <h2 style="font-size:14pt">Anlage 3 · Genehmigte Unterauftragsverarbeiter</h2>
-<table>
+<table tabindex="0">
   <tr><th>Dienst</th><th>Anbieter</th><th>Zweck</th><th>Ort / Garantie</th></tr>
   <tr><td>Hosting, Funktionen &amp; Datenspeicher</td><td>Netlify, Inc., San Francisco, USA</td><td>Betrieb von Website, Studio-Portal, Zahlseite, Serverfunktionen und Datenspeicher (Netlify Blobs)</td><td>USA und weltweites Servernetz; EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist, im Übrigen EU-Standardvertragsklauseln</td></tr>
   <tr><td>E-Mail-Postfach und E-Mail-Versand</td><td>IONOS SE, Elgendorfer Str. 57, 56410 Montabaur, Deutschland</td><td>Versand automatischer Benachrichtigungen (SMTP), E-Mail-Postfach info@tattoofin.de für Support</td><td>Deutschland / EU</td></tr>

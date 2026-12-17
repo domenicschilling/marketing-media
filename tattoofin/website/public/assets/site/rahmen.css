@@ -16,7 +16,7 @@ html{scroll-padding-top:calc(var(--kopf) + var(--s3))}
 .kopf-web a{color:var(--blau)}
 .kopf-web .knopf,.kopf-web .menue-tafel .knopf{display:inline-flex;align-items:center;justify-content:center;background:var(--gelb);color:var(--blau);border:3px solid var(--blau);border-radius:var(--r-pille);font-family:var(--anzeige);font-weight:400;text-transform:uppercase;line-height:1;text-decoration:none;white-space:nowrap;cursor:pointer;box-shadow:var(--sch-klein);transition:transform var(--schnell),box-shadow var(--schnell)}
 .kopf-web .knopf:hover{transform:translate(-1px,-1px)}
-.kopf-web .knopf.knopf-klein{height:36px;padding:.32em .8em .14em;font-size:var(--f-ui)}
+.kopf-web .knopf.knopf-klein{height:36px;min-height:0;border-width:3px;padding:.32em .8em .14em;font-size:var(--f-ui)}
 .kopf-login{display:none;font-weight:700;font-size:var(--f-ui);text-underline-offset:3px;padding:var(--s2) 0}
 .menue{position:static}
 /* Nachtprüfung 25.11.2026: Seiten mit /css/site.css (Impressum, Datenschutz, Ratgeber) gaben dem Menü sonst den Fragen-Kasten mit „+“ */
@@ -33,6 +33,18 @@ html{scroll-padding-top:calc(var(--kopf) + var(--s3))}
 .kopf-web .menue-tafel .menue-leise{margin:0;display:flex;flex-wrap:wrap;gap:var(--s2) var(--s5);font-weight:700;font-size:var(--f-text)}
 .kopf-web .menue-tafel .menue-leise a{color:var(--blau)}
 html.menue-offen{overflow:hidden}
+/* Kleine Handys: Marke, Testknopf und Menü passen ganz in die Zeile */
+@media (max-width:409px){.kopf-web,.kopf-rechts{gap:var(--s2)}}
+@media (max-width:389px){
+  .kopf-web .kopf-marke img{width:104px}
+  .kopf-web .knopf.knopf-klein{font-size:14px;padding-inline:.7em}
+  .menue>summary{font-size:15px;padding:0 10px}
+}
+@media (max-width:349px){
+  .kopf-web .kopf-marke img{width:88px}
+  .kopf-web .knopf.knopf-klein{font-size:13px;padding-inline:.6em}
+  .menue>summary{font-size:14px;padding:0 8px}
+}
 @media (min-width:600px){.kopf-web .kopf-marke img{width:150px}}
 @media (min-width:1100px){
   .kopf-web .haupt{display:flex;align-items:center;gap:clamp(16px,2vw,28px);margin-inline:auto}
