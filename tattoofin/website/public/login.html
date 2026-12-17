@@ -3,16 +3,19 @@
 <title>Studio-Login – Tattoofin</title>
 <meta name="description" content="Studio-Login für Tattoofin: Gib deine E-Mail ein, wir schicken dir einen Link zum Anmelden."><meta name="robots" content="noindex">
 <meta name="apple-itunes-app" content="app-id=6834834820">
-<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#1f3d5c"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="icon" href="/assets/figur.png"><link rel="stylesheet" href="/css/site.css">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#FBB316"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/assets/figur.png"><link rel="stylesheet" href="/css/site.css"><link rel="stylesheet" href="/css/studio-b.css?v=20261210b">
 <!-- Kopfzeile war am Handy eine leere weiße Pille (Wortmarke ab 400 px ausgeblendet, keine Links): Wortmarke zeigen + Hilfe per WhatsApp (Kundenprüfung 28.11.2026) -->
-<style>@media (max-width:400px){.login-kopf .brand .wm{display:block;height:18px}}</style>
-</head><body>
-<header class="nav login-kopf"><div class="wrap"><a class="brand" href="/" aria-label="Tattoofin, zur Startseite"><img src="/assets/figur.png" alt=""><img class="wm" src="/assets/wortmarke.png" alt="Tattoofin"></a><nav class="links" aria-label="Hilfe"><a href="https://wa.me/491624502375?text=Hi%20Tattoofin-Team%2C%20ich%20komme%20nicht%20in%20meinen%20Studio-Bereich%3A" target="_blank" rel="noopener" data-umami-event="whatsapp-login">Hilfe? WhatsApp</a></nav></div></header>
-<main class="sec"><div class="wrap" style="max-width:480px">
+</head><body class="studio-b login">
+<!-- Gestaltung B wie die iPhone-App 1.2 (10.12.2026): gelber Kopf mit Titel, Formular auf dem weißen Blatt -->
+<header class="b-kopf login-kopf"><div class="b-kopf-innen">
+  <div class="b-kopfzeile"><a class="b-marke" href="/" aria-label="Tattoofin, zur Startseite"><img class="b-wm" src="/assets/wortmarke.png" alt="Tattoofin" width="140" height="30"></a><nav class="b-rechts" aria-label="Hilfe"><a class="b-link" href="https://wa.me/491624502375?text=Hi%20Tattoofin-Team%2C%20ich%20komme%20nicht%20in%20meinen%20Studio-Bereich%3A" target="_blank" rel="noopener" data-umami-event="whatsapp-login">Hilfe? WhatsApp</a></nav></div>
+  <h1 class="b-gross">Dein Studio-Bereich</h1>
+  <p>Kein Passwort nötig: Wir schicken dir einen Login-Link per E-Mail.</p>
+  <img class="b-figur b-figur-login" src="/assets/figur.png" alt="" width="120" height="120">
+</div></header>
+<main class="b-blatt"><div class="b-seite" style="max-width:520px">
   <form id="f" class="form">
-    <h1 style="font-size:30px;margin-bottom:8px">Dein Studio-Bereich</h1>
-    <p class="muted" style="margin:0 0 20px">Kein Passwort nötig: Wir schicken dir einen Login-Link per E-Mail.</p>
     <div id="alert"></div>
     <div class="field"><label for="email">E-Mail-Adresse deines Studios</label><input type="email" id="email" required autocomplete="email"></div>
     <button class="btn gold" style="width:100%" id="btn">Login-Link schicken</button>

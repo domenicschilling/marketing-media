@@ -213,9 +213,11 @@ try {
       const m = await page.evaluate(() => {
         const k = document.getElementById("studio-wechsel").getBoundingClientRect(), top = document.querySelector(".app-top").getBoundingClientRect();
         const st = document.getElementById("top-status").getBoundingClientRect();
-        return { breit: document.documentElement.scrollWidth, fenster: innerWidth, kH: k.height, kRechts: k.right, topH: top.height, ueberlapp: k.right > st.left + 1, firma: document.getElementById("top-firma").textContent };
+        // Gestaltung B (10.12.2026): Knopf = runder Konto-Knopf oben rechts, Status in der Zeile darunter → „überdeckt nichts“ = keine Schnittfläche
+        const schnitt = !(k.right <= st.left || st.right <= k.left || k.bottom <= st.top || st.bottom <= k.top) && st.width > 0;
+        return { breit: document.documentElement.scrollWidth, fenster: innerWidth, kH: k.height, kRechts: k.right, topH: top.height, ueberlapp: schnitt, firma: document.getElementById("top-firma").textContent };
       });
-      check(m.breit <= m.fenster && m.kH >= 44 && !m.ueberlapp && m.topH < 80 && m.firma === "Ink Studio A", `${breite}×${hoehe}: Knopf „Studio wechseln“ sichtbar, mind. 44 px hoch, überdeckt nichts, kein Querscrollen`, JSON.stringify(m));
+      check(m.breit <= m.fenster && m.kH >= 44 && !m.ueberlapp && m.topH < 200 && m.firma === "Ink Studio A", `${breite}×${hoehe}: Konto-Knopf mit Studio-Wechsel sichtbar, mind. 44 px hoch, überdeckt nichts, kein Querscrollen, Kopf unter 200 px`, JSON.stringify(m));
       if (breite === 390) {
         await page.keyboard.press("Tab");
         await page.focus("#studio-wechsel");

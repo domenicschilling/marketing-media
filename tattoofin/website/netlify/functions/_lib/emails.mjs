@@ -24,7 +24,9 @@ const GRATIS_BLEIBT = "Einloggen, Auszahlungen, Erstattungen und das Einlösen s
 const gruss = () => p("Viele Grüße<br>Dein Tattoofin-Team");
 
 // marke (optional, Gutschein-Shop): Kopf, Logo und Knopf im Look des Studios statt Tattoofin
-function layout({ preheader = "", title, body, cta, ctaUrl, footerNote = "", marke = null }) {
+// kunde (Mails an Endkunden: Zahlungsbeleg, Gutschein): bleiben im bisherigen Rahmen. Alle Mails an Studios und Admin: Gestaltung B (rahmenB).
+function layout({ preheader = "", title, body, cta, ctaUrl, footerNote = "", marke = null, kunde = false }) {
+  if (!marke && !kunde) return rahmenB({ preheader, title, body, cta, ctaUrl, footerNote });
   const button = cta && ctaUrl
     ? `<p style="margin:26px 0"><a href="${esc(ctaUrl)}" style="background:${marke?.knopf || gelb};color:${marke?.knopfText || navy};text-decoration:none;font-weight:700;padding:13px 22px;border-radius:99px;display:inline-block">${esc(cta)}</a></p>`
     : "";
@@ -46,10 +48,58 @@ ${esc(CFG.firma)} · ${esc(CFG.adresse)}<br>Tattoofin ist kein Kreditgeber. Zahl
 }
 
 const p = (s) => `<p style="margin:0 0 12px">${s}</p>`;
-const box = (s) => `<div style="background:#fff5d6;border:1px solid #f5d77a;border-radius:10px;padding:12px 14px;margin:0 0 14px">${s}</div>`;
-const rows = (pairs) => `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;font-size:14px;margin:0 0 14px">${pairs
+const box = (s) => `<div class="b-box" style="background:#FFF4D9;border-radius:14px;padding:13px 16px;margin:0 0 14px;color:#1F3D5C">${s}</div>`;
+const rows = (pairs) => `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;font-size:14.5px;margin:0 0 16px;border-collapse:collapse">${pairs
   .filter(([, v]) => v !== undefined && v !== null && v !== "")
-  .map(([k, v]) => `<tr><td style="padding:5px 0;color:#5b6370;width:44%;vertical-align:top">${esc(k)}</td><td style="padding:5px 0;font-weight:600">${v}</td></tr>`).join("")}</table>`;
+  .map(([k, v]) => `<tr><td class="b-leise b-linie" style="padding:9px 10px 9px 0;color:#55677A;width:44%;vertical-align:top;border-bottom:1px solid #E4E9EE">${esc(k)}</td><td class="b-linie" style="padding:9px 0;font-weight:600;vertical-align:top;border-bottom:1px solid #E4E9EE">${v}</td></tr>`).join("")}</table>`;
+// Gut lesbarer Code (Login-Codes): groß, Ziffern-Abstand, graue Fläche
+const codeBlock = (code) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 18px"><tr><td class="b-flaeche" style="background:#F3F5F8;border-radius:16px;padding:14px 22px;font:800 36px/1.1 'SF Mono',ui-monospace,Menlo,Consolas,monospace;letter-spacing:8px;color:#1F3D5C">${esc(code)}</td></tr></table>`;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Rahmen „Gestaltung B“ (10.12.2026, wie die iPhone-App 1.2): gelber Kopf mit Wortmarke und Figur, Titel im Kopf, weißes Blatt
+// mit runder Oberkante, großer gelber Knopf mit blauem Rand. Dunkelmodus: Apple Mail/iOS über prefers-color-scheme (Kopf Markenblau,
+// Titel Gelb wie in der App), Outlook.com über [data-ogsc]; Gmail färbt selbst um, darum keine Schrift in Bildern und alle
+// Flächen mit eigener Farbe. Auch für Mails außerhalb dieser Datei (Admin-Login, interne Meldungen): export rahmenB.
+const B = { gelb: "#FBB316", blau: "#1F3D5C", leise: "#55677A", linie: "#E4E9EE", flaeche: "#F3F5F8", grund: "#EEF1F5" };
+const B_STIL = `<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+a{color:${B.blau}}
+@media (prefers-color-scheme:dark){
+.b-grund{background:#0B1724!important}.b-karte,.b-blatt{background:#0F1E2E!important}.b-kopf,.b-kopf-rand{background:${B.blau}!important}
+.b-titel{color:${B.gelb}!important}.b-text,.b-text p,.b-text td,.b-text b{color:#EEF3F8!important}.b-leise,.b-fuss,.b-fuss p{color:#A9BBCE!important}
+.b-linie{border-color:#253B52!important}.b-flaeche{background:#182C41!important;color:#EEF3F8!important}.b-box{background:#3A3115!important;color:#FFE3A3!important}
+.b-text a,.b-fuss a{color:${B.gelb}!important}.b-text a.b-knopf-a,.b-knopf a{color:${B.blau}!important}.b-knopf{background:${B.gelb}!important;border-color:${B.gelb}!important}
+}
+[data-ogsc] .b-grund{background:#0B1724!important}[data-ogsc] .b-karte,[data-ogsc] .b-blatt{background:#0F1E2E!important}[data-ogsc] .b-kopf,[data-ogsc] .b-kopf-rand{background:${B.blau}!important}
+[data-ogsc] .b-titel{color:${B.gelb}!important}[data-ogsc] .b-text,[data-ogsc] .b-text p{color:#EEF3F8!important}[data-ogsc] .b-leise,[data-ogsc] .b-fuss{color:#A9BBCE!important}
+@media (max-width:480px){.b-innen{padding-left:20px!important;padding-right:20px!important}.b-titel{font-size:24px!important}}
+</style>`;
+const knopfB = (text, url) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 8px;width:100%"><tr><td align="center" class="b-knopf" style="background:${B.gelb};border:2px solid ${B.blau};border-radius:18px;box-shadow:0 3px 0 ${B.blau}">
+<a href="${esc(url)}" class="b-knopf-a" style="display:block;padding:16px 22px;font:700 17px/1.2 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:${B.blau};text-decoration:none;border-radius:18px">${esc(text)}</a></td></tr></table>`;
+export function rahmenB({ preheader = "", title, body, cta, ctaUrl, footerNote = "", fuss = true }) {
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">${B_STIL}</head>
+<body class="b-grund" style="margin:0;padding:0;background:${B.grund};font:16px/1.55 -apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;color:${B.blau};-webkit-text-size-adjust:100%">
+<span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(preheader)}</span>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="b-grund" style="background:${B.grund}"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="b-karte" style="max-width:580px;background:#ffffff;border-radius:24px;overflow:hidden">
+<tr><td class="b-kopf" style="background:${B.gelb};padding:22px 26px 6px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+<td style="vertical-align:top"><img src="${CFG.siteUrl}/assets/wortmarke.png" alt="Tattoofin" height="28" style="display:block;height:28px;width:auto;border:0">
+<h1 class="b-titel" style="margin:18px 0 0;font:800 26px/1.2 -apple-system,'Segoe UI',Roboto,Arial,sans-serif;letter-spacing:-.3px;color:${B.blau}">${String(title).replace(/ (€|%)/g, "&nbsp;$1")}</h1></td>
+<td width="84" style="vertical-align:bottom;text-align:right"><img src="${CFG.siteUrl}/assets/figur.png" alt="" width="76" height="76" style="display:block;width:76px;height:76px;border:0;margin-left:auto"></td>
+</tr></table></td></tr>
+<tr><td class="b-kopf-rand" style="background:${B.gelb};padding:0;font-size:0;line-height:0"><div class="b-blatt" style="background:#ffffff;border-radius:24px 24px 0 0;height:24px;font-size:0;line-height:0">&nbsp;</div></td></tr>
+<tr><td class="b-text b-innen b-blatt" style="background:#ffffff;padding:4px 28px 8px;color:${B.blau};font-size:16px;line-height:1.55">${body}${cta && ctaUrl ? knopfB(cta, ctaUrl) : ""}</td></tr>
+${fuss ? `<tr><td class="b-fuss b-innen" style="padding:12px 28px 26px;color:${B.leise};font-size:13px;line-height:1.5">${footerNote}
+<p class="b-linie" style="margin:14px 0 0;padding-top:14px;border-top:1px solid ${B.linie}">Fragen? Antworte einfach auf diese E-Mail oder schreib uns per WhatsApp: ${esc(CFG.telefon)}.<br>
+${esc(CFG.firma)} · ${esc(CFG.adresse)}<br>Tattoofin ist kein Kreditgeber. Zahlungen werden über externe Zahlungsanbieter abgewickelt.</p></td></tr>` : `<tr><td style="padding:0 0 18px"></td></tr>`}
+</table></td></tr></table></body></html>`;
+  const text = (title + "\n\n" + body + (cta ? `\n\n${cta}: ${ctaUrl}` : ""))
+    .replace(/<br\s*\/?>/g, "\n").replace(/<\/(p|div)>/g, "\n\n").replace(/<\/(li|tr|h\d)>/g, "\n").replace(/<\/td>\s*<td/g, ": </td><td").replace(/<\/(p|li|tr|h\d|div)>\s*</g, "\n<").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&").replace(/\n{3,}/g, "\n\n").trim();
+  return { html, text };
+}
+export const bausteineB = { p, box, rows, codeBlock };
 const gross = (t) => (t ? t.charAt(0).toLocaleUpperCase("de-DE") + t.slice(1) : t);
 const hallo = (s) => p(`Hey ${esc(gross(s.inhaber?.trim().split(/\s+/)[0] || s.firma))},`);
 // Abo über Apple (Anmeldung in der App): nie Web-Preis, nie Link zur Web-Anmeldung, nie „Paket wechseln“ (Apple 3.1.3)
@@ -240,7 +290,7 @@ export const mails = {
     preheader: `Gib den Code in der Tattoofin-App ein. Er gilt ${minuten} Minuten.`,
     title: "Dein Code für die Tattoofin-App",
     body: hallo(s) + p("gib diesen Code in der Tattoofin-App ein:") +
-      `<p style="margin:6px 0 16px;font:700 34px/1.2 'SF Mono',Menlo,Consolas,monospace;letter-spacing:8px;color:${navy}">${esc(code)}</p>` +
+      codeBlock(code) +
       p(`Der Code gilt ${minuten} Minuten und funktioniert nur einmal.`) +
       p("Nicht angefordert? Ignoriere diese Mail. Ohne den Code kann sich niemand anmelden."),
   }),
@@ -261,7 +311,7 @@ export const mails = {
     preheader: `Gib den Code in der Tattoofin-App ein. Er gilt ${minuten} Minuten.`,
     title: "Dein Code für die Tattoofin-App",
     body: p("Hey,") + p("gib diesen Code in der Tattoofin-App ein, um dein Studio anzulegen:") +
-      `<p style="margin:6px 0 16px;font:700 34px/1.2 'SF Mono',Menlo,Consolas,monospace;letter-spacing:8px;color:${navy}">${esc(code)}</p>` +
+      codeBlock(code) +
       p(`Der Code gilt ${minuten} Minuten und funktioniert nur einmal.`) +
       p("Nicht angefordert? Ignoriere diese Mail. Ohne den Code kann niemand ein Studio mit deiner Adresse anlegen."),
   }),
@@ -363,6 +413,7 @@ export const mails = {
       // Klarna-Satz nur, wenn wirklich mit Klarna bezahlt wurde; nur der Name, ohne Raten-Aussage (dann braucht er keinen Warnsatz)
       (z.zahlart === "klarna" ? p("Du hast mit Klarna bezahlt. Fragen zu deiner Klarna-Zahlung klärst du direkt mit Klarna.") : p("Fragen zur Zahlung klärst du mit dem Studio.")),
     footerNote: `Diese E-Mail wurde im Auftrag von ${esc(s.firma)} über Tattoofin versendet.`,
+    kunde: true,
   }),
 
   // Gutschein an den Käufer (PDF hängt an, Link zur Online-Ansicht als Rückfall)
@@ -394,6 +445,7 @@ ${g.nachricht ? `<div style="font-style:italic;color:#5b6370;margin-top:10px">�
 ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anbieter.name, shop.anbieter.rechtsform, shop.anbieter.vertreten, shop.anbieter.strasse, [shop.anbieter.plz, shop.anbieter.ort].filter(Boolean).join(" "), shop.anbieter.email, shop.anbieter.telefon, shop.anbieter.register, shop.anbieter.ustid].filter(Boolean).join(" · "))}</p>` : ""}</div>` : ""),
       cta: "Gutschein online ansehen", ctaUrl: url,
       footerNote: `Der Gutschein wurde von ${esc(verkaeufer)} ausgestellt und über Tattoofin verkauft. Fragen zum Termin klärst du direkt mit dem Studio.`,
+      kunde: true,
       ...(shop?.marke ? { marke: shop.marke } : {}),
     });
   },

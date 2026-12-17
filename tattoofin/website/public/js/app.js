@@ -51,6 +51,7 @@
     studios = (r && r.studios) || [];
     var mehrere = studios.length > 1;
     $("studio-wechsel").classList.toggle("hidden", !mehrere);
+    $("konto-knopf").classList.toggle("hidden", mehrere);  // ein Studio: Konto-Knopf führt zu „Mehr“; mehrere: öffnet den Wechsel
     $("studio-wechsel-2").classList.toggle("hidden", !mehrere);
     $("studio-dialog-email").textContent = r.email || "";
   }
@@ -83,16 +84,42 @@
   $("studio-wechsel").onclick = studioDialog;
   $("studio-wechsel-2").onclick = studioDialog;
   $("studio-dialog-zu").onclick = function () { $("studio-dialog").close(); };
+  $("studio-dialog-konto").onclick = function () { $("studio-dialog").close(); };
   try { var gew = sessionStorage.getItem("tf-gewechselt"); if (gew) { sessionStorage.removeItem("tf-gewechselt"); setTimeout(function () { toast("Du bist jetzt in " + gew + "."); }, 300); } } catch (y) {}
 
   function kopf() {
     var s = D.studio;
     $("top-firma").textContent = s.firma;
+    document.querySelectorAll(".b-avatar .kuerzel").forEach(function (k) { k.textContent = kuerzel(s.firma); });
     var st = $("top-status");
     var adrFehlt = adresseFehlt(s), gVorbei = Boolean(s.gratismonat && s.gratismonat.abgelaufen), bereit = s.stripe.freigegeben && !adrFehlt && !gVorbei;
     st.textContent = bereit ? "✓ Bereit" : gVorbei ? "Gratismonat vorbei" : s.stripe.freigegeben ? "Adresse fehlt noch" : s.stripe.angabenGemacht ? "Stripe prüft" : "Einrichtung offen";
     st.className = "app-top-r" + (bereit ? "" : " warn");
     $("sim-hinweis").classList.toggle("hidden", !s.simulation);
+  }
+
+  // Studio-Kürzel im Konto-Knopf, gleiche Regel wie die App (Design/B/BausteineB.swift, StudioAvatar.kuerzel)
+  function kuerzel(name) {
+    var teile = String(name || "").split(/[ -]+/).filter(Boolean);
+    var w = teile.filter(function (x) { return ["tattoo", "studio", "ink", "the", "und", "&"].indexOf(x.toLowerCase()) < 0 || teile.length <= 2; });
+    var q = w.length ? w : teile;
+    var k = q.slice(0, 2).map(function (x) { return x.charAt(0).toUpperCase(); }).join("");
+    return k || "TF";
+  }
+  // Kopf wie in der App: Start zeigt Wortmarke und Figur, alle anderen Ansichten ihren Titel (aus der h1 der Ansicht) und „Zurück“
+  var KOPF_TITEL = { zahlung: "Zahlung", recht: "Deine rechtliche Lage" };
+  function kopfAnsicht(v) {
+    var sec = document.querySelector('[data-view="' + v + '"]'), h1 = sec && sec.querySelector(":scope > h1"), zr = sec && sec.querySelector(":scope > .zurueck");
+    var start = v === "start", titel = KOPF_TITEL[v] || (h1 ? h1.textContent : "");
+    $("kopf-marke").classList.toggle("hidden", !start);
+    $("kopf-figur").classList.toggle("hidden", !start);
+    $("kopf").classList.toggle("ist-start", start);
+    $("kopf-titel").classList.toggle("hidden", start);
+    $("kopf-titel").textContent = start ? "" : titel;
+    var zb = $("kopf-zurueck");
+    zb.classList.toggle("hidden", !zr);
+    if (zr) { zb.href = zr.getAttribute("href"); zb.setAttribute("aria-label", zr.textContent.replace(/^←\s*/, "Zurück: ")); }
+    document.title = (start ? "Tattoofin – Dein Studio" : titel + " – Tattoofin");
   }
 
   // Adresse deiner Zahlseite (einfache Anmeldung seit 16.11.2026: kommt aus dem Stripe-Konto oder aus der Karte unten). Demo/Testkasse: nie offen.
@@ -132,7 +159,11 @@
     if (!document.querySelector('[data-view="' + v + '"]')) v = "start";
     document.querySelectorAll("[data-view]").forEach(function (s) { s.classList.toggle("hidden", s.dataset.view !== v); });
     klarnaSicht();
+    kopfAnsicht(v);
     var tab = { zahlung: "zahlungen", raten: "mehr", gutschein: "start", gutscheine: "start", einrichtung: "start", recht: "mehr", extras: "mehr", konto: "mehr", einstellungen: "mehr", werbung: "mehr", video: "mehr" }[v] || v;
+    // Am Computer stehen Gutscheine und Werbung als eigene Reiter in der Leiste links (wie in der App)
+    var breit = window.matchMedia && window.matchMedia("(min-width:1000px)").matches, fein = { gutscheine: "gutscheine", gutschein: "gutscheine", werbung: "werbung" }[v];
+    if (breit && fein) tab = fein;
     document.querySelectorAll("#tabbar a").forEach(function (a) { a.classList.toggle("on", a.dataset.tab === tab); });
     window.scrollTo(0, 0);
     (ANSICHT[v] || function () {})(par);
@@ -523,11 +554,11 @@
   function werbung() {
     var s = D.studio;
     $("zs-url").value = s.zahlseite; $("zs-open").href = s.zahlseite; qr($("zs-qr"), s.zahlseite, 220);
-    // Druckvorlagen sagen „Ratenzahlung möglich*“: der Server schickt sie nur bei Klarna dauerhaft, sonst ist die Liste leer → Karte aus
+    // Druckvorlagen: seit 10.12.2026 für jedes Studio (Creatives immer, Pflichtsatz steht drauf); leere Liste → Karte aus
     var mat = D.materialLinks || [];
     $("mat").innerHTML = mat.map(function (m) { return '<a target="_blank" rel="noopener" href="' + e(m.url) + '">' + e(m.titel) + "<small>Mit " + e(s.firma) + " und deinem QR-Code · Öffnen → Drucken/PDF</small></a>"; }).join("");
     $("mat-karte").classList.toggle("hidden", !mat.length);
-    if (window.TFKit && s.klarnaDauerhaft !== false) TFKit.zeige($("kit"), { firma: s.firma, ort: s.ort, zahlseite: s.zahlseite, onPost: function () { abhaken("werbung", true); } });
+    if (window.TFKit) TFKit.zeige($("kit"), { firma: s.firma, ort: s.ort, zahlseite: s.zahlseite, onPost: function () { abhaken("werbung", true); } });
     $("zs-png").onclick = function () { if (window.TFQr) datei(TFQr.qrBild(s.zahlseite, 1200), "tattoofin-qr-zahlseite.png"); };
     werbevideo();
   }

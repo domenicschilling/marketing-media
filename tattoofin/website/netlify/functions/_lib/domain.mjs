@@ -2,13 +2,13 @@
 import crypto from "node:crypto";
 import { CFG, plattformgebuehr, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt } from "./config.mjs";
 import { sendMail } from "./mail.mjs";
-import { mails } from "./emails.mjs";
+import { mails, rahmenB } from "./emails.mjs";
 import { stripe, taxRateId, ensureCustomer, TATTOOFIN_BRANDING } from "./stripe.mjs";
 import { checkoutBranding } from "./branding.mjs";
 import { allStudios, zahlungenVon, saveZahlung, getZahlung, getAbrechnung, saveAbrechnung, saveStudio, getStudio, log, store, plaetzeAufraeumen, normEmail } from "./store.mjs";
 import { gutscheinAusstellen } from "./gutschein.mjs";
 import { gutscheinWort } from "./klarna-texte.mjs";
-import { monatsende, now, HttpError, clean, euro } from "./util.mjs";
+import { monatsende, now, HttpError, clean, euro, esc } from "./util.mjs";
 import { loginLink, zweckToken } from "./auth.mjs";
 import { pushAnStudio, pushEmpfaenger, mitZeitlimit, nachrichtZahlung, nachrichtAuszahlung, apnsAktiv } from "./push.mjs";
 import { geraeteAufraeumen } from "./app-geraete.mjs";
@@ -803,7 +803,7 @@ export async function monatsabrechnung(monat, { dryRun = false } = {}) {
   }
   if (!dryRun && ergebnis.some((e) => e.status !== "schon abgerechnet")) await sendMail({
     to: CFG.adminEmail, subject: `[Tattoofin] Monatsabrechnung ${monat} erstellt`,
-    html: `<pre>${JSON.stringify(ergebnis, null, 2)}</pre>`, text: JSON.stringify(ergebnis, null, 2),
+    html: rahmenB({ title: `Monatsabrechnung ${monat} erstellt`, fuss: false, body: `<pre class="b-flaeche" style="margin:0 0 12px;background:#F3F5F8;border-radius:14px;padding:12px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word">${esc(JSON.stringify(ergebnis, null, 2))}</pre>` }).html, text: JSON.stringify(ergebnis, null, 2),
   });
   return ergebnis;
 }

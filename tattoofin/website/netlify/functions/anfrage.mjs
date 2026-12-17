@@ -7,6 +7,7 @@ import { CFG } from "./_lib/config.mjs";
 import { json, fail, body, clean, now, id, esc, clientIp, handler } from "./_lib/util.mjs";
 import { store, log } from "./_lib/store.mjs";
 import { sendMail } from "./_lib/mail.mjs";
+import { rahmenB } from "./_lib/emails.mjs";
 import { capiEvent, telefonE164 } from "./_lib/meta.mjs";
 
 // Typische Endkunden-Sätze im Feld „Name deines Studios“ (Preis, „ich habe/will“, „mein Tattoo“, „Termin“, „Raten“)
@@ -49,7 +50,8 @@ export default handler(async (req, context) => {
   await sendMail({
     to: CFG.adminEmail, subject: titel,
     text: zeilen.map(([k, v]) => `${k}: ${v}`).join("\n") + `\n\nWhatsApp: https://wa.me/${wa}`,
-    html: `<p>Neue Anfrage über tattoofin.de/studios${test ? " <b>(Test – bitte löschen)</b>" : ""}:</p><table>${zeilen.map(([k, v]) => `<tr><td style="padding:2px 12px 2px 0"><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join("")}</table><p><a href="https://wa.me/${wa}">Per WhatsApp antworten</a></p>`,
+    html: rahmenB({ title: esc(titel), cta: "Per WhatsApp antworten", ctaUrl: `https://wa.me/${wa}`, fuss: false,
+      body: `<p style="margin:0 0 12px">Neue Anfrage über tattoofin.de/studios${test ? " <b>(Test – bitte löschen)</b>" : ""}:</p><table role="presentation" style="border-collapse:collapse;width:100%;font-size:15px">${zeilen.map(([k, v]) => `<tr><td class="b-leise b-linie" style="padding:8px 12px 8px 0;color:#55677A;border-bottom:1px solid #E4E9EE;vertical-align:top">${esc(k)}</td><td class="b-linie" style="padding:8px 0;font-weight:600;border-bottom:1px solid #E4E9EE">${esc(v)}</td></tr>`).join("")}</table>` }).html,
   });
 
   // Meta nur: Einwilligung erteilt, kein Test, Anfrage kam wirklich über tattoofin.de (nicht Vorschau/lokal)

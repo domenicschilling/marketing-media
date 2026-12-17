@@ -1,0 +1,308 @@
+/* Tattoofin Studio-Bereich im Browser · Gestaltung B wie die iPhone-App 1.2 (Domenic 10.12.2026: „browser design auch so wie die app bauen optisch!“)
+   Vorlage: tattoofin/ios/Tattoofin/Design/B/*.swift und content/tattoofin/app-1-2-entwuerfe/richtungen/b/html/kit.css (Marketing-Maschine).
+   Nur für den eingeloggten Bereich (app.html, portal.html, login.html, onboarding.html). app.css bleibt darunter, weil die Zahlseiten
+   für Endkunden (zahlung.html, zahlen.html, bezahlt.html, gutschein.html …) app.css mitbenutzen und unverändert bleiben müssen. */
+
+.studio-b{
+  --b-gelb:#FBB316;--b-gelb-tief:#F2A300;--b-gelb-hell:#FFF4D9;--b-gelb-mitte:#FFDD8F;
+  --b-blau:#1F3D5C;--b-leise:#55677A;--b-linie:#E4E9EE;--b-flaeche:#F3F5F8;--b-rand:#8496A9;
+  --b-gruen:#17693C;--b-gruen-hell:#E3F3EA;--b-bernstein:#7A5000;--b-rot:#B3261E;--b-rot-hell:#FCE8E6;
+  --b-sys:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --b-comic:'Luckiest Guy','Titan One',var(--b-sys);
+  --b-schiene:0px;
+  /* Werte aus site.css für diese Seiten auf B umstellen (inline-Stile und app.css nutzen sie) */
+  --ink:var(--b-blau);--text:var(--b-blau);--muted:var(--b-leise);--cream:var(--b-flaeche);--paper:#fff;--yellow-soft:var(--b-gelb-hell);
+  --red:var(--b-rot);--mint:var(--b-gruen);--body:var(--b-sys);--round:var(--b-sys);
+  --bw:2px;--r:20px;--sh:0 2px 0 var(--b-blau);--sh-lg:0 2px 0 var(--b-blau);
+  background:#fff;background-image:none;color:var(--b-blau);font:16px/1.45 var(--b-sys);font-variant-numeric:tabular-nums;
+}
+.studio-b ::selection{background:var(--b-gelb);color:var(--b-blau)}
+.b-sr,.studio-b .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* ---------------------------------------------------------------- Kopf: Gelb mit Punktraster, Titel in Luckiest Guy, Konto-Knopf rechts */
+.b-kopf,.studio-b .app-top.b-kopf{display:block;position:relative;top:auto;z-index:1;background:var(--b-gelb);color:var(--b-blau);overflow:hidden;
+  padding:calc(10px + env(safe-area-inset-top)) 16px 46px calc(20px + var(--b-schiene))}
+.b-kopf::before{content:"";position:absolute;inset:0;pointer-events:none;
+  background-image:radial-gradient(circle,var(--b-gelb-tief) 2.2px,transparent 2.6px);background-size:13px 13px;
+  -webkit-mask-image:radial-gradient(circle at 100% 0%,#000 0,transparent 62%);mask-image:radial-gradient(circle at 100% 0%,#000 0,transparent 62%)}
+.b-kopf>*{position:relative}
+.b-kopf-innen{max-width:var(--b-breite,760px);margin:0 auto;position:relative}
+.b-kopfzeile{display:flex;align-items:center;gap:10px;min-height:48px}
+.b-kopfzeile .b-rechts{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+.b-wm,.studio-b .app-brand .b-wm{height:30px;width:auto;max-width:none;display:block;margin-left:-3px;object-fit:contain}
+a.b-marke{display:flex;align-items:center;min-height:44px;text-decoration:none;flex:none}
+.b-titel{font:400 clamp(24px,7vw,32px)/1 var(--b-comic);letter-spacing:.4px;text-transform:uppercase;color:var(--b-blau);padding-top:5px;min-width:0;
+  overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.b-unter{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:8px;font-size:15px;font-weight:600;color:var(--b-blau);padding-right:4px}
+.b-unter>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.b-rund{width:44px;height:44px;border-radius:50%;background:#fff;color:var(--b-blau);display:grid;place-items:center;flex:none;text-decoration:none;border:0;cursor:pointer}
+.b-rund:focus-visible,.b-avatar:focus-visible,.b-tabbar a:focus-visible{outline:3px solid var(--b-blau);outline-offset:2px}
+.b-avatar{width:46px;height:46px;border-radius:50%;background:var(--b-blau);color:#fff;border:2px solid #fff;display:grid;place-items:center;flex:none;
+  font:700 15px/1 var(--b-sys);letter-spacing:.3px;text-decoration:none;cursor:pointer;position:relative;padding:0}
+.b-avatar .b-wechsel{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:var(--b-gelb);border:2px solid var(--b-blau);display:grid;place-items:center}
+.b-kopf.ist-start .b-unter{padding-right:118px}
+.b-figur{position:absolute;right:58px;top:-2px;width:96px;height:auto;pointer-events:none;
+  clip-path:path("M19.3 44a41.7 41.7 0 1 1 83.4 0a41.7 41.7 0 1 1 -83.4 0ZM40 0H88V18H40Z")}
+/* Status („✓ Bereit“, „Stripe prüft“ …) als weiße Pille in der Unterzeile */
+.studio-b .app-top-r{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:13px;background:#fff;color:var(--b-gruen);font:700 13px/1 var(--b-sys);white-space:nowrap}
+.studio-b .app-top-r.warn{color:var(--b-bernstein)}
+.studio-b .app-top-r:empty{display:none}
+
+/* Weißes Blatt mit runder Oberkante über dem Gelb */
+.b-blatt{position:relative;z-index:2;background:#fff;border-radius:28px 28px 0 0;margin-top:-28px;min-height:60vh}
+
+/* ---------------------------------------------------------------- Knöpfe (HauptKnopfB, ZweitKnopfB, dunkel) */
+.studio-b .btn{font:600 15.5px/1.2 var(--b-sys);border-radius:16px;border:1.5px solid var(--b-blau);box-shadow:none;padding:12px 18px;min-height:48px;transition:transform .08s,box-shadow .08s;letter-spacing:0;text-transform:none}
+.studio-b .btn:hover{transform:none;box-shadow:none;filter:brightness(.98)}
+.studio-b .btn:active{transform:translateY(2px);box-shadow:none}
+.studio-b .btn:focus-visible{outline:3px solid var(--b-blau);outline-offset:3px}
+.studio-b .btn.gold{background:var(--b-gelb);color:var(--b-blau);border:2px solid var(--b-blau);box-shadow:0 2px 0 var(--b-blau);border-radius:18px;font-weight:700;font-size:16.5px;min-height:54px}
+.studio-b .btn.gold:active{box-shadow:0 0 0 var(--b-blau)}
+.studio-b .btn.dark{background:var(--b-blau);color:#fff;border-color:var(--b-blau);border-radius:14px}
+.studio-b .btn.ghost{background:#fff;color:var(--b-blau)}
+.studio-b .btn.small{min-height:44px;padding:9px 15px;font-size:14.5px;border-radius:14px;box-shadow:none}
+.studio-b .btn.gold.small{box-shadow:0 2px 0 var(--b-blau);min-height:44px}
+.studio-b .btn.big{min-height:56px;font-size:17px;padding:14px 22px}
+.studio-b .btn.wa{background:#1A8F4C;color:#fff;border-color:#1A8F4C}
+.studio-b .btn[disabled]{opacity:1;background:var(--b-flaeche);color:var(--b-leise);border-color:var(--b-linie);box-shadow:none;cursor:not-allowed;transform:none}
+
+/* ---------------------------------------------------------------- Felder */
+.studio-b input[type=text],.studio-b input[type=email],.studio-b input[type=tel],.studio-b input[type=number],.studio-b input[type=date],.studio-b select,.studio-b textarea{
+  font:500 16.5px/1.3 var(--b-sys);color:var(--b-blau);background:#fff;border:1.5px solid var(--b-rand);border-radius:14px;padding:13px 14px;box-shadow:none;transform:none}
+.studio-b input:focus,.studio-b select:focus,.studio-b textarea:focus{outline:none;border-color:var(--b-blau);box-shadow:0 0 0 3px var(--b-gelb);transform:none}
+.studio-b input[readonly]{background:var(--b-flaeche)}
+.studio-b .lbl,.studio-b .field label{font:700 14px/1.3 var(--b-sys);color:var(--b-blau)}
+.studio-b .haken input{accent-color:var(--b-blau)}
+
+/* Hinweise */
+.studio-b .alert{border:0;border-radius:16px;box-shadow:none;font:500 15px/1.45 var(--b-sys);padding:13px 16px}
+.studio-b .alert.err{background:var(--b-rot-hell);color:#8C1D18}
+.studio-b .alert.ok{background:var(--b-gruen-hell);color:var(--b-gruen)}
+.studio-b .alert.info{background:var(--b-gelb-hell);color:var(--b-blau)}
+
+/* ---------------------------------------------------------------- Dashboard (app.html) */
+body.app.studio-b{padding-bottom:calc(92px + env(safe-area-inset-bottom));min-height:100vh}
+.studio-b .app-main{max-width:var(--b-breite,760px);padding:24px 20px 28px}
+.studio-b .app-main h1{font:800 26px/1.15 var(--b-sys);letter-spacing:-.3px;margin:0 0 14px;color:var(--b-blau)}
+.studio-b .app-main h2{font:700 19px/1.25 var(--b-sys);letter-spacing:-.2px;margin:0 0 8px;color:var(--b-blau)}
+.studio-b .hallo{font-size:24px!important}
+/* Seitentitel und „Zurück“ stehen oben im gelben Kopf; die Überschrift bleibt für Vorleser im Blatt */
+.studio-b [data-view]>h1:not(.hallo){position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.studio-b [data-view]>.zurueck{display:none}
+.studio-b .klein{font-size:14.5px;line-height:1.5}
+.studio-b .laden{color:var(--b-leise)}
+.studio-b .sim-hinweis{background:var(--b-gelb-hell);color:var(--b-bernstein);border-radius:14px;margin:0 0 14px;font-size:13.5px}
+.studio-b .offline{background:var(--b-blau);border-radius:14px;margin:0 0 14px}
+.studio-b #stripe-banner:not(:empty){margin:0 0 14px}
+
+/* Karten: flach, Linie statt Comic-Schatten */
+.studio-b .card-a{background:#fff;border:1.5px solid var(--b-linie);border-radius:20px;box-shadow:none;padding:18px;margin:0 0 14px}
+.studio-b .card-h{align-items:center}
+.studio-b .card-h a{font-size:14px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.studio-b .card-h a::after{content:"›";font-size:20px;line-height:1;margin-left:4px}
+.studio-b .install{background:var(--b-blau);border-color:var(--b-blau)}
+.studio-b .install h2{color:var(--b-gelb)}
+
+/* Große Aktionen (Zahlungslink, Gutschein) wie die Schnellknöpfe der App */
+.studio-b .big-cta{background:var(--b-gelb);border:2px solid var(--b-blau);border-radius:20px;box-shadow:0 2px 0 var(--b-blau);padding:14px 16px;margin:0 0 12px;
+  font:700 19px/1.2 var(--b-sys);letter-spacing:-.2px;gap:14px;min-height:80px}
+.studio-b .big-cta:active{transform:translateY(2px);box-shadow:0 0 0 var(--b-blau)}
+.studio-b .big-cta small{font:500 14px/1.35 var(--b-sys);color:var(--b-blau);margin-top:3px}
+.studio-b .big-cta .plus{width:52px;height:52px;border-radius:17px;background:#fff;color:var(--b-blau);border:2px solid var(--b-blau);font:500 32px/1 var(--b-sys)}
+.studio-b .big-cta.gs-cta{background:#fff;border-width:1.5px;font-size:18px;padding:12px 16px}
+.studio-b .big-cta.gs-cta .plus{background:var(--b-gelb-hell);border:1.5px solid var(--b-blau);font-size:24px}
+
+/* Werbung auf der Startseite */
+.studio-b .werbung-cta{background:var(--b-blau);border:0;border-radius:20px;box-shadow:none;padding:12px;margin:0 0 14px}
+.studio-b .werbung-cta:active{transform:translateY(2px)}
+.studio-b .werbung-cta img{border:2px solid var(--b-gelb);border-radius:12px}
+.studio-b .wc-text b{font:400 22px/1.05 var(--b-comic);text-transform:uppercase;letter-spacing:.3px;color:var(--b-gelb)}
+.studio-b .wc-text small{font:500 14px/1.4 var(--b-sys);color:#E6EDF5}
+.studio-b .wc-knopf{background:var(--b-gelb);color:var(--b-blau);border-radius:14px;font:700 14px/1 var(--b-sys);padding:11px 14px;min-height:40px;display:inline-flex;align-items:center}
+.studio-b .neu-badge{background:var(--b-blau);color:#fff;border-radius:7px;font:700 11px/1 var(--b-sys);padding:5px 8px;letter-spacing:.2px}
+.studio-b .werbung-cta .neu-badge{background:var(--b-gelb);color:var(--b-blau)}
+
+/* Checkliste */
+.studio-b .check-a li{border-top:1px solid var(--b-linie)}
+.studio-b .check-a .ic{border:1.5px solid var(--b-blau);width:30px;height:30px}
+.studio-b .check-a li.ok .ic{background:var(--b-gruen);border-color:var(--b-gruen)}
+.studio-b .check-a li.wait .ic{background:var(--b-gelb-hell)}
+.studio-b .check-a small{color:var(--b-leise)}
+.studio-b .fortschritt{background:var(--b-flaeche);height:8px}
+.studio-b .fortschritt i{background:var(--b-gelb);box-shadow:inset 0 0 0 1.5px var(--b-blau)}
+
+/* Zahlungsliste wie in der App: Kürzel-Kreis links, Betrag rechts */
+.studio-b .zl a{border-top:1px solid var(--b-linie);padding:12px 0;min-height:60px;color:var(--b-blau)}
+.studio-b .zl .wer b{font-size:16px;font-weight:600}
+.studio-b .zl .wer small{color:var(--b-leise);font-size:13.5px}
+.studio-b .zl .betrag{font-weight:700;font-size:16px}
+.studio-b .zl .betrag small{color:var(--b-leise);font-weight:500}
+.studio-b .chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:11px;font:600 12px/1 var(--b-sys);background:var(--b-flaeche);color:var(--b-leise)}
+.studio-b .chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.studio-b .chip.bezahlt,.studio-b .chip.ok,.studio-b .chip.gueltig{background:var(--b-gruen-hell);color:var(--b-gruen)}
+.studio-b .chip.offen{background:var(--b-gelb-hell);color:var(--b-bernstein)}
+.studio-b .chip.in_pruefung,.studio-b .chip.eingeloest{background:#E6EEF7;color:var(--b-blau)}
+.studio-b .chip.erstattet,.studio-b .chip.rueckgebucht{background:var(--b-rot-hell);color:#8C1D18}
+.studio-b .leer{color:var(--b-leise)}
+
+/* Formular Zahlungslink / Gutschein */
+.studio-b .form-a input[type=text],.studio-b .form-a input[type=email],.studio-b .form-a textarea,.studio-b .app-main textarea,.studio-b .app-main input[type=email],.studio-b .app-main input[type=text]{
+  font:500 17px var(--b-sys);border:1.5px solid var(--b-rand);border-radius:14px}
+.studio-b .form-a input:focus,.studio-b .app-main textarea:focus,.studio-b .app-main input:focus{border-color:var(--b-blau);box-shadow:0 0 0 3px var(--b-gelb)}
+.studio-b .betrag-feld{background:var(--b-flaeche);border:0;border-radius:20px;box-shadow:none;padding:6px 18px;justify-content:center}
+.studio-b .betrag-feld:focus-within{box-shadow:0 0 0 3px var(--b-gelb),inset 0 0 0 1.5px var(--b-blau)}
+.studio-b .betrag-feld input{font:800 52px/1.1 var(--b-sys)!important;letter-spacing:-1.4px;text-align:right;background:transparent!important;max-width:70%}
+.studio-b .betrag-feld span{font:700 30px var(--b-sys);margin-left:6px}
+.studio-b .fee{color:var(--b-leise)}
+.studio-b .seg{background:var(--b-flaeche);border:0;border-radius:15px;padding:3px;gap:0;min-height:50px}
+.studio-b .seg span{border-radius:12px;font:600 15px/1.2 var(--b-sys);color:var(--b-leise);padding:13px 6px}
+.studio-b .seg input:checked+span{background:var(--b-blau);color:#fff}
+.studio-b .seg input:focus-visible+span{outline:3px solid var(--b-gelb);outline-offset:-3px}
+
+/* Ergebnis Zahlungslink */
+.studio-b .link-ok{background:var(--b-gelb-hell);border:0;border-radius:22px}
+.studio-b .link-ok h2{font-size:18px}
+.studio-b .link-ok .qr{border:2px solid var(--b-blau);border-radius:16px}
+
+/* Zahlung im Detail */
+.studio-b .detail-kopf{text-align:left;margin:2px 0 16px}
+.studio-b .detail-kopf .amt{font:800 50px/1 var(--b-sys);letter-spacing:-1.4px;margin:10px 0 8px}
+.studio-b .detail-kopf b{font-size:18px}
+.studio-b .tbl-a th{color:var(--b-leise);font-weight:500;padding:11px 10px 11px 0;border-bottom:1px solid var(--b-linie)}
+.studio-b .tbl-a td{font-weight:600;padding:11px 0;border-bottom:1px solid var(--b-linie)}
+.studio-b .tbl-a tr:last-child th,.studio-b .tbl-a tr:last-child td{border-bottom:0}
+.studio-b .nachweis-ok{border-top:1px solid var(--b-linie)}
+
+/* Geld */
+.studio-b .geld-zahl{font:800 28px/1.1 var(--b-sys);letter-spacing:-.6px;display:block;margin-top:4px}
+.studio-b .geld-grid div{background:var(--b-flaeche);border-radius:16px;padding:14px}
+.studio-b .geld-grid small{color:var(--b-leise)}
+.studio-b .sim-box{border:1.5px dashed var(--b-rand);border-radius:18px}
+
+/* Werbung */
+.studio-b .kit-titel b{font:700 17px/1.25 var(--b-sys)}
+.studio-b .kit-format{background:var(--b-gelb-hell);color:var(--b-bernstein);border-radius:8px;font:700 12px/1 var(--b-sys);padding:5px 8px}
+.studio-b .kit-bilder img{border:2px solid var(--b-blau);border-radius:14px}
+.studio-b .kit-name-row input{border:1.5px solid var(--b-rand)}
+.studio-b .caption{background:var(--b-flaeche);border-radius:14px;font:400 14px/1.5 var(--b-sys)}
+.studio-b .wv-wahl{background:var(--b-flaeche);border-radius:15px;padding:3px;gap:0}
+.studio-b .wv-wahl .btn{flex:1;border:0;border-radius:12px;min-height:44px;font-size:14px}
+.studio-b .wv-wahl .btn.ghost{background:transparent;color:var(--b-leise)}
+.studio-b .wv-wahl .btn.dark{background:var(--b-blau);color:#fff}
+.studio-b .sg-film{border:2px solid var(--b-blau);border-radius:18px;overflow:hidden}
+.studio-b .zs .qr{border:2px solid var(--b-blau);border-radius:14px}
+.studio-b .fussnote{font-size:13.5px!important;color:var(--b-leise)!important}
+.studio-b .fussnote strong{color:var(--b-blau)}
+
+/* Listen „Mehr“, Druckvorlagen: Zeilen mit Pfeil wie in der App */
+.studio-b .liste-links{gap:0;background:#fff;border:1.5px solid var(--b-linie);border-radius:20px;padding:2px 16px}
+.studio-b .liste-links a{position:relative;border:0;border-top:1px solid var(--b-linie);border-radius:0;box-shadow:none;padding:13px 28px 13px 0;font:600 16px/1.3 var(--b-sys);min-height:60px}
+.studio-b .liste-links a:first-child{border-top:0}
+.studio-b .liste-links a::after{content:"";position:absolute;right:4px;top:50%;width:9px;height:9px;border:solid var(--b-blau);border-width:2.2px 2.2px 0 0;transform:translateY(-50%) rotate(45deg)}
+.studio-b .liste-links a small{color:var(--b-leise);font:400 13.5px/1.35 var(--b-sys)}
+.studio-b .liste-links.gross a{border-width:1px 0 0;box-shadow:none}
+.studio-b .liste-links.gross a:first-child{border-top:0}
+.studio-b .liste-links.gross b{font-size:16px;font-weight:600}
+
+/* Extras, Recht */
+.studio-b .extra .preis{color:var(--b-bernstein)}
+.studio-b .recht-text h2{font:700 19px/1.25 var(--b-sys)!important}
+.studio-b .recht-text .wer div{border:1.5px solid var(--b-linie);border-radius:16px}
+.studio-b .recht-text h1{font:800 26px/1.15 var(--b-sys)}
+
+/* Hinweis-Meldung unten */
+.studio-b .toast{background:var(--b-blau);border-radius:16px;box-shadow:0 8px 24px rgba(31,61,92,.25);font:600 15px/1.35 var(--b-sys)}
+.studio-b .toast.err{background:var(--b-rot)}
+
+/* ---------------------------------------------------------------- Reiterleiste wie in der App (Handy unten, Computer links) */
+.studio-b .b-tabbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;align-items:flex-start;background:#fff;border-top:1px solid var(--b-linie);
+  padding:7px 6px calc(8px + env(safe-area-inset-bottom));box-shadow:none}
+.studio-b .b-tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:52px;padding:0;
+  font:500 11.5px/1.2 var(--b-sys);color:var(--b-leise);text-decoration:none}
+.studio-b .b-tabbar a .ic{width:56px;height:30px;border-radius:15px;display:grid;place-items:center;font-size:0;transform:none}
+.studio-b .b-tabbar a.on{color:var(--b-blau);font-weight:700}
+.studio-b .b-tabbar a.on .ic{background:var(--b-gelb);transform:none}
+.studio-b .b-tabbar a svg{stroke:currentColor}
+.studio-b .b-tabbar .plus-tab .ic{width:52px;height:52px;border-radius:17px;background:var(--b-gelb);border:2px solid var(--b-blau);box-shadow:0 2px 0 var(--b-blau);margin-top:-10px;color:var(--b-blau)}
+.studio-b .b-tabbar .plus-tab.on .ic{background:var(--b-gelb)}
+.studio-b .b-tabbar .nur-breit{display:none}
+
+/* Konto-Menü (Studio-Wechsel + Konto) als Dialog */
+.studio-b .studio-dialog{border-radius:24px;padding:22px 20px 18px;color:var(--b-blau);box-shadow:0 20px 60px rgba(15,30,46,.3)}
+.studio-b .studio-dialog::backdrop{background:rgba(15,30,46,.5)}
+.studio-b .studio-dialog h2{font:400 26px/1 var(--b-comic);text-transform:uppercase;letter-spacing:.4px;margin:0 0 8px}
+.studio-b .studio-liste button{background:var(--b-flaeche);border:2px solid transparent;border-radius:16px;font-family:var(--b-sys);color:var(--b-blau)}
+.studio-b .studio-liste button[aria-current="true"]{background:#fff;border-color:var(--b-blau)}
+.studio-b .studio-liste small{color:var(--b-leise)}
+.studio-b .studio-liste .marke{background:var(--b-gelb);border-radius:8px;font:700 12px/1 var(--b-sys);padding:5px 8px}
+.studio-b .b-dialog-unten{display:flex;gap:8px;flex-wrap:wrap}
+.studio-b .b-dialog-unten .btn{flex:1}
+
+/* Desktop: Reiter als Leiste links, Inhalt sinnvoll breit */
+@media (min-width:1000px){
+  body.app.studio-b{--b-schiene:248px;--b-breite:800px}
+  body.app.studio-b{padding-bottom:0}
+  .studio-b .b-kopf{padding-left:calc(32px + var(--b-schiene));padding-right:32px;padding-top:22px}
+  .studio-b .b-blatt{margin-left:var(--b-schiene)}
+  body.app.studio-b .b-kopf-innen{padding:0 32px}
+  body.app.studio-b .b-kopf{padding-left:var(--b-schiene);padding-right:0}
+  .studio-b .app-main{padding:30px 32px 40px}
+  .studio-b .b-tabbar{top:0;bottom:0;right:auto;width:var(--b-schiene);flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;border-top:0;border-right:1px solid var(--b-linie);padding:28px 16px}
+  .studio-b .b-tabbar a{flex:none;flex-direction:row;gap:12px;min-height:48px;align-items:center;padding:0 10px 0 4px;border-radius:16px;font-size:15.5px}
+  .studio-b .b-tabbar a:hover{background:var(--b-flaeche)}
+  .studio-b .b-tabbar a .ic{width:52px;height:36px;border-radius:18px}
+  .studio-b .b-tabbar .plus-tab{order:-1;margin:0 0 14px;background:var(--b-gelb);border:2px solid var(--b-blau);box-shadow:0 2px 0 var(--b-blau);border-radius:18px;min-height:54px;color:var(--b-blau);font-weight:700;padding:0 14px}
+  .studio-b .b-tabbar .plus-tab:hover{background:var(--b-gelb);filter:brightness(.98)}
+  .studio-b .b-tabbar .plus-tab .ic{width:28px;height:28px;margin:0;border:0;box-shadow:none;background:transparent;border-radius:0}
+  .studio-b .b-tabbar .plus-tab .nur-breit{display:inline;width:auto;height:auto;margin:0;background:none;border:0;box-shadow:none;border-radius:0;font:700 16.5px/1.2 var(--b-sys);color:var(--b-blau)}
+  .studio-b .toast{bottom:28px;left:calc(var(--b-schiene) + 16px)}
+  .studio-b .b-figur{right:96px}
+}
+@media (max-width:359px){.studio-b .b-figur{display:none}.studio-b .b-wm{height:26px}.studio-b .b-tabbar a{font-size:10.5px}.studio-b .b-tabbar a .ic{width:48px}}
+@media print{.b-kopf,.b-tabbar{display:none!important}.b-blatt{margin:0}}
+@media (prefers-reduced-motion:reduce){.studio-b *{transition:none!important;animation:none!important}}
+
+/* ---------------------------------------------------------------- Ausführliche Ansicht (portal.html) und Login (login.html) */
+.studio-b .b-seite{max-width:var(--b-breite,1040px);margin:0 auto;padding:26px 20px 40px}
+.studio-b.portal{--b-breite:1040px}
+.studio-b.portal .b-kopf,.studio-b.login .b-kopf{padding-left:20px}
+.studio-b .b-kopf .b-link{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:22px;background:#fff;color:var(--b-blau);font:600 15px/1 var(--b-sys);text-decoration:none;white-space:nowrap}
+.studio-b .b-kopf .b-link:focus-visible{outline:3px solid var(--b-blau);outline-offset:2px}
+.studio-b .b-kopf .b-gross{font:400 clamp(30px,8vw,44px)/1 var(--b-comic);text-transform:uppercase;letter-spacing:.5px;color:var(--b-blau);margin:16px 0 0;max-width:60%}
+.studio-b .b-kopf .b-gross+p{margin:8px 0 0;font-size:15.5px;font-weight:600;max-width:62%}
+.studio-b .panel{background:#fff;border:1.5px solid var(--b-linie);border-radius:22px;box-shadow:none;padding:22px}
+.studio-b .panel h2{font:700 20px/1.25 var(--b-sys);letter-spacing:-.2px;margin:0 0 10px}
+.studio-b .tabs{gap:6px;background:var(--b-flaeche);border-radius:16px;padding:4px;display:flex;flex-wrap:wrap}
+.studio-b .tabs a{background:transparent;border:0;box-shadow:none;border-radius:12px;font:600 15px/1 var(--b-sys);color:var(--b-leise);padding:0 14px;min-height:44px;display:inline-flex;align-items:center}
+.studio-b .tabs a:hover{transform:none;color:var(--b-blau)}
+.studio-b .tabs a.on{background:var(--b-blau);color:#fff;transform:none;box-shadow:none}
+.studio-b .kpis{gap:12px}
+.studio-b .kpi{background:var(--b-flaeche);border:0;border-radius:20px;box-shadow:none;padding:16px 18px}
+.studio-b .kpi:nth-child(1){background:var(--b-gelb);color:var(--b-blau)}
+.studio-b .kpi:nth-child(1) b{color:var(--b-blau)}
+.studio-b .kpi:nth-child(1) span{color:var(--b-blau)}
+.studio-b .kpi b{font:800 30px/1.1 var(--b-sys);letter-spacing:-.6px}
+.studio-b .kpi span{color:var(--b-leise)}
+.studio-b .tbl{border:1.5px solid var(--b-linie);border-radius:18px;font:400 14.5px/1.4 var(--b-sys)}
+.studio-b .tbl th{background:var(--b-flaeche);color:var(--b-leise);font-weight:700;border-bottom:1px solid var(--b-linie)}
+.studio-b .tbl td{border-bottom:1px solid var(--b-linie)}
+.studio-b .tag{border:0;border-radius:11px;font:600 12px/1 var(--b-sys);padding:5px 9px;background:var(--b-flaeche);color:var(--b-leise)}
+.studio-b .tag.offen{background:var(--b-gelb-hell);color:var(--b-bernstein)}
+.studio-b .tag.bezahlt,.studio-b .tag.gebucht,.studio-b .tag.live{background:var(--b-gruen-hell);color:var(--b-gruen)}
+.studio-b .tag.erstattet,.studio-b .tag.rueckgebucht,.studio-b .tag.gekuendigt{background:var(--b-rot-hell);color:#8C1D18}
+.studio-b .card{background:#fff;border:1.5px solid var(--b-linie);border-radius:20px;box-shadow:none}
+.studio-b .card h3{font:700 17px/1.25 var(--b-sys)}
+.studio-b .form{background:#fff;border:0;border-radius:0;box-shadow:none;padding:0}
+.studio-b .field label{margin-bottom:6px}
+.studio-b .recht-fuss a{color:var(--b-leise)}
+.studio-b.login .b-blatt,.studio-b.portal .b-blatt{min-height:0}
+@media (max-width:640px){.studio-b .kpis{grid-template-columns:1fr 1fr}.studio-b .b-kopf .b-gross{max-width:none}.studio-b .b-kopf .b-gross+p{max-width:calc(100% - 112px)}}
+.studio-b.portal .b-kopfzeile .b-marke{margin-left:2px}
+.studio-b.login .b-kopf-innen,.studio-b.portal .b-kopf-innen{max-width:var(--b-breite,1040px)}
+.studio-b.login{--b-breite:520px}
+.studio-b .b-figur-login{top:auto;bottom:-46px;right:0;width:120px}
+@media (max-width:420px){.studio-b .b-figur-login{width:96px;bottom:-40px}}
+.studio-b.login .b-seite{padding-top:30px}
+.studio-b.portal h1#titel{font:800 28px/1.15 var(--b-sys)!important;letter-spacing:-.4px}
+.studio-b .b-tabbar .nur-breit-tab{display:none}
+@media (min-width:1000px){.studio-b .b-tabbar .nur-breit-tab{display:flex}}

@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 import { json, fail, body, clean, handler, clientIp, now } from "./_lib/util.mjs";
 import { zaehleVersuch, getStudio, log, store, normEmail } from "./_lib/store.mjs";
 import { notifyAdmin } from "./_lib/domain.mjs";
+import { rahmenB, bausteineB } from "./_lib/emails.mjs";
 import { verify, istAdminEmail, adminLoginLink, adminCookie, clearAdminCookie, ansichtCookie, clearCookie, einmalBenutzt, einmalVerbrauchen, adminVonCookie, ADMIN_LOGIN_STUNDEN } from "./_lib/auth.mjs";
 import { zwischenseite } from "./_lib/seiten.mjs";
 import { sendMail } from "./_lib/mail.mjs";
@@ -54,9 +55,19 @@ export default handler(async (req, context) => {
       // Zusätzlich ein Code für die Admin-App auf dem Homescreen (eigene Cookies, der Link öffnet Safari). Neuer Code ersetzt den alten.
       const code = String(crypto.randomInt(0, 1e6)).padStart(6, "0");
       await store.set(codeSchluessel(email), { h: hash("wert:" + normEmail(email) + ":" + code), exp: Date.now() + CODE_MIN * 60e3, versuche: 0 });
+      // Rahmen Gestaltung B wie alle Studio-Mails (10.12.2026, Domenic: „wieso hat die mail so ein beschissenes design?“), Wortlaut unverändert
+      const { p, codeBlock } = bausteineB;  // p: Absatz wie in allen Studio-Mails
       await sendMail({
         to: email, subject: "Dein Admin-Login für Tattoofin",
-        html: `<p>Hier ist dein Admin-Login für Tattoofin. Der Link ist ${ADMIN_LOGIN_STUNDEN} Stunden gültig, funktioniert einmal und nur für dich.</p><p><a href="${link}">Als Admin anmelden</a></p><p>In der App „TF Admin“ auf dem Homescreen gibst du stattdessen diesen Code ein (${CODE_MIN} Minuten gültig):</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p style="color:#5b6370;font-size:13px">Wenn du das nicht angefordert hast, ignoriere diese E-Mail.</p>`,
+        html: rahmenB({
+          preheader: `Link ${ADMIN_LOGIN_STUNDEN} Stunden gültig, Code für „TF Admin“ ${CODE_MIN} Minuten.`,
+          title: "Dein Admin-Login für Tattoofin",
+          body: p(`Hier ist dein Admin-Login für Tattoofin. Der Link ist ${ADMIN_LOGIN_STUNDEN} Stunden gültig, funktioniert einmal und nur für dich.`),
+          cta: "Als Admin anmelden", ctaUrl: link,
+          // Code unter dem Knopf, gut lesbar; der Hinweis zum Ignorieren klein darunter
+          footerNote: `<p class="b-text" style="margin:0 0 8px;color:#1F3D5C;font-size:15px">In der App „TF Admin“ auf dem Homescreen gibst du stattdessen diesen Code ein (${CODE_MIN} Minuten gültig):</p>` + codeBlock(code) +
+            '<p style="margin:0">Wenn du das nicht angefordert hast, ignoriere diese E-Mail.</p>',
+        }).html,
         text: `Admin-Login für Tattoofin (${ADMIN_LOGIN_STUNDEN} Stunden gültig, einmal verwendbar): ${link}\n\nCode für die App „TF Admin“ (${CODE_MIN} Minuten gültig): ${code}`,
       });
       await log("admin-login-link", { email });

@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import { CFG } from "./_lib/config.mjs";
 import { json, fail, handler } from "./_lib/util.mjs";
 import { sendMail } from "./_lib/mail.mjs";
+import { rahmenB } from "./_lib/emails.mjs";
 import { store } from "./_lib/store.mjs";
 
 export default handler(async (req) => {
@@ -14,7 +15,7 @@ export default handler(async (req) => {
     to: CFG.adminEmail,
     subject: "Tattoofin: Testmail – E-Mail-Versand funktioniert",
     text: `Diese Testmail kommt von ${CFG.mailFrom} über ${weg}. Wenn du sie liest, funktionieren Vertragsbestätigungen, Login-Links und Abrechnungen.`,
-    html: `<p>Diese Testmail kommt von <b>${CFG.mailFrom.replace(/</g, "&lt;")}</b> über ${weg}.</p><p>Wenn du sie liest, funktionieren Vertragsbestätigungen, Login-Links und Abrechnungen.</p>`,
+    html: rahmenB({ title: "Testmail", fuss: false, body: `<p style="margin:0 0 12px">Diese Testmail kommt von <b>${CFG.mailFrom.replace(/</g, "&lt;")}</b> über ${weg}.</p><p style="margin:0 0 12px">Wenn du sie liest, funktionieren Vertragsbestätigungen, Login-Links und Abrechnungen.</p>` }).html,
   });
   let fehler = null;
   if (!ok) { const k = (await store.list("mail-fehler/")).sort().pop(); fehler = (k && (await store.get(k))?.error) || "unbekannt"; }
