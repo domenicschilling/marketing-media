@@ -13,7 +13,7 @@
      "a": ["Nein. Klarna prüft jeden Kunden selbst. Sagt Klarna nein, zahlt dein Kunde mit Karte, Apple Pay oder Google Pay."]},
     {"id": "raten-ausfall", "gruppe": "raten", "start": true, "fn": true, "seiten": ["ratenzahlung"],
      "q": "Und wenn der Kunde nicht zahlt?",
-     "a": ["Zahlt dein Kunde seine Raten* nicht, trägt laut Stripe Klarna das Risiko. Reklamiert er das Tattoo bei Klarna oder seiner Bank, kann ein Streitfall entstehen. Dann reichst du deine Nachweise ein, zum Beispiel seine gespeicherte Bestätigung deiner Anzahlungsbedingungen. Unser Team hilft dir dabei."]},
+     "a": ["Zahlt dein Kunde seine Raten* nicht, trägt laut Stripe Klarna das Risiko. Reklamiert er das Tattoo bei Klarna oder seiner Bank (bis zu 180 Tage nach der Zahlung), kann ein Streitfall entstehen und der Betrag zurückgebucht werden. Dann reichst du deine Nachweise ein, zum Beispiel seine gespeicherte Bestätigung deiner Anzahlungsbedingungen. Unser Team hilft dir dabei."]},
     {"id": "kreditgeber", "gruppe": "raten", "start": true, "fn": true, "seiten": ["ratenzahlung"],
      "q": "Ist Tattoofin der Kreditgeber?",
      "a": ["Nein. Den Vertrag über die Raten* schließt dein Kunde mit Klarna. Du berätst nicht zu Krediten und sagst keine Raten* zu."]},
