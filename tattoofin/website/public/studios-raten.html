@@ -527,8 +527,11 @@ st.hidden=false;setz();})();</script>
     const raten = antworten.raten === 'oft' || antworten.raten === 'manchmal';
     t.textContent = (MERK[antworten.zahlung] || MERK.gemischt) + (raten ? ' Bei großen Motiven auch in Raten* über Klarna.' : ' Mit Karte, Apple Pay, Google Pay oder Klarna*.');
   }
+  // Doppeltipp: Der zweite Tipp trifft schon den nächsten Schritt und zählt nicht
+  let seit = 0;
+  const frisch = () => Date.now() - seit < 350;
   function zeige(n, push) {
-    aktuell = String(n);
+    aktuell = String(n); seit = Date.now();
     schritte.forEach(s => { s.hidden = s.dataset.funnelSchritt !== aktuell; });
     const nr = Number(aktuell);
     stand.textContent = 'Schritt ' + nr + ' von ' + ANZEIGE;
@@ -573,7 +576,7 @@ st.hidden=false;setz();})();</script>
     if (i > -1 && i < felder.length - 1) felder[i + 1].focus({ preventScroll: true });
     else if (aktuell === String(gesamt)) uebergeben(); else weiter();
   });
-  form.addEventListener('submit', e => { e.preventDefault(); uebergeben(); });
+  form.addEventListener('submit', e => { e.preventDefault(); if (!frisch()) uebergeben(); });
 
   /* E Übergabe an /start: Angaben per sessionStorage im Format von start.js, nie in der Adresse (13 §9) */
   const endKnopf = dlg.querySelector('[data-funnel-schritt="' + gesamt + '"] [data-funnel-aktion]'), endText = endKnopf.innerHTML;
@@ -646,14 +649,15 @@ st.hidden=false;setz();})();</script>
   dlg.addEventListener('click', e => {
     const b = e.target.closest('[data-funnel-antwort]');
     if (b) {
-      const s = b.closest('[data-funnel-schritt]');
+      if (frisch()) return;
+      const s = b.closest('[data-funnel-schritt]'), hier = aktuell;
       s.querySelectorAll('[data-funnel-antwort]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       antworten[b.dataset.feld] = b.dataset.wert;
       const ziel = schritte.find(x => x.dataset.funnelSchritt === naechster());
-      if ((ziel && ziel.querySelector(TEXTFELD)) || ruhig.matches) weiter(); else setTimeout(weiter, 160);
+      if ((ziel && ziel.querySelector(TEXTFELD)) || ruhig.matches) weiter(); else setTimeout(() => { if (aktuell === hier) weiter(); }, 160);
       return;
     }
-    if (e.target.closest('[data-funnel-weiter]')) weiter();
+    if (e.target.closest('[data-funnel-weiter]') && !frisch()) weiter();
   });
 
   /* H Wischen auf der Kopfzeile schiebt nie die Seite dahinter */
