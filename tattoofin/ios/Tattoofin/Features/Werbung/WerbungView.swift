@@ -52,7 +52,7 @@ struct WerbungView: View {
     private var zahlseite: String? {
         (werbung.werbung?.zahlseite ?? portal.studio?.zahlseite ?? werbung.start?.studio.zahlseite)?.leerAlsNil
     }
-    private var zeichenSchluessel: String { werbung.klarnaMaterial ? "\(firma)|\(ort ?? "")|\(zahlseite ?? "")" : "" }
+    private var zeichenSchluessel: String { werbung.creativesZeigen ? "\(firma)|\(ort ?? "")|\(zahlseite ?? "")" : "" }
 
     /// Fensteraufkleber und Flyer zuerst (wie in der Vorlage); fehlen sie, alle Druckvorlagen
     private var druckAuswahl: [DruckMaterial] {
@@ -65,7 +65,7 @@ struct WerbungView: View {
     }
 
     private func beitraegeZeichnen() async {
-        guard werbung.klarnaMaterial, let z = zahlseite, !firma.isEmpty else { return }
+        guard werbung.creativesZeigen, let z = zahlseite, !firma.isEmpty else { return }
         await werbung.beitraegeZeichnen(firma: firma, ort: ort, zahlseite: z)
     }
 
@@ -88,15 +88,15 @@ struct WerbungView: View {
                         .padding(.bottom, 14)
                         .accessibilityIdentifier("werbung-testmodus")
                 }
-                if werbung.klarnaMaterial {
+                if werbung.creativesZeigen {
+                    // Creatives immer (Domenic 10.12.2026), Klarna-Pflichtsatz bleibt dran
                     ReelKarteB()
                     if zahlseite != nil { beitraegeReihe.padding(.top, 26) }
                     if !druckAuswahl.isEmpty { druckZeile.padding(.top, 18) }
                     textZeile
                     KlarnaFussnote(text: werbung.fussnote).padding(.top, 12)
-                } else if werbung.werbung != nil || werbung.start != nil || werbung.startServer != nil {
-                    // Nur wenn Daten da sind und Klarna fehlt (bei Ladefehler oben nur Fehler + Neu laden)
-                    ohneKlarna
+                    // Ohne Klarna dauerhaft: Hinweis (Klarna aus / Zahlseite / Hilfe) unter den Creatives
+                    if !werbung.klarnaMaterial { ohneKlarna.padding(.top, 26) }
                 }
             }
         } else if let f = portal.fehler {

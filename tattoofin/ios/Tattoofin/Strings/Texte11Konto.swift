@@ -22,8 +22,8 @@ extension Texte {
 
         // Werbung ohne Klarna-Material
         static let klarnaAusTitel = "Klarna ist bei dir noch aus"
-        static let klarnaAusInhaber = "Darum gibt es hier noch kein Werbevideo und keine fertigen Beiträge. Du schaltest Klarna selbst in deinem Stripe-Konto ein. Bis dahin wirbst du mit dem Link zu deiner Zahlseite."
-        static let klarnaAusTeam = "Darum gibt es hier noch kein Werbevideo und keine fertigen Beiträge. Klarna schaltet der Inhaber im Stripe-Konto ein. Bis dahin wirbst du mit dem Link zu deiner Zahlseite."
-        static let ohneKlarnaText = "Video und Beiträge werben mit Klarna. Die gibt es nur, wenn Klarna bei dir dauerhaft dabei ist. Werben kannst du mit dem Link zu deiner Zahlseite. Fragen? Schreib unserem Team."
+        static let klarnaAusInhaber = "Video und Beiträge oben werben mit Klarna. Schalte Klarna in deinem Stripe-Konto ein, bevor du das postest. Den Link zu deiner Zahlseite kannst du sofort teilen."
+        static let klarnaAusTeam = "Video und Beiträge oben werben mit Klarna. Klarna schaltet der Inhaber im Stripe-Konto ein. Den Link zu deiner Zahlseite kannst du sofort teilen."
+        static let ohneKlarnaText = "Video und Beiträge oben werben mit Klarna. Frag unser Team, ob Klarna bei dir dauerhaft dabei ist. Den Link zu deiner Zahlseite kannst du sofort teilen."
     }
 }

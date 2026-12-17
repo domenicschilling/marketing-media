@@ -239,7 +239,7 @@ seite("/funktionen/ratenzahlung/",
       + abschnitt("fall", "Ein echter Fall.", fall)
       + abschnitt("kosten", "Was es kostet.", '<div class="rechnung">' + zettel("Dein Kunde zahlt [[beispielRaten.betrag]] per Klarna", [
           ("Stripe-Gebühr Klarna", "[[beispielRaten.gebuehrKlarna]]"), ("An Tattoofin", "0&nbsp;€"), ("Bei dir", "[[beispielRaten.rest]]")],
-          "Klarna [[gebuehr.klarna]], mit Karte [[beispielRaten.gebuehrKarte]] Gebühr. Keine Garantie. Die Gebühr zahlst du direkt an Stripe.")
+          "Klarna [[gebuehr.klarna]], mit Karte [[beispielRaten.gebuehrKarte]] Gebühr. Beispielrechnung ohne Gewähr. Die Gebühr zahlst du direkt an Stripe.")
           + '<div><p>Tattoofin kostet [[preis.monat]] [[preis.zusatz]] Über Tattoofin bekommt dein Studio von Klarna keine Provision und keinen Vorteil für Raten*.</p>'
           + fn() + '<a class="mehr-link" href="/preis/">Alles zum Preis →</a></div></div>')
       + abschnitt("regeln", "Was du beachten musst.", '''<ul class="text" style="padding-left:1.2em">
@@ -296,6 +296,7 @@ seite("/funktionen/app/",
       + abschnitt("bekommen", "So bekommst du die App.", '<div class="schritte-bild"><div class="text">'
           '<p>Lade die App im App Store und melde dich mit der E-Mail-Adresse deines Studios an.</p>'
           '<p>Noch kein Konto? Leg dein Studio direkt in der App an oder hier im Browser: 1 Woche testen, danach [[preis.monat]] im Monat inkl. MwSt.</p>'
+          '<p>[[preis.kuendigungApp]]</p>'
           '<p class="app-store-zeile">' + R.app_store("app-seite") + '</p>'
           '<p>Die App ist im Preis enthalten. Eine eigene Android-App gibt es nicht.</p></div>' + FILM + "</div>")
       + fragen_fuer("app", "Fragen zur App.")
@@ -358,11 +359,11 @@ seite("/so-gehts/",
       + abschnitt("brauchst", "Was du brauchst.", '''<ul class="karten karten-3">
         <li class="karte"><h3>Ein Unternehmen</h3><p>Studio oder selbstständiger Artist mit Gewerbe. Tattoofin ist nur für Unternehmer.</p></li>
         <li class="karte"><h3>Ein Bankkonto</h3><p>Dahin zahlt Stripe dein Geld aus.</p></li>
-        <li class="karte"><h3>Deinen Ausweis</h3><p>Stripe fragt ihn bei der Prüfung ab, wie jede Bank.</p></li>
+        <li class="karte"><h3>Deinen Ausweis</h3><p>Stripe fragt ihn bei der Prüfung ab, so wie es auch deine Bank macht.</p></li>
       </ul>''')
       + abschnitt("testwoche", "Die Testwoche.", '''<div class="text">
         <p>[[preis.testBedingung]]</p>
-        <p>Danach kostet Tattoofin [[preis.monat]] [[preis.zusatz]], [[preis.kuendigung]].</p>
+        <p>Danach kostet Tattoofin [[preis.monat]] [[preis.zusatz]], [[preis.kuendigung]]. [[preis.kuendigungApp]]</p>
         <p><a class="mehr-link" href="/vertrag.html" data-umami-event="vertrag-lesen">Vertrag vorab lesen</a></p>
       </div>''')
       + fragen_fuer("so-gehts", "Fragen zum Anfang.")
@@ -394,7 +395,7 @@ PREIS_BLOCK = '''
               <tr class="summe"><th scope="row">Bei dir</th><td>[[beispielRaten.rest]]</td></tr>
             </tbody>
           </table>
-          <p class="beleg-hinweis">Mit Karte [[beispielRaten.gebuehrKarte]] Gebühr. Keine Garantie.</p>
+          <p class="beleg-hinweis">Mit Karte [[beispielRaten.gebuehrKarte]] Gebühr. Beispielrechnung ohne Gewähr.</p>
         </div>
         <div class="preis-rest">
           <ul class="sticker-reihe" aria-label="Das gehört dazu">
@@ -425,11 +426,11 @@ seite("/preis/",
       + abschnitt("gebuehren", "Was du an Stripe zahlst.", '<div class="rechnung rechnung-2">'
           + zettel("Anzahlung per Karte", [("Dein Kunde zahlt", "[[beispielAnzahlung.betrag]]"), ("Stripe-Gebühr", "[[beispielAnzahlung.gebuehr]]"), ("An Tattoofin", "0&nbsp;€"), ("Bei dir", "[[beispielAnzahlung.rest]]")])
           + zettel("Großes Motiv per Klarna", [("Dein Kunde zahlt", "[[beispielRaten.betrag]]"), ("Stripe-Gebühr", "[[beispielRaten.gebuehrKlarna]]"), ("An Tattoofin", "0&nbsp;€"), ("Bei dir", "[[beispielRaten.rest]]")])
-          + '</div>\n      <div class="text" style="margin-top:var(--s5)"><p>Stripe-Gebühr je Zahlung: Karte [[gebuehr.karte]], Klarna [[gebuehr.klarna]]. Die Gebühr zahlst du direkt an Stripe, nicht an uns. Rechnungen ohne Garantie, Stand der Stripe-Preise: November 2026.</p></div>')
+          + '</div>\n      <div class="text" style="margin-top:var(--s5)"><p>Stripe-Gebühr je Zahlung: Karte [[gebuehr.karte]], Klarna [[gebuehr.klarna]]. Die Gebühr zahlst du direkt an Stripe, nicht an uns. Beispielrechnungen ohne Gewähr, Stand der Stripe-Preise: November 2026.</p></div>')
       + abschnitt("bedingungen", "Testwoche, Kündigung, Ablehnung.", '''<div class="text">
         <p><b>Testwoche:</b> [[preis.testBedingung]]</p>
-        <p><b>Kündigung:</b> [[preis.kuendigung]]. Dein Stripe-Konto bleibt bei dir, Zahlungslinks und QR-Code enden.</p>
-        <p><b>Lehnt Stripe dein Studio ab,</b> bekommst du die gezahlten Monate zurück, außer bei falschen Angaben oder Pflichtverletzung.</p>
+        <p><b>Kündigung:</b> [[preis.kuendigung]]. [[preis.kuendigungApp]] Dein Stripe-Konto bleibt bei dir, Zahlungslinks und QR-Code enden.</p>
+        <p><b>Lehnt Stripe dein Studio endgültig ab,</b> bekommst du die gezahlten Monate zurück, außer bei falschen Angaben oder Pflichtverletzung.</p>
         <p><b>[[preis.zielgruppe]].</b> Tattoofin ist für Studios und selbstständige Artists mit Gewerbe.</p>
         <p><a class="mehr-link" href="/vertrag.html" data-umami-event="vertrag-lesen">Vertrag vorab lesen</a></p>
       </div>''')

@@ -62,6 +62,7 @@ final class AppState {
             KeychainStore.loeschen()
             RegistrierungSpeicher.loeschen()
             Einstellungen.abmelden()
+            StudioTokens.alleVergessen()
         }
         #endif
         guard let token = KeychainStore.lesen(), let info = Einstellungen.sitzung else {
@@ -75,10 +76,14 @@ final class AppState {
         sperre.beimStart()
         phase = Einstellungen.einrichtungFertig ? .bereit : .einrichtung
         if Einstellungen.einrichtungFertig { PushManager.shared.beiStartRegistrieren() }
+        StudioTokens.merken(token, info: info)
+        Task { await StudioWechselStore.shared.laden() }
     }
 
     /// Nach erfolgreicher Anmeldung
     func angemeldet(token: String, geraet: Geraet, studio: StudioKurz, email: String) async {
+        // Neue Anmeldung: gemerkte Tokens anderer Studios gehören zur vorigen Anmeldung → verwerfen (nie fremde Sitzung übernehmen)
+        StudioTokens.alleVergessen()
         KeychainStore.speichern(token)
         await APIClient.shared.setzeToken(token)
         let info = SitzungInfo(geraetId: geraet.id, rolle: geraet.rolle ?? "inhaber", studioId: studio.id,
@@ -91,6 +96,57 @@ final class AppState {
         phase = Einstellungen.einrichtungFertig ? .bereit : .einrichtung
         // Der Server legt bei jeder Anmeldung ein neues Gerät ohne Push-Token an: gemerkten Token gleich schicken
         PushManager.shared.nachAnmeldung()
+        StudioTokens.merken(token, info: info)
+        Task { await StudioWechselStore.shared.laden() }
+    }
+
+    /// Studio-Wechsel am Konto-Knopf (eine Adresse, mehrere Studios). Gemerktes Token des Zielstudios wird wiederverwendet,
+    /// sonst holt POST /api/app/wechseln ein neues (ohne Code). Das bisherige Studio bleibt auf diesem Gerät angemeldet,
+    /// darum kommen Mitteilungen aller Studios weiter an.
+    func studioWechseln(zu ziel: StudioWahl) async {
+        let w = StudioWechselStore.shared
+        guard let info = sitzung, ziel.id != info.studioId, w.wechseltZu == nil, let aktuell = KeychainStore.lesen() else { return }
+        w.wechseltZu = ziel.id
+        w.fehler = nil
+        defer { w.wechseltZu = nil }
+        StudioTokens.merken(aktuell, info: info)
+        var neu: (token: String, info: SitzungInfo, frisch: Bool)?
+        if let t = StudioTokens.token(ziel.id), let i = StudioTokens.info(ziel.id), i.email.lowercased() == info.email.lowercased(),
+           await APIClient.shared.tokenGueltig(t) == true {
+            neu = (t, i, false)
+        } else {
+            do {
+                let a = try await APIClient.shared.wechseln(studioId: ziel.id, geraet: GeraetInfo.angaben())
+                guard let t = a.token, let g = a.geraet, let s = a.studio else { throw APIFehler.unbekannt }
+                neu = (t, SitzungInfo(geraetId: g.id, rolle: g.rolle ?? ziel.rolle ?? "inhaber", studioId: s.id,
+                                      firma: s.firma ?? ziel.firma ?? "", email: info.email), true)
+            } catch {
+                StudioTokens.vergessen(ziel.id)
+                w.fehler = (error as? APIFehler)?.meldung ?? Texte.Fehler.unbekannt
+                return
+            }
+        }
+        guard let neu else { return }
+        StudioTokens.merken(neu.token, info: neu.info)
+        KeychainStore.speichern(neu.token)
+        await APIClient.shared.setzeToken(neu.token)
+        Einstellungen.sitzung = neu.info
+        // Daten des bisherigen Studios verwerfen
+        ZahlungenCache.loeschen()
+        Einstellungen.zahlseite = nil
+        Einstellungen.studioName = nil
+        Einstellungen.kasseEntwurf = nil
+        portal.leeren()
+        WerbungStore.shared.leeren()
+        StudioMehrStore.shared.leeren()
+        HeuteStore.shared.leeren()
+        sprungziel = nil
+        pfade = [:]
+        tab = .heute
+        sitzung = neu.info
+        if neu.frisch { PushManager.shared.nachAnmeldung() }
+        await portal.laden()
+        await w.laden()
     }
 
     func einrichtungFertig() {
@@ -102,6 +158,11 @@ final class AppState {
 
     /// Dieses Gerät abmelden (Server) und lokal alles löschen
     func abmelden() async {
+        // Andere Studios dieses Geräts (Studio-Wechsel) ebenfalls abmelden, sonst kämen deren Mitteilungen weiter
+        let aktiv = sitzung?.studioId
+        for id in StudioTokens.ids where id != aktiv {
+            if let t = StudioTokens.token(id) { await APIClient.shared.abmelden(token: t) }
+        }
         try? await APIClient.shared.abmelden()  // ds-ok: Abmelden klappt lokal immer, Server-Abmeldung ist nur Aufräumen
         await lokalAbmelden()
     }
@@ -115,6 +176,8 @@ final class AppState {
         portal.leeren()
         WerbungStore.shared.leeren()
         StudioMehrStore.shared.leeren()
+        StudioTokens.alleVergessen()
+        StudioWechselStore.shared.leeren()
         sitzung = nil
         zugangGesperrt = false
         sprungziel = nil

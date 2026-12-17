@@ -2,7 +2,7 @@
 //   POST /api/admin-login { email }        → Login-Link (2 Std., einmal verwendbar) an die Adresse, falls sie in ADMIN_EMAILS/ADMIN_EMAIL steht.
 //                                            Antwort immer { ok: true }. Begrenzung: 3 Mails/15 Min. pro Adresse, 20/Std. pro IP.
 //   GET  /api/admin-login?token=…          → Zwischenseite (schickt sich selbst ab; Mail-Scanner verbrauchen den Link nicht)
-//   POST /api/admin-login (Formular token)  → Admin-Sitzung (Cookie tf_admin, 12 Std., httpOnly, SameSite=Strict) → /admin.html
+//   POST /api/admin-login (Formular token)  → Admin-Sitzung (Cookie tf_admin, 30 Tage, httpOnly, SameSite=Strict) → /admin.html
 //   POST /api/admin-login/code { email, code } → Admin-Sitzung per 6-stelligem Code aus derselben Mail (15 Min., einmal, höchstens 5 Versuche).
 //                                            Zusätzlich höchstens 10 falsche Codes je Adresse in 24 Std. (zählt über neue Codes hinweg, sonst ließe
 //                                            sich mit jeder neuen Mail weiterraten). Danach Code gesperrt + Admin-Mail; der Link aus der Mail geht weiter.

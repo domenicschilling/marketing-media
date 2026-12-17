@@ -135,20 +135,19 @@ struct WerbungTests {
     }
 
     @MainActor
-    @Test func druckmaterialNurMitKlarna() {
+    @Test func druckmaterialImmer() {
         let store = WerbungStore.shared
         let vorher = (store.werbung, store.start)
         defer { store.werbung = vorher.0; store.start = vorher.1 }
         let links = [DruckMaterial(name: "21-flyer-a6", titel: "Flyer A6", url: "https://m.test/21.html")]
         store.werbung = nil
+        // Seit 1.2 Build 10 (Domenic 10.12.2026): Creatives immer, auch ohne Klarna dauerhaft
         store.start = PortalStart(studio: StartStudio(klarnaDauerhaft: false), materialLinks: links)
-        #expect(store.druckMaterial.isEmpty)
+        #expect(store.druckMaterial.count == 1)
         #expect(!store.klarnaMaterial)
+        #expect(store.creativesZeigen)
         store.start = PortalStart(studio: StartStudio(klarnaDauerhaft: true), materialLinks: links)
         #expect(store.druckMaterial.count == 1)
-        // Werbung-Endpunkt sagt nein → nichts, auch wenn das Portal Links schickt
-        store.werbung = WerbungAntwort(klarnaDauerhaft: false)
-        #expect(store.druckMaterial.isEmpty)
     }
 
     /// Wo Raten gemeint sind, steht die volle Fußnote (nicht abgekürzt)

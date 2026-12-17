@@ -130,6 +130,23 @@ actor APIClient {
         return (daten, http)
     }
 
+    /// Studio-Wechsel: gemerktes Token eines anderen Studios prüfen, ohne die aktuelle Sitzung anzufassen (kein globales Abmelden).
+    /// true = gültig, false = 401 (widerrufen/gesperrt), nil = Netzfehler o. Ä.
+    func tokenGueltig(_ t: String) async -> Bool? {
+        var r = anfrage("GET", "api/app/studios", auth: false)
+        r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization")
+        guard let (_, a) = try? await session.data(for: r), let h = a as? HTTPURLResponse else { return nil }
+        if h.statusCode == 401 { return false }
+        return (200..<300).contains(h.statusCode) ? true : nil
+    }
+
+    /// Gemerktes Token eines anderen Studios am Server abmelden (beim Abmelden: alle Studios dieses Geräts)
+    func abmelden(token t: String) async {
+        var r = anfrage("POST", "api/app/abmelden", koerper: Data("{}".utf8), auth: false)
+        r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization")
+        _ = try? await session.data(for: r)  // ds-ok: Aufräumen, lokal wird ohnehin alles gelöscht
+    }
+
     /// 401: Token löschen und global abmelden
     private func sitzungUngueltig() async {
         guard token != nil else { return }

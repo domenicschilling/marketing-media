@@ -55,7 +55,13 @@ extension XCUIApplication {
         if buttons["konto.abo"].exists { return true }
         let k = buttons["knopf.konto"].firstMatch
         guard k.waitForExistence(timeout: timeout) else { return false }
+        let mitWechsel = k.label.contains("Studio wechseln")
         k.tap()
+        // Mehrere Studios: der Knopf öffnet erst das Menü mit dem Studio-Wechsel, dort „Konto“
+        if mitWechsel {
+            let imMenue = buttons.matching(NSPredicate(format: "label == %@", "Konto")).firstMatch
+            if imMenue.waitForExistence(timeout: 3) { imMenue.tap() }
+        }
         return staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Konto")).firstMatch.waitForExistence(timeout: timeout)
             || buttons["konto.abo"].waitForExistence(timeout: 2)
     }

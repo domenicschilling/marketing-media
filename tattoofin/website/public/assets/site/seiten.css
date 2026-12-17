@@ -136,6 +136,11 @@
 
 /* Seitenkopf auf kleinen und flachen Bildschirmen (Messung 18.11.2026, 12 Geräte): Knopf muss ganz im ersten Bildschirm stehen.
    Nur Stufen aus werte.css; der Stempel weicht, wo der Platz fehlt. */
+/* schmale Handys: „Keine Provision.“ und „Tattoofin steckt.“ bleiben zusammen und passen in die Breite */
+@media (max-width:599px){
+  .seitenkopf{grid-template-columns:minmax(0,1fr)}
+  .seitenkopf h1{font-size:min(var(--f-h1),10.4vw)}
+}
 @media (max-width:374px){
   .kopf-knopf .knopf{font-size:var(--f-lead);padding-inline:.9em;min-height:50px}
 }
@@ -144,7 +149,7 @@
   .seitenkopf{padding-top:var(--s4);padding-bottom:var(--s5);gap:var(--s2)}
 }
 @media (max-width:599px) and (max-height:600px){
-  .seitenkopf h1{font-size:var(--f-h2)}
+  .seitenkopf h1{font-size:min(var(--f-h2),10.4vw)}
   .seitenkopf .unterzeile{font-size:var(--f-ui)}
   .seitenkopf .krumen{display:none}
   .leer{padding-top:var(--s4);gap:var(--s3)}

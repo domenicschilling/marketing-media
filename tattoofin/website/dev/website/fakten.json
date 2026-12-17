@@ -18,7 +18,7 @@
     "telefonIntl": "+491624502375",
     "mail": "info@tattoofin.de",
     "antwortzeit": "innerhalb von 24 Stunden",
-    "quelle": "Memory geschaeftsnummer-0162 (17.11.2026 live). Antwortzeit: Vorgabe Domenic 18.11.2026 („wir antworten innerhalb von 24h“). Nie „sofort“ oder „rund um die Uhr“."
+    "quelle": "Memory geschaeftsnummer-0162 (17.11.2026 live). Antwortzeit: Vorgabe Domenic 18.11.2026 („wir antworten innerhalb von 24h“) Nie „sofort“ oder „rund um die Uhr“."
   },
   "preis": {
     "monat": "49,90 €",
@@ -29,6 +29,7 @@
     "testwoche": "1 Woche",
     "testBedingung": "Karte wird bei Stripe hinterlegt, heute 0 €. Kündigst du in der Testwoche, zahlst du nichts. Danach wird der erste Monat abgebucht.",
     "kuendigung": "monatlich kündbar, im Portal zum Ende des Abrechnungsmonats",
+    "kuendigungApp": "In der App abgeschlossen? Dann kündigst du in deinem Apple-Account, spätestens 24 Stunden vor Ablauf.",
     "zielgruppe": "Nur für Unternehmer",
     "quelle": "Live /api/config testTage 7 (18.11.2026), Vertrag 2026-12f § 5 Abs. 5, Preis live seit 15.11.2026",
     "betrag": "49,90"
