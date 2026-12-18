@@ -27,6 +27,7 @@
 //                                     App 1.2: zusätzlich admin: true für Inhaber mit Admin-Adresse (dann gehen /api/admin/* mit demselben Token)
 //   App 1.2 (08.12.2026, _lib/app-kasse.mjs): GET /api/app/heute · POST /api/app/zahlung/:id/erinnert · GET /api/app/bericht?monat=YYYY-MM[&format=csv]
 //                                     POST /api/app/gutschein-bar · POST /api/app/terminal/token · POST /api/app/terminal/zahlung
+//   POST   /api/app/events            Nutzungsmessung (ohne Anmeldung): { events: [ { event, at, app, os, dev, props } ] } → { ok, angenommen } (_lib/app-messung.mjs)
 //   Code-Prüfung, Grenzen und Geräte-Anlage gemeinsam in _lib/app-code.mjs
 // Grenzen (atomar, store.zaehleAtomar/belegePlatz: jeder Versuch belegt einen eigenen Platz, parallele Anfragen zählen richtig):
 // Code-Mails 3 pro Adresse in 15 Min., 10 pro Adresse und Tag, 20 pro IP und Stunde; Anmelde-Versuche 30 pro IP und Stunde,
@@ -49,6 +50,7 @@ import { gutscheinAusstellen } from "./_lib/gutschein.mjs";
 import { istApple, testKasse } from "./_lib/config.mjs";
 import { aj, fehler, hash, T, reviewFuer, codeIpErlaubt, codeAdresseErlaubt, aktiveStudios, anmeldeCodeSenden, reviewPruefen, codePruefen, nachAnmeldeCode, geraetFertig } from "./_lib/app-code.mjs";
 import { appRegistrierungRoute } from "./_lib/app-registrierung.mjs";
+import { messungRoute } from "./_lib/app-messung.mjs";
 import { werbungFuer, werbungMitKlarna, AUFSTELLER_ENTFALLEN, aufstellerFuerPruefApp } from "./_lib/werbung.mjs";
 import { zahlungenVon } from "./_lib/store.mjs";
 import { heute, erinnert, bericht, gutscheinBar, terminalToken, terminalZahlung } from "./_lib/app-kasse.mjs";
@@ -270,6 +272,8 @@ async function route(req, context) {
 
   if (bereich === "code") return m === "POST" ? codeAnfordern(req, context) : fehler("Methode nicht erlaubt", 405);
   if (bereich === "anmelden") return m === "POST" ? anmelden(req, context) : fehler("Methode nicht erlaubt", 405);
+  // Nutzungsmessung der App (seit 18.12.2026): ohne Anmeldung, streng geprüft, keine Konto-ID/IP (_lib/app-messung.mjs)
+  if (bereich === "events" && !sub) return messungRoute(req, context);
   // Neues Studio-Konto in der App + Apple-Abo (_lib/app-registrierung.mjs). Prüft die Anmeldung selbst (teils ohne Token).
   if (bereich === "registrieren" || bereich === "abo") return appRegistrierungRoute(req, context, bereich, sub);
 

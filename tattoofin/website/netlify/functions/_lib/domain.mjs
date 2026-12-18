@@ -12,6 +12,7 @@ import { monatsende, now, HttpError, clean, euro, esc } from "./util.mjs";
 import { loginLink, zweckToken } from "./auth.mjs";
 import { pushAnStudio, pushEmpfaenger, mitZeitlimit, nachrichtZahlung, nachrichtAuszahlung, apnsAktiv } from "./push.mjs";
 import { geraeteAufraeumen } from "./app-geraete.mjs";
+import { messungAufraeumen } from "./app-messung.mjs";
 
 export const STATUS = {
   entwurf: "Abschluss begonnen",
@@ -983,6 +984,8 @@ export async function taeglicheJobs(heute = new Date()) {
   try { out.push(...(await geraeteAufraeumen())); } catch (e) { out.push(["app-geraete-aufraeumen-fehler", e.message]); }
   // Abgelaufene Plätze der atomaren Grenzen der App-Anmeldung (rl/app…/<fenster>/<n>) löschen
   try { const n = await plaetzeAufraeumen(); if (n) out.push(["app-grenzen-aufgeraeumt", n]); } catch (e) { out.push(["app-grenzen-aufraeumen-fehler", e.message]); }
+  // Messdaten der App (Nutzungsmessung) nach 13 Monaten löschen (Datenschutzerklärung „Nutzungsmessung in der iPhone-App“)
+  try { const n = await messungAufraeumen(); if (n) out.push(["messung-aufgeraeumt", n]); } catch (e) { out.push(["messung-aufraeumen-fehler", e.message]); }
   // Rückfall, falls payout.paid/payout.failed am Connect-Endpoint nicht abonniert ist: fehlende Auszahlungs-Mitteilungen nachholen
   try { out.push(...(await auszahlungenNachholen())); } catch (e) { out.push(["auszahlungen-nachholen-fehler", e.message]); }
   // Apple: Doppelschutz der Server-Benachrichtigungen nach 90 Tagen löschen, abgelaufene Registrier-Codes nach einem Tag

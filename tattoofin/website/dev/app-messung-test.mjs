@@ -1,0 +1,68 @@
+// Test der Nutzungsmessung der Tattoofin-App (POST /api/app/events, _lib/app-messung.mjs). Nur lokal, eigener Datenordner, keine Mails.
+//   NODE_PATH=… node dev/app-messung-test.mjs        (Port: MESSUNG_PORT, Standard 8997)
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { startDev } from "./server.mjs";
+
+const PORT = Number(process.env.MESSUNG_PORT || 8997), BASE = `http://localhost:${PORT}`;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "tf-messung-"));
+for (const k of ["RESEND_API_KEY", "SMTP_HOST"]) delete process.env[k];
+await startDev({ port: PORT, mock: false, dataDir, quiet: true });
+const { cleanMessEvent, cleanMessBatch, messungSpeichern, messungAufraeumen } = await import("../netlify/functions/_lib/app-messung.mjs");
+const { store } = await import("../netlify/functions/_lib/store.mjs");
+
+let ok = 0, fail = 0;
+const check = (c, name, info) => { if (c) { ok++; console.log("  ✓", name); } else { fail++; console.log("  ✗", name, info !== undefined ? "→ " + JSON.stringify(info).slice(0, 400) : ""); } };
+const teil = (t) => console.log("\n" + t);
+const post = async (b, raw) => { const r = await fetch(BASE + "/api/app/events", { method: "POST", headers: { "content-type": "application/json" }, body: raw ?? JSON.stringify(b) }); let d = {}; try { d = await r.json(); } catch {} return { status: r.status, data: d }; };
+const DEV = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const NOW = Date.parse("2026-12-18T12:00:00Z");
+const ev = (o = {}) => ({ event: "app_start", at: new Date(NOW - 1000).toISOString(), app: "1.2 (10)", os: "26.1", dev: DEV, ...o });
+
+teil("Prüfung eines Ereignisses (rein)");
+check(cleanMessEvent(ev(), NOW)?.event === "app_start", "app_start gültig");
+check(cleanMessEvent(ev({ event: "login" }), NOW) === null, "unbekanntes Ereignis wird verworfen");
+check(cleanMessEvent("x", NOW) === null && cleanMessEvent(null, NOW) === null && cleanMessEvent([], NOW) === null, "Nicht-Objekte werden verworfen");
+check(cleanMessEvent(ev({ dev: "kein-uuid" }), NOW).dev === null, "dev muss UUID sein, sonst null");
+check(cleanMessEvent(ev({ dev: DEV.toUpperCase() }), NOW).dev === null, "dev nur klein geschrieben");
+const abo = cleanMessEvent(ev({ event: "abo_gestartet", props: { produkt: "de.dsx.tattoofin.abo.monat", email: "a@b.de", name: "Max", betrag: 49 } }), NOW);
+check(abo.props.produkt === "de.dsx.tattoofin.abo.monat" && Object.keys(abo.props).length === 1, "abo_gestartet: nur props.produkt bleibt", abo);
+check(Object.keys(cleanMessEvent(ev({ event: "erste_zahlung", props: { betrag: 5000, kunde: "Anna" } }), NOW).props).length === 0, "erste_zahlung: keine props");
+check(Object.keys(cleanMessEvent(ev({ event: "abo_gestartet", props: { produkt: "a b <script>" } }), NOW).props).length === 0, "ungültiges Produkt wird verworfen");
+const alt = cleanMessEvent(ev({ at: new Date(NOW - 8 * 864e5).toISOString() }), NOW);
+check(alt.at === new Date(NOW).toISOString(), "Zeit älter als 7 Tage → jetzt");
+check(cleanMessEvent(ev({ at: new Date(NOW + 3600e3).toISOString() }), NOW).at === new Date(NOW).toISOString(), "Zeit in der Zukunft → jetzt");
+check(cleanMessEvent(ev({ app: "<x>".repeat(20) }), NOW).app === null, "ungültige App-Version → null");
+const sauber = cleanMessEvent({ ...ev(), studioId: "st_1", email: "a@b.de", ip: "1.2.3.4", token: "tfa_x" }, NOW);
+check(JSON.stringify(Object.keys(sauber).sort()) === JSON.stringify(["app", "at", "dev", "event", "os", "props"]), "Ergebnis hat nur die erlaubten Felder", Object.keys(sauber));
+check(cleanMessBatch({ events: Array.from({ length: 80 }, () => ev()) }, NOW).length === 50, "höchstens 50 je Aufruf");
+check(cleanMessBatch({ events: [ev(), { event: "x" }, null] }, NOW).length === 1, "ungültige fallen weg, gültige bleiben");
+check(cleanMessBatch(null, NOW).length === 0 && cleanMessBatch({ events: "x" }, NOW).length === 0, "kaputte Anfrage → leer");
+
+teil("Endpunkt POST /api/app/events (ohne Anmeldung)");
+let r = await post({ events: [ev({ at: new Date().toISOString() }), ev({ event: "abo_gestartet", at: new Date().toISOString(), props: { produkt: "p.test", mail: "x@y.de" } })] });
+check(r.status === 200 && r.data.angenommen === 2, "ohne Anmeldung angenommen", r);
+const keys = await store.list("messung/");
+check(keys.length === 1 && /^messung\/\d{4}-\d{2}-\d{2}\/[\w-]+$/.test(keys[0]), "ein Blob je Aufruf unter messung/<Tag>/<id>", keys);
+const gespeichert = JSON.stringify(await store.get(keys[0]));
+check(!/@|studio|ip|token|mail/i.test(gespeichert.replace(/"produkt"|"events"/g, "").replace(/app_start|abo_gestartet/g, "")), "nichts Persönliches gespeichert", gespeichert);
+r = await post({ events: [{ event: "unbekannt" }] });
+check(r.status === 200 && r.data.angenommen === 0 && (await store.list("messung/")).length === 1, "nur Ungültiges: nichts gespeichert");
+r = await post(null, "das ist kein json");
+check(r.status === 200 && r.data.angenommen === 0, "kaputtes JSON → nichts gespeichert, kein Absturz", r);
+r = await post(null, JSON.stringify({ events: [ev()], pad: "x".repeat(70000) }));
+check(r.status === 413, "Körper über 64 KB → 413", r);
+const g = await fetch(BASE + "/api/app/events");
+check(g.status === 405, "GET → 405", g.status);
+
+teil("Aufräumen nach 13 Monaten");
+await store.set("messung/2025-10-01/alt", { events: [] });
+await store.set("messung/2025-12-01/knapp", { events: [] });
+await store.set("messung/2026-12-17/neu", { events: [] });
+const n = await messungAufraeumen(NOW);
+const rest = await store.list("messung/");
+check(n === 1 && !rest.includes("messung/2025-10-01/alt") && rest.includes("messung/2025-12-01/knapp") && rest.includes("messung/2026-12-17/neu"), "älter als 395 Tage gelöscht, jünger bleibt", { n, rest });
+
+console.log(`\n${ok} bestanden, ${fail} fehlgeschlagen`);
+process.exit(fail ? 1 : 0);
