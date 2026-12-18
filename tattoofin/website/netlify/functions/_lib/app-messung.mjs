@@ -3,7 +3,9 @@
 // Streng geprüft: nur bekannte Ereignisse, nur erlaubte props je Ereignis, dev = UUID (sonst null), Zeit höchstens 7 Tage alt und nicht in
 // der Zukunft, höchstens 50 Ereignisse je Aufruf, Körper höchstens 64 KB.
 // Gespeichert werden NUR: Ereignis, Geräte-Nummer, Zeit, App-/iOS-Version, props. Keine Konto-/Studio-ID, keine IP, kein User-Agent.
-// Speicher: ein Blob je Aufruf unter messung/<YYYY-MM-DD>/<zufall> (kein Lesen-Ändern-Schreiben, daher keine verlorenen Zeilen).
+// Speicher: ein Blob je Ereignis unter messung/<YYYY-MM-DD>/<id> (kein Lesen-Ändern-Schreiben, daher keine verlorenen Zeilen).
+// Keine Doppelten (Pflicht seit 18.12.): jedes Ereignis trägt eine eigene id (UUID). Schreiben nur, wenn der Schlüssel neu ist (setNeu);
+// dasselbe Paket ein zweites Mal gesendet (iOS friert die App ein, bevor die Antwort da ist) wird ignoriert. Ohne gültige id wird das Ereignis verworfen.
 // Aufbewahrung 13 Monate: messungAufraeumen() läuft in den täglichen Jobs (domain.mjs taeglicheJobs).
 import crypto from "node:crypto";
 import { body, MAX_APP_BODY, json, clientIp } from "./util.mjs";
@@ -34,6 +36,7 @@ export function cleanMessEvent(raw, now = Date.now()) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const event = raw.event;
   if (typeof event !== "string" || !MESS_EREIGNISSE.includes(event)) return null;
+  if (typeof raw.id !== "string" || !UUID.test(raw.id)) return null;
   const props = {};
   const src = raw.props && typeof raw.props === "object" && !Array.isArray(raw.props) ? raw.props : {};
   for (const [k, art] of Object.entries(FELDER[event])) {
@@ -45,7 +48,7 @@ export function cleanMessEvent(raw, now = Date.now()) {
   const dev = typeof raw.dev === "string" && UUID.test(raw.dev) ? raw.dev : null;
   const app = typeof raw.app === "string" && VERSION.test(raw.app) ? raw.app : null;
   const os = typeof raw.os === "string" && VERSION.test(raw.os) ? raw.os : null;
-  return { event, at, app, os, dev, props };
+  return { id: raw.id, event, at, app, os, dev, props };
 }
 
 /** Ganze Anfrage prüfen: höchstens 50 Ereignisse, ungültige fallen weg. Rein. */
@@ -54,15 +57,18 @@ export function cleanMessBatch(raw, now = Date.now()) {
   return liste.slice(0, MAX_EREIGNISSE).map((e) => cleanMessEvent(e, now)).filter(Boolean);
 }
 
-/** Speichern (ein Blob je Aufruf). Gibt die Anzahl gespeicherter Ereignisse zurück. */
-export async function messungSpeichern(events, now = Date.now()) {
-  if (!events.length) return 0;
-  const tag = new Date(now).toISOString().slice(0, 10);
-  await store.set(`messung/${tag}/${crypto.randomBytes(9).toString("base64url")}`, { events });
-  return events.length;
+/** Speichern (ein Blob je Ereignis, nur wenn die id neu ist). Gibt die Anzahl NEU gespeicherter Ereignisse zurück. */
+export async function messungSpeichern(events) {
+  let neu = 0;
+  for (const e of events) {
+    const tag = e.at.slice(0, 10);
+    const { id, ...rest } = e;
+    if (await store.setNeu(`messung/${tag}/${id}`, { id, ...rest })) neu++;
+  }
+  return neu;
 }
 
-/** Messdaten älter als 13 Monate löschen. Schlüssel: messung/<YYYY-MM-DD>/<zufall>. */
+/** Messdaten älter als 13 Monate löschen. Schlüssel: messung/<YYYY-MM-DD>/<id>. */
 export async function messungAufraeumen(now = Date.now()) {
   const grenze = new Date(now - AUFBEWAHRUNG_TAGE * 864e5).toISOString().slice(0, 10);
   let n = 0;
@@ -80,6 +86,6 @@ export async function messungRoute(req, context) {
   if (!(await zaehleAtomar(`rl/appevents-ip/${hash(clientIp(req, context) || "?")}`, 120, 3600e3))) return fehler("Zu viele Versuche. Bitte warte kurz.", 429, "zu_viele");
   const b = await body(req, { max: MAX_APP_BODY });
   const events = cleanMessBatch(b);
-  await messungSpeichern(events);
-  return aj({ ok: true, angenommen: events.length });
+  const neu = await messungSpeichern(events);
+  return aj({ ok: true, angenommen: events.length, neu });
 }
