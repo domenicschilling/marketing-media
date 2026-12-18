@@ -1,8 +1,10 @@
 // Nutzungsmessung der Tattoofin-App (Mess-Protokoll der DSX-Apps, 18.12.2026).
-//   POST /api/app/events   { events: [ { event, at, app, os, dev, props } ] }   ohne Anmeldung (App-Start kommt vor der Anmeldung)
-// Streng geprüft: nur bekannte Ereignisse, nur erlaubte props je Ereignis, dev = UUID (sonst null), Zeit höchstens 7 Tage alt und nicht in
+//   POST /api/app/events   { events: [ { id, event, at, app, os, props } ] }   Anmeldung optional (App-Start kommt vor der Anmeldung)
+// Streng geprüft: nur bekannte Ereignisse, nur erlaubte props je Ereignis, Zeit höchstens 7 Tage alt und nicht in
 // der Zukunft, höchstens 50 Ereignisse je Aufruf, Körper höchstens 64 KB.
-// Gespeichert werden NUR: Ereignis, Geräte-Nummer, Zeit, App-/iOS-Version, props. Keine Konto-/Studio-ID, keine IP, kein User-Agent.
+// KEINE Geräte-Nummer (§ 25 TDDDG): ein altes Feld `dev` wird ignoriert (nicht abgelehnt, nicht gespeichert).
+// Gespeichert werden NUR: Ereignis-id, Ereignis, Zeit, App-/iOS-Version, props und, wenn der Aufruf eine gültige App-Anmeldung trägt, die
+// Studio-Kennung aus der Sitzung (nie aus dem Inhalt der Anfrage). Keine IP, kein User-Agent. Die Adresse dient nur flüchtig dem Zähler gegen Flut.
 // Speicher: ein Blob je Ereignis unter messung/<YYYY-MM-DD>/<id> (kein Lesen-Ändern-Schreiben, daher keine verlorenen Zeilen).
 // Keine Doppelten (Pflicht seit 18.12.): jedes Ereignis trägt eine eigene id (UUID). Schreiben nur, wenn der Schlüssel neu ist (setNeu);
 // dasselbe Paket ein zweites Mal gesendet (iOS friert die App ein, bevor die Antwort da ist) wird ignoriert. Ohne gültige id wird das Ereignis verworfen.
@@ -45,10 +47,9 @@ export function cleanMessEvent(raw, now = Date.now()) {
   }
   const t = typeof raw.at === "string" ? Date.parse(raw.at) : NaN;
   const at = Number.isFinite(t) && t <= now + 60e3 && t >= now - 7 * 864e5 ? new Date(t).toISOString() : new Date(now).toISOString();
-  const dev = typeof raw.dev === "string" && UUID.test(raw.dev) ? raw.dev : null;
   const app = typeof raw.app === "string" && VERSION.test(raw.app) ? raw.app : null;
   const os = typeof raw.os === "string" && VERSION.test(raw.os) ? raw.os : null;
-  return { id: raw.id, event, at, app, os, dev, props };
+  return { id: raw.id, event, at, app, os, props };
 }
 
 /** Ganze Anfrage prüfen: höchstens 50 Ereignisse, ungültige fallen weg. Rein. */
@@ -58,12 +59,12 @@ export function cleanMessBatch(raw, now = Date.now()) {
 }
 
 /** Speichern (ein Blob je Ereignis, nur wenn die id neu ist). Gibt die Anzahl NEU gespeicherter Ereignisse zurück. */
-export async function messungSpeichern(events) {
+export async function messungSpeichern(events, studioId = null) {
   let neu = 0;
   for (const e of events) {
     const tag = e.at.slice(0, 10);
     const { id, ...rest } = e;
-    if (await store.setNeu(`messung/${tag}/${id}`, { id, ...rest })) neu++;
+    if (await store.setNeu(`messung/${tag}/${id}`, { id, ...rest, ...(studioId ? { studioId } : {}) })) neu++;
   }
   return neu;
 }
@@ -79,13 +80,13 @@ export async function messungAufraeumen(now = Date.now()) {
   return n;
 }
 
-/** Route POST /api/app/events (ohne Anmeldung) */
-export async function messungRoute(req, context) {
+/** Route POST /api/app/events (Anmeldung optional; studioId kommt von app.mjs aus der geprüften Sitzung, nie aus dem Körper) */
+export async function messungRoute(req, context, studioId = null) {
   if (req.method !== "POST") return fehler("Methode nicht erlaubt", 405);
   // Grobe Obergrenze gegen Flut von außen: 120 Aufrufe je Stunde und Adresse (nur ein kurzlebiger Zähler mit Schlüssel-Hash, keine Speicherung beim Ereignis)
   if (!(await zaehleAtomar(`rl/appevents-ip/${hash(clientIp(req, context) || "?")}`, 120, 3600e3))) return fehler("Zu viele Versuche. Bitte warte kurz.", 429, "zu_viele");
   const b = await body(req, { max: MAX_APP_BODY });
   const events = cleanMessBatch(b);
-  const neu = await messungSpeichern(events);
+  const neu = await messungSpeichern(events, studioId);
   return aj({ ok: true, angenommen: events.length, neu });
 }
