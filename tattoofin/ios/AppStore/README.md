@@ -257,8 +257,7 @@ Tracking: **Nein**. Für alle Datenarten: mit der Identität verknüpft (Studio-
 
 | App Store Connect | Was genau |
 |---|---|
-| Nutzungsdaten → Produktinteraktion | Ereignisse app_start, konto_angelegt, abo_gestartet, erste_zahlung (ohne Beträge/Kundendaten). **Nicht** mit der Identität verknüpft, Zweck **Analyse**, kein Tracking |
-| Kennungen → Geräte-ID (zweiter Eintrag) | zufällige Geräte-Nummer nur dieser App, **nicht** verknüpft, Zweck **Analyse**, kein Tracking |
+| Nutzungsdaten → Produktinteraktion | Ereignisse app_start, konto_angelegt, abo_gestartet, erste_zahlung (ohne Beträge/Kundendaten), bei Anmeldung dem Konto zugeordnet. **Mit der Identität verknüpft**, Zweck **Analyse**, kein Tracking. Keine Geräte-Kennung für die Messung (kein zweiter Geräte-ID-Eintrag) |
 
 Required-Reason-APIs im Manifest (keine Angabe in App Store Connect nötig, nur zur Kontrolle): UserDefaults `CA92.1` (eigene
 App-Einstellungen), Datei-Zeitstempel `C617.1` (Änderungsdatum zwischengespeicherter Werbe-Dateien im eigenen App-Container). Nicht genutzt:

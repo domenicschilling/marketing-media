@@ -2,9 +2,10 @@ import Foundation
 import UIKit
 
 /// Nutzungsmessung (Mess-Protokoll der DSX-Apps, 18.12.2026): wenige feste Ereignisse über den eigenen Server
-/// (`POST /api/app/events`, ohne Anmeldung). Keine Fremd-SDKs, kein Tracking, keine Konto-Daten.
-/// Jedes Ereignis trägt nur eine zufällige Geräte-Nummer (`dev`), die beim ersten Start erzeugt wird und nur in dieser App
-/// (UserDefaults) liegt: nicht IDFV, nicht IDFA, nicht Schlüsselbund. Beim Löschen der App ist sie weg.
+/// (`POST /api/app/events`). Keine Fremd-SDKs, kein Tracking, keine Konto-Daten im Inhalt.
+/// KEINE dauerhafte Geräte-Nummer (§ 25 TDDDG): nichts im UserDefaults/Schlüsselbund, kein IDFV, kein IDFA, nichts im Request.
+/// Jedes Ereignis trägt nur eine zufällige Nummer `id` je Ereignis (gegen Doppelzählung). Ist jemand angemeldet, geht die
+/// Anmeldung (Bearer) mit; der Server ordnet das Ereignis dem Konto zu. Vor der Anmeldung bleibt es ohne Kennung.
 /// Nie Namen, Mails, Nummern, Beträge, Texte oder Konto-IDs in `props`.
 /// Ereignisse warten auf dem Gerät (höchstens 200) und gehen gebündelt raus (höchstens 50 je Aufruf).
 @MainActor final class EventLog {
@@ -22,7 +23,8 @@ import UIKit
     }
 
     private let queueKey = "tf.events.queue"
-    private let deviceKey = "tf.events.device"
+    /// Früherer Schlüssel der Geräte-Nummer (TestFlight-Builds): wird einmalig gelöscht
+    private let altDeviceKey = "tf.events.device"
     private let zahlungKey = "tf.events.erstezahlung"   // "ja" = gemeldet, "basis" = schon beim ersten Laden Zahlungen da (bestehendes Studio)
     private var queue: [[String: Any]]
     private var flushing = false
@@ -32,7 +34,11 @@ import UIKit
     private let unterTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     private init() {
-        queue = (UserDefaults.standard.array(forKey: queueKey) as? [[String: Any]]) ?? []
+        UserDefaults.standard.removeObject(forKey: altDeviceKey)
+        // Ereignisse aus älteren Builds: das Feld `dev` nie weitersenden
+        queue = ((UserDefaults.standard.array(forKey: queueKey) as? [[String: Any]]) ?? []).map {
+            var e = $0; e.removeValue(forKey: "dev"); return e
+        }
     }
 
     private static let iso: ISO8601DateFormatter = {
@@ -40,14 +46,6 @@ import UIKit
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return f
     }()
-
-    /// Zufällige Geräte-Nummer, beim ersten Start erzeugt
-    private var geraeteNummer: String {
-        if let v = UserDefaults.standard.string(forKey: deviceKey), !v.isEmpty { return v }
-        let neu = UUID().uuidString.lowercased()
-        UserDefaults.standard.set(neu, forKey: deviceKey)
-        return neu
-    }
 
     /// Ereignis vormerken (props nur feste, unpersönliche Werte)
     func log(_ name: Name, props: [String: String] = [:]) {
@@ -60,7 +58,6 @@ import UIKit
             "at": Self.iso.string(from: Date()),
             "app": APIClient.appVersionText,
             "os": UIDevice.current.systemVersion,
-            "dev": geraeteNummer,
         ]
         if !props.isEmpty { e["props"] = props }
         queue.append(e)
@@ -107,14 +104,8 @@ import UIKit
                 flushing = false
                 if bgTask != .invalid { UIApplication.shared.endBackgroundTask(bgTask); bgTask = .invalid }
             }
-            var req = URLRequest(url: APIClient.basisURL().appending(path: "api/app/events"))
-            req.httpMethod = "POST"
-            req.timeoutInterval = 20
-            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            guard let body = try? JSONSerialization.data(withJSONObject: ["events": batch]) else { return }
-            req.httpBody = body
-            guard let (_, response) = try? await URLSession.shared.data(for: req),
-                  let status = (response as? HTTPURLResponse)?.statusCode else { return }
+            guard let body = try? JSONSerialization.data(withJSONObject: ["events": batch]),
+                  let status = await APIClient.shared.ereignisseSenden(body) else { return }
             // 4xx (außer 429): Server nimmt das Stück nie an, verwerfen statt ewig zu wiederholen
             guard (200..<300).contains(status) || (status >= 400 && status < 500 && status != 429) else { return }
             queue.removeFirst(min(batch.count, queue.count))

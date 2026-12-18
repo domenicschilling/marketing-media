@@ -83,6 +83,15 @@ actor APIClient {
     func setzeToken(_ t: String?) { token = t }
     var hatToken: Bool { token != nil }
 
+    /// Nutzungsmessung senden (Statuscode oder nil bei Netzfehler). Mit Anmeldung (Bearer) geht das Ereignis ins Konto,
+    /// ohne Anmeldung bleibt es ohne Kennung. Der Server nimmt die Konto-Kennung nur aus der Anmeldung, nie aus dem Inhalt.
+    func ereignisseSenden(_ body: Data) async -> Int? {
+        var r = anfrage("POST", "api/app/events", koerper: body, auth: true)
+        r.timeoutInterval = 20
+        guard let (_, antwort) = try? await session.data(for: r) else { return nil }
+        return (antwort as? HTTPURLResponse)?.statusCode
+    }
+
     // MARK: Kern
 
     private func anfrage(_ methode: String, _ pfad: String, query: [URLQueryItem] = [], koerper: Data? = nil, auth: Bool) -> URLRequest {

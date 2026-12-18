@@ -13,10 +13,10 @@
      Keine PhotosorVideos (seit 1.1): Die App liest keine Bilder aus Fotos, sie speichert dort nur (NSPhotoLibraryAddUsageDescription).
      Required-Reason-APIs: UserDefaults (CA92.1, nur eigene App-Einstellungen) · FileTimestamp (C617.1, Änderungsdatum
      zwischengespeicherter Werbe-Dateien im eigenen App-Container, FotoSpeicher.swift). Keine SystemBootTime, DiskSpace, ActiveKeyboards.
-     NUTZUNGSMESSUNG (seit 18.12.2026, Core/EventLog.swift, Zweck Analytics, NICHT verknüpft, kein Tracking):
-       ProductInteraction: Ereignisse app_start, konto_angelegt, abo_gestartet (Produkt-ID), erste_zahlung (ohne Betrag, ohne Kundendaten)
-       DeviceID: zufällige Geräte-Nummer nur dieser App (UserDefaults, nicht IDFV/IDFA), ohne Konto-ID, ohne IP-Speicherung; 13 Monate
-       (DeviceID steht zusätzlich oben verknüpft für die Geräteliste: zwei getrennte Zwecke, zwei Einträge.)
+     NUTZUNGSMESSUNG (seit 18.12.2026, Core/EventLog.swift, Zweck Analytics, mit dem Konto verknüpft, kein Tracking):
+       ProductInteraction: Ereignisse app_start, konto_angelegt, abo_gestartet (Produkt-ID), erste_zahlung (ohne Betrag, ohne Kundendaten);
+       bei Anmeldung ordnet der Server sie dem Konto zu. KEINE Geräte-Kennung für die Messung: keine dauerhafte Nummer auf dem Gerät,
+       kein IDFV/IDFA, keine IP-Speicherung; nur eine zufällige Nummer je Ereignis gegen Doppelzählung; 13 Monate.
      Die Angaben „App-Datenschutz“ in App Store Connect genau gleich ausfüllen (tattoofin/ios/AppStore/README.md). -->
 <plist version="1.0">
 <dict>
@@ -138,19 +138,7 @@
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeProductInteraction</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<false/>
-			<key>NSPrivacyCollectedDataTypeTracking</key>
-			<false/>
-			<key>NSPrivacyCollectedDataTypePurposes</key>
-			<array>
-				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
-			</array>
-		</dict>
-		<dict>
-			<key>NSPrivacyCollectedDataType</key>
-			<string>NSPrivacyCollectedDataTypeDeviceID</string>
-			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<false/>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>
