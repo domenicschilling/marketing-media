@@ -164,6 +164,9 @@ final class AboManager {
             guard let token = a.token, let g = a.geraet, let s = a.studio else { return .nochmal(Texte.Abo.nichtBestaetigt) }
             await tx.finish()
             RegistrierungSpeicher.loeschen()
+            // Messung: Konto vom Server angelegt und Abo verifiziert gekauft (ein Moment, siehe EventLog.swift)
+            EventLog.shared.log(.kontoAngelegt)
+            EventLog.shared.log(.aboGestartet, props: ["produkt": tx.productID])
             await AppState.shared.angemeldet(token: token, geraet: g, studio: s, email: entwurf.email)
             return .erfolg
         } catch {
@@ -178,6 +181,7 @@ final class AboManager {
         do {
             _ = try await APIClient.shared.aboErneuern(signedTransaction: jws)
             await tx.finish()
+            EventLog.shared.log(.aboGestartet, props: ["produkt": tx.productID])
             Einstellungen.aboAbgleichAm = .now
             await AppState.shared.portal.laden()
             return .erfolg

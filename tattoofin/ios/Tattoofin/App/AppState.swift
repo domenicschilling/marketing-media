@@ -96,6 +96,7 @@ final class AppState {
         phase = Einstellungen.einrichtungFertig ? .bereit : .einrichtung
         // Der Server legt bei jeder Anmeldung ein neues Gerät ohne Push-Token an: gemerkten Token gleich schicken
         PushManager.shared.nachAnmeldung()
+        EventLog.shared.flush()
         StudioTokens.merken(token, info: info)
         Task { await StudioWechselStore.shared.laden() }
     }
@@ -254,6 +255,8 @@ final class PortalStore {
         studio = a.studio
         zahlungen = a.zahlungen.sorted { ($0.createdAt ?? "") > ($1.createdAt ?? "") }
         kpis = a.kpis
+        EventLog.shared.zahlungenGesehen(zahlungen)
+        EventLog.shared.zahlungenGeladen(zahlungen)
         if let c = a.config { config = c }
         geladenAm = .now
         ZahlungenCache.speichern(zahlungen)
@@ -266,6 +269,7 @@ final class PortalStore {
         let alt = zahlungen.first { $0.id == z.id }
         // Unverändert (z. B. Abfrage alle 3 s im Zahlungslink-Blatt): nichts neu auf die Platte schreiben
         if alt == z { return }
+        EventLog.shared.zahlungenGesehen([z])
         if let i = zahlungen.firstIndex(where: { $0.id == z.id }) { zahlungen[i] = z } else { zahlungen.insert(z, at: 0) }
         ZahlungenCache.speichern(zahlungen)
         // Kennzahlen (Umsatz, Anzahl, offene Links) rechnet der Server: bei neuem Link oder geändertem Status neu holen

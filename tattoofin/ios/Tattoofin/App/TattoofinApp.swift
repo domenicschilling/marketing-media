@@ -63,10 +63,16 @@ struct RootView: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: sperre.gesperrt)
-        .task { await app.starten() }
+        .task {
+            EventLog.shared.log(.appStart)
+            await app.starten()
+            EventLog.shared.flush()
+        }
         .onChange(of: phase) { _, neu in
             switch neu {
-            case .background: sperre.inDenHintergrund()
+            case .background:
+                sperre.inDenHintergrund()
+                EventLog.shared.flush()
             case .active:
                 sperre.wiederAktiv()
                 PushManager.shared.imVordergrund()

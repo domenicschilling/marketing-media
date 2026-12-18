@@ -253,12 +253,19 @@ Tracking: **Nein**. Für alle Datenarten: mit der Identität verknüpft (Studio-
 | Käufe → Kaufverlauf | Apple-Abo: signierte Transaktion (Kennungen, Produkt, Kauf- und Ablaufdatum) an unseren Server |
 | Benutzerinhalte → Andere Benutzerinhalte (zusätzlich) | Fragebogen, Bestätigung der rechtlichen Lage (Name, Zeitpunkt), Einstellungen (Anzahlungsbedingungen, Ausweich-Anzahlung, Zahlseiten-Hinweis, Benachrichtigungs-Adresse) – nur Inhaber; Häkchen der Einrichtungs-Checkliste (QR-Code an der Theke, erster Beitrag) |
 
+**Zusätzlich seit der Nutzungsmessung (18.12.2026, vor dem nächsten Einreichen in App Store Connect nachtragen):**
+
+| App Store Connect | Was genau |
+|---|---|
+| Nutzungsdaten → Produktinteraktion | Ereignisse app_start, konto_angelegt, abo_gestartet, erste_zahlung (ohne Beträge/Kundendaten). **Nicht** mit der Identität verknüpft, Zweck **Analyse**, kein Tracking |
+| Kennungen → Geräte-ID (zweiter Eintrag) | zufällige Geräte-Nummer nur dieser App, **nicht** verknüpft, Zweck **Analyse**, kein Tracking |
+
 Required-Reason-APIs im Manifest (keine Angabe in App Store Connect nötig, nur zur Kontrolle): UserDefaults `CA92.1` (eigene
 App-Einstellungen), Datei-Zeitstempel `C617.1` (Änderungsdatum zwischengespeicherter Werbe-Dateien im eigenen App-Container). Nicht genutzt:
 Systemstartzeit, freier Speicher, aktive Tastaturen.
 
 Nicht erhoben: Standort, Kontakte, Fotos oder Videos (die App speichert nur in Fotos, nur „Hinzufügen“, und liest dort nichts; die Kamera scannt nur Codes, Bilder werden nicht gespeichert oder gesendet), Browserverlauf,
-Suchverlauf, Nutzungsdaten, Diagnosedaten, Werbe-ID.
+Suchverlauf, Diagnosedaten, Werbe-ID.
 
 ## Kategorie, Alter, Export
 
