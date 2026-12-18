@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<!-- Schilling-Konzept, Kapitel 13: Funnel-Muster (Vorlage, kein Look). Texte in [eckigen Klammern] ersetzen. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta name="robots" content="noindex">
+<title>Funnel-Muster</title>
+<style>
+:root { --vvh: 100%; --vvt: 0px; --akzent: #a3241b; --auf-akzent: #fff; --text: #161616; --leise: #4a4a4a;
+        --grund: #fff; --linie: #767676; --fokus: #1a4fd6; --fehler: #a3241b; }
+html, body { margin: 0; background: var(--grund); color: var(--text); }
+body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.hero { min-height: 100svh; display: grid; place-items: center; padding: 16px; box-sizing: border-box; }
+.lang { height: 1400px; }
+.knopf { font: inherit; font-weight: 600; min-height: 48px; padding: 0 24px; border: 0; border-radius: 10px;
+         background: var(--akzent); color: var(--auf-akzent); touch-action: manipulation; cursor: pointer; }
+.knopf:focus-visible, .fn button:focus-visible, .fn input:focus-visible, .fn a:focus-visible {
+  outline: 3px solid var(--fokus); outline-offset: 2px; }
+
+/* 1 Scroll-Sperre ohne Sprung: Position merken, Body festhalten, beim Schließen zurück */
+html.fn-offen { overflow: hidden; }
+html.fn-offen body { position: fixed; left: 0; right: 0; top: var(--sperre-top, 0); overflow: hidden; }
+
+/* 2 Funnel = natives <dialog>, am Touch-Gerät Vollbild */
+.fn { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+      margin: 0; padding: 0; border: 0; box-sizing: border-box;
+      background: var(--grund); color: var(--text); overscroll-behavior: contain; }
+.fn[open] { display: flex; flex-direction: column; }
+.fn::backdrop { background: rgb(0 0 0 / .5); }
+/* Tastatur offen (nur Touch): Funnel endet genau an der sichtbaren Fläche */
+@media (pointer: coarse), (hover: none) {
+  html.fn-tastatur .fn { bottom: auto; height: var(--vvh); transform: translateY(var(--vvt)); }
+}
+/* Maus-Geräte: zentriertes Overlay gleicher Bauart */
+@media (hover: hover) and (pointer: fine) {
+  .fn { inset: 0; margin: auto; width: min(560px, calc(100% - 32px)); height: min(700px, calc(100% - 48px));
+        border-radius: 16px; }
+}
+.fn-kopf { flex: none; display: grid; grid-template-columns: 48px 1fr 48px; align-items: center;
+           padding: max(8px, env(safe-area-inset-top)) 8px 0; }
+.fn-kopf button { font: inherit; min-width: 48px; min-height: 48px; border: 0; background: none; color: var(--text);
+                  border-radius: 10px; cursor: pointer; }
+.fn-stand { text-align: center; font-size: .9375rem; color: var(--leise); margin: 0; }
+.fn-balken { grid-column: 1 / -1; height: 4px; margin: 8px 8px 0; background: #e6e6e6; border-radius: 2px; overflow: hidden; }
+.fn-balken i { display: block; height: 100%; background: var(--akzent); transform-origin: left; transform: scaleX(0); }
+@media (prefers-reduced-motion: no-preference) { .fn-balken i { transition: transform 250ms ease-out; } }
+
+/* 3 Inhalt: einziger Scrollbereich, oben ausgerichtet, nichts unten fixiert */
+.fn-inhalt { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+             padding: 12px 16px calc(24px + env(safe-area-inset-bottom)); scroll-padding-block: 16px; }
+.fn-spalte { max-width: 560px; margin: 0 auto; }
+.fn h2 { font-size: 1.375rem; line-height: 1.25; margin: 4px 0 16px; }
+.fn h2:focus { outline: none; }
+.fn-kacheln { display: grid; gap: 8px; }
+.fn-kachel { font: inherit; text-align: left; min-height: 52px; padding: 12px 16px; border: 1px solid var(--linie);
+             border-radius: 12px; background: var(--grund); color: var(--text); cursor: pointer; touch-action: manipulation; }
+.fn-kachel[aria-pressed="true"] { border: 2px solid var(--akzent); padding: 11px 15px; background: #fbeceb; }
+.fn label { display: block; font-weight: 600; margin: 0 0 6px; }
+.fn input[type="text"], .fn input[type="tel"], .fn input[type="email"], .fn input:not([type]) {
+  font: inherit; font-size: max(16px, 1rem); width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 14px;
+  border: 1px solid var(--linie); border-radius: 10px; background: var(--grund); color: var(--text);
+  scroll-margin-block: 16px; }
+.fn input[aria-invalid="true"] { border: 2px solid var(--fehler); }
+.fn-feld { margin-bottom: 14px; }
+.fn-fehler { color: var(--fehler); font-size: .9375rem; margin: 6px 0 0; }
+.fn-aktion { width: 100%; margin-top: 4px; }
+.fn-klein { font-size: .9375rem; color: var(--leise); margin: 0 0 12px; }
+.fn-klein a { color: inherit; }
+.fn-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<section class="hero">
+  <!-- Jeder Hauptknopf der Seite öffnet denselben Funnel (E21). Hero-Kacheln (Typ C): data-feld/data-wert/data-funnel-start.
+       Kein data-umami-event am Knopf: funnel-offen zählt das Skript selbst. -->
+  <!-- Ohne JavaScript führt der Knopf zum zweiten Weg (08a §2.3); das Skript macht ihn zum Funnel-Öffner. -->
+  <a class="knopf" href="[wa.me-Link mit festem Text, 07a §9.2]" data-funnel-oeffnen aria-haspopup="dialog"
+     style="display:inline-grid;place-items:center;text-decoration:none">[Knopf: Verb plus Gegenstand]</a>
+</section>
+<div class="lang"></div>
+
+<dialog class="fn" data-funnel aria-labelledby="fn-stand">
+  <div class="fn-kopf">
+    <button type="button" data-funnel-zurueck aria-label="Zurück" hidden>&larr;</button>
+    <p class="fn-stand" id="fn-stand" aria-live="polite">Schritt 1 von 3</p>
+    <button type="button" data-funnel-zu aria-label="Schließen">&#x2715;</button>
+    <div class="fn-balken" aria-hidden="true"><i></i></div>
+  </div>
+
+  <form class="fn-inhalt" action="/api/anfrage" method="post" novalidate autocomplete="on">
+    <div class="fn-spalte">
+      <section data-funnel-schritt="1" aria-labelledby="fn-t1">
+        <h2 id="fn-t1" tabindex="-1">[Leichte erste Frage]</h2>
+        <div class="fn-kacheln" role="group" aria-labelledby="fn-t1">
+          <button type="button" class="fn-kachel" data-funnel-antwort data-feld="frage1" data-wert="a" aria-pressed="false">[Antwort A]</button>
+          <button type="button" class="fn-kachel" data-funnel-antwort data-feld="frage1" data-wert="b" aria-pressed="false">[Antwort B]</button>
+          <button type="button" class="fn-kachel" data-funnel-antwort data-feld="frage1" data-wert="offen" aria-pressed="false">[Weiß ich noch nicht]</button>
+        </div>
+      </section>
+
+      <section data-funnel-schritt="2" data-mehrfach aria-labelledby="fn-t2" hidden>
+        <h2 id="fn-t2" tabindex="-1">[Zweite Frage, mehrere Antworten möglich]</h2>
+        <div class="fn-kacheln" role="group" aria-labelledby="fn-t2">
+          <button type="button" class="fn-kachel" data-funnel-antwort data-feld="frage2" data-wert="x" aria-pressed="false">[Antwort X]</button>
+          <button type="button" class="fn-kachel" data-funnel-antwort data-feld="frage2" data-wert="y" aria-pressed="false">[Antwort Y]</button>
+          <button type="button" class="fn-kachel" data-funnel-antwort data-feld="frage2" data-wert="z" aria-pressed="false">[Antwort Z]</button>
+        </div>
+        <button type="button" class="knopf fn-aktion" data-funnel-aktion data-funnel-weiter style="margin-top:16px">[Weiter zu …]</button>
+      </section>
+
+      <section data-funnel-schritt="3" aria-labelledby="fn-t3" hidden>
+        <h2 id="fn-t3" tabindex="-1">[Wohin dürfen wir antworten?]</h2>
+        <div class="fn-feld">
+          <label for="fn-name">[Dein Name]</label>
+          <input id="fn-name" name="name" type="text" autocomplete="name" autocapitalize="words" autocorrect="off"
+                 spellcheck="false" enterkeyhint="next" required aria-describedby="fn-name-f">
+          <p class="fn-fehler" id="fn-name-f" hidden></p>
+        </div>
+        <div class="fn-feld">
+          <label for="fn-tel">[Deine Handynummer für WhatsApp]</label>
+          <input id="fn-tel" name="tel" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="send"
+                 required aria-describedby="fn-tel-f">
+          <p class="fn-fehler" id="fn-tel-f" hidden></p>
+        </div>
+        <div class="fn-hp" aria-hidden="true"><label for="fn-web">Bitte leer lassen</label>
+          <input id="fn-web" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+        <p class="fn-klein" data-funnel-pflicht>[Satz zur Datenrolle, 07a §6.] <a href="/datenschutz/" target="_blank" rel="noopener">Datenschutz</a></p>
+        <button type="submit" class="knopf fn-aktion" data-funnel-aktion>[Anfrage senden]</button>
+        <p class="fn-fehler" data-funnel-sendefehler hidden>[Hat nicht geklappt. Deine Angaben sind noch da. Nochmal senden oder kurz per WhatsApp schreiben.]</p>
+      </section>
+
+      <section data-funnel-schritt="danke" aria-labelledby="fn-td" hidden>
+        <h2 id="fn-td" tabindex="-1">Angekommen<span data-funnel-vorname></span>.</h2>
+        <p>[Wer meldet sich, wann, über welchen Kanal, von welcher Nummer (07b §11.2).]</p>
+        <a class="knopf fn-aktion" style="display:inline-grid;place-items:center;text-decoration:none" href="#">[Genau ein nächster Schritt]</a>
+      </section>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  const dlg = document.querySelector('[data-funnel]');
+  if (!dlg || typeof dlg.showModal !== 'function') return; // ohne <dialog>: Knopf bleibt Link/WhatsApp (08a §2.3)
+  const root = document.documentElement, vv = window.visualViewport;
+  const form = dlg.querySelector('form'), inhalt = dlg.querySelector('.fn-inhalt');
+  const schritte = [...dlg.querySelectorAll('[data-funnel-schritt]')];
+  const gesamt = schritte.filter(s => s.dataset.funnelSchritt !== 'danke').length;
+  const stand = dlg.querySelector('.fn-stand'), balken = dlg.querySelector('.fn-balken i');
+  const zurueck = dlg.querySelector('[data-funnel-zurueck]');
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+  const antworten = {};                          // nur im Arbeitsspeicher, bis "Senden" (13 §11)
+  const herkunft = Object.fromEntries([...new URLSearchParams(location.search)]
+    .filter(([k]) => /^(utm_[a-z]+|ad_id|fbclid)$/.test(k)));
+  const t0 = Date.now();
+  let aktuell = '1', tiefe = 0, ausloeser = null, sperreY = 0, gesendet = false, popIgnorieren = 0, eigenesClose = false;
+  const track = (n, d) => { try { window.umami && window.umami.track(n, d); } catch (e) {} };
+  const aktiv = () => schritte.find(s => s.dataset.funnelSchritt === aktuell);
+
+  /* A Sichtbare Fläche: nur solange ein Textfeld im Funnel Fokus hat */
+  function tippt() {
+    const el = document.activeElement;
+    return !!(vv && el && dlg.contains(el) && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=hidden]), textarea'));
+  }
+  function sync() {
+    if (dlg.open && tippt()) {
+      root.style.setProperty('--vvh', vv.height + 'px');
+      root.style.setProperty('--vvt', vv.offsetTop + 'px');
+      root.classList.add('fn-tastatur');
+      sichtbarHalten();
+    } else {
+      root.classList.remove('fn-tastatur');       // ohne Tastatur gilt inset:0 (iOS-26-Versatz bleibt wirkungslos)
+      root.style.removeProperty('--vvh'); root.style.removeProperty('--vvt');
+    }
+  }
+  let raf = 0;
+  const plane = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(sync); };
+  function sichtbarHalten() {                     // aktives Feld und Aktionsknopf im Scrollbereich zeigen, nie window scrollen
+    const el = document.activeElement, s = aktiv();
+    if (!el || !s) return;
+    el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    const knopf = s.querySelector('[data-funnel-aktion]');
+    if (!knopf) return;
+    const b = inhalt.getBoundingClientRect(), k = knopf.getBoundingClientRect(), f = el.getBoundingClientRect();
+    const fehlt = k.bottom + 8 - b.bottom, luft = f.top - b.top - 8;
+    if (fehlt > 0 && luft > 0) inhalt.scrollTop += Math.min(fehlt, luft);
+  }
+  if (vv) { vv.addEventListener('resize', plane); vv.addEventListener('scroll', plane); }
+  dlg.addEventListener('focusin', plane);
+  dlg.addEventListener('focusout', () => { plane(); setTimeout(plane, 350); });
+
+  /* B Scroll-Sperre ohne Sprung */
+  function sperren() {
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';   // sonst setzt Zurück die Seite auf 0
+    sperreY = window.scrollY;
+    root.style.setProperty('--sperre-top', -sperreY + 'px');
+    root.classList.add('fn-offen');
+  }
+  function freigeben() {
+    root.classList.remove('fn-offen', 'fn-tastatur');
+    ['--sperre-top', '--vvh', '--vvt'].forEach(v => root.style.removeProperty(v));
+    window.scrollTo({ top: sperreY, left: 0, behavior: 'instant' });
+  }
+
+  /* C Schritte, Fortschritt, Fokus */
+  function zeige(n, push) {
+    aktuell = String(n);
+    schritte.forEach(s => { s.hidden = s.dataset.funnelSchritt !== aktuell; });
+    const danke = aktuell === 'danke', nr = danke ? gesamt : Number(aktuell);
+    stand.textContent = danke ? 'Fertig' : `Schritt ${nr} von ${gesamt}`;
+    balken.style.transform = `scaleX(${nr / gesamt})`;
+    zurueck.hidden = danke || nr === 1;
+    if (push) history.pushState({ fn: aktuell, i: ++tiefe }, '');
+    inhalt.scrollTop = 0;
+    const s = aktiv();
+    const feld = s.querySelector('input:not([type=hidden]):not([tabindex="-1"])');
+    (feld || s.querySelector('h2')).focus({ preventScroll: true });   // Feld nur nach Antippen fokussieren
+    if (!danke && nr > 1) track('schritt-' + nr);
+  }
+  function naechster() {
+    const s = aktiv();
+    const ziel = s.querySelector('[aria-pressed="true"][data-weiter]');
+    return ziel ? ziel.dataset.weiter : String(Number(aktuell) + 1);
+  }
+  function weiter() { zeige(naechster(), true); }
+
+  /* D Öffnen, Schließen, Zurück (Handy-Zurück = ein Schritt zurück) */
+  function oeffnen(e) {
+    e.preventDefault();
+    ausloeser = e.currentTarget;
+    if (ausloeser.dataset.feld) antworten[ausloeser.dataset.feld] = ausloeser.dataset.wert;
+    sperren();
+    dlg.showModal();
+    tiefe = 0;
+    const start = gesendet ? 'danke' : (ausloeser.dataset.funnelStart || aktuell);
+    zeige(start, true);
+    if (!gesendet) track('funnel-offen', { schritt: start });
+  }
+  function schliessen() {                         // X und Esc: Verlauf zurückspulen, dann zu
+    if (tiefe > 0) { const d = tiefe; tiefe = 0; popIgnorieren = 0; history.go(-d); }
+    else abschluss();
+  }
+  function abschluss() {
+    if (!dlg.open) return;
+    eigenesClose = true; dlg.close();
+    freigeben();
+    if (!gesendet) track('funnel-zu', { schritt: aktuell });
+    if (ausloeser) ausloeser.focus({ preventScroll: true });
+  }
+  addEventListener('popstate', e => {
+    if (!dlg.open) return;
+    if (popIgnorieren) { popIgnorieren--; return; }
+    const st = e.state;
+    if (st && st.fn && !gesendet) { tiefe = st.i; zeige(st.fn, false); }
+    else if (st && st.fn && gesendet) { const d = st.i; tiefe = 0; history.go(-d); }
+    else { tiefe = 0; abschluss(); }
+  });
+  dlg.addEventListener('cancel', e => { e.preventDefault(); schliessen(); });       // Esc
+  dlg.addEventListener('close', () => {                                             // falls der Browser selbst schließt
+    if (eigenesClose) { eigenesClose = false; return; }
+    const d = tiefe; tiefe = 0; freigeben();
+    if (d > 0) { popIgnorieren = 1; history.go(-d); }
+    if (ausloeser) ausloeser.focus({ preventScroll: true });
+  });
+  document.querySelectorAll('[data-funnel-oeffnen]').forEach(b => {
+    if (b.tagName === 'A') b.setAttribute('role', 'button');
+    b.addEventListener('click', oeffnen);
+  });
+  dlg.querySelector('[data-funnel-zu]').addEventListener('click', schliessen);
+  zurueck.addEventListener('click', () => { if (tiefe > 1) history.back(); else zeige(String(Math.max(1, Number(aktuell) - 1)), false); });
+
+  /* E Antworten: Einzelauswahl springt weiter, Mehrfachauswahl mit Weiter-Knopf */
+  dlg.addEventListener('click', e => {
+    const b = e.target.closest('[data-funnel-antwort]');
+    if (b) {
+      const s = b.closest('[data-funnel-schritt]');
+      if (s.hasAttribute('data-mehrfach')) {
+        b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+        antworten[b.dataset.feld] = [...s.querySelectorAll('[aria-pressed="true"]')].map(x => x.dataset.wert);
+        return;
+      }
+      s.querySelectorAll('[data-funnel-antwort]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      antworten[b.dataset.feld] = b.dataset.wert;
+      const ziel = schritte.find(x => x.dataset.funnelSchritt === naechster());
+      const mitFeld = ziel && ziel.querySelector('input:not([type=hidden]):not([tabindex="-1"])');
+      // Folgt ein Textfeld: sofort weiter, sonst öffnet iOS die Tastatur nicht. Sonst kurz die Auswahl zeigen.
+      if (mitFeld || ruhig.matches) weiter(); else setTimeout(weiter, 160);
+      return;
+    }
+    if (e.target.closest('[data-funnel-weiter]')) weiter();
+  });
+
+  /* F Felder: prüfen beim Verlassen, Enter = nächstes Feld bzw. Senden */
+  const regeln = {
+    name: v => v.trim().length >= 2 || '[Wie dürfen wir dich ansprechen?]',
+    tel: v => v.replace(/[^\d]/g, '').length >= 7 || '[Da fehlt noch etwas. Bitte mit Vorwahl, z. B. 0151 …]',
+  };
+  function pruefe(input) {
+    const r = regeln[input.name]; if (!r) return true;
+    const ok = r(input.value), meldung = dlg.querySelector('#' + input.getAttribute('aria-describedby'));
+    input.setAttribute('aria-invalid', ok === true ? 'false' : 'true');
+    if (meldung) { meldung.hidden = ok === true; meldung.textContent = ok === true ? '' : ok; }
+    return ok === true;
+  }
+  form.addEventListener('focusout', e => { if (e.target.matches('input') && e.target.value) pruefe(e.target); });
+  form.addEventListener('input', e => { if (e.target.getAttribute('aria-invalid') === 'true') pruefe(e.target); });
+  form.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    const felder = [...aktiv().querySelectorAll('input:not([type=hidden]):not([tabindex="-1"])')];
+    const i = felder.indexOf(e.target);
+    if (i > -1 && i < felder.length - 1) { e.preventDefault(); felder[i + 1].focus({ preventScroll: true }); }
+  });
+
+  /* G Senden: erst nach Server-OK zählt es (formular-gesendet, Lead) */
+  const el = n => form.elements.namedItem(n);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const felder = [...aktiv().querySelectorAll('input[required]')];
+    const fehler = felder.filter(f => !pruefe(f));
+    if (fehler.length) { fehler[0].focus({ preventScroll: true }); return; }
+    const knopf = aktiv().querySelector('[type=submit]'), text = knopf.textContent;
+    const hinweis = dlg.querySelector('[data-funnel-sendefehler]');
+    knopf.disabled = true; knopf.textContent = 'Wird gesendet …'; hinweis.hidden = true;
+    const eventId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random().toString(16).slice(2);
+    const einwilligung = window.schillingConsent === 'ja';      // Name je Seite anpassen (08b §6.2)
+    const daten = { ...antworten, name: el('name').value.trim(), tel: el('tel').value.trim(), website: el('website').value,
+      ms_bis_senden: Date.now() - t0, herkunft, event_id: eventId, variante: document.body.dataset.variante || '', einwilligung };
+    try {
+      const r = await fetch(form.action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(daten) });
+      if (!r.ok) throw new Error('Status ' + r.status);
+      gesendet = true;
+      track('formular-gesendet', { variante: daten.variante }); // nur wenn der Baustein-Zähler für submit aus ist (07b §15.4)
+      if (einwilligung && typeof window.fbq === 'function') window.fbq('track', 'Lead', {}, { eventID: eventId });
+      dlg.querySelector('[data-funnel-vorname]').textContent = ', ' + daten.name.split(' ')[0];
+      zeige('danke', false);
+      history.replaceState({ fn: 'danke', i: tiefe }, '');
+    } catch (err) {
+      track('formular-fehler');
+      hinweis.hidden = false;
+      knopf.disabled = false; knopf.textContent = text;
+    }
+  });
+
+  /* H Übergabe an eine eigene Seite (Kasse, Konto): Antipp-Antworten in sessionStorage, nie Personendaten in der URL */
+  window.schillingFunnelUebergeben = ziel => {
+    const nurAntipp = Object.fromEntries(Object.entries(antworten).filter(([k]) => !['name', 'tel', 'email'].includes(k)));
+    try { sessionStorage.setItem('schilling-funnel', JSON.stringify({ antworten: nurAntipp, herkunft, t: Date.now() })); } catch (e) {}
+    track('funnel-weiter');
+    location.assign(ziel);                         // Zielseite liest den Eintrag und löscht ihn sofort
+  };
+
+  /* I Wischen auf Kopfzeile schiebt nie die Seite dahinter */
+  dlg.addEventListener('touchmove', e => { if (!e.target.closest('.fn-inhalt')) e.preventDefault(); }, { passive: false });
+})();
+</script>
+</body>
+</html>

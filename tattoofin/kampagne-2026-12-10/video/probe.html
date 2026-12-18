@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Tattoofin · Raten-Woche · Probebilder der zwei Spots</title>
+<!-- Probebilder (keine Videos): probe.html?s=v1|v2&b=start|mitte|ende, 1080×1920.
+     Text nur zwischen y 269 und 1248 (oben 14 %, unten 35 % frei). Spielszenen: Standbilder aus vorhandenen Clips (standbilder/). -->
+<style>
+@font-face { font-family: "DM Sans"; font-weight: 100 1000; src: url(../quelle/DMSans.woff2) format("woff2"); }
+@font-face { font-family: "Luckiest Guy"; src: url(../quelle/LuckiestGuy.woff2) format("woff2"); }
+@font-face { font-family: "Schibsted"; font-weight: 400 900; src: url(../../../../spots/_ds-start/assets/schibsted-grotesk-var.woff2) format("woff2"); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --gold: #ffbd16; --navy: #1f3d5c; --nacht: #13243d; --creme: #fffaf0; --rot: #ff4a3d; --gruen: #b6f5a4; }
+html, body { background: #000; }
+#b { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: "DM Sans"; color: var(--creme); background: var(--nacht); }
+.abs { position: absolute; }
+.lg { font-family: "Luckiest Guy"; font-weight: 400; text-transform: uppercase; line-height: .96; letter-spacing: .01em; }
+.eur { font-family: "DM Sans"; font-weight: 900; letter-spacing: -.03em; }
+.sp { font-family: "Schibsted"; }
+.bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.punkte { background-image: radial-gradient(rgba(0,0,0,.10) 5px, transparent 6px); background-size: 58px 58px; }
+.stroke { -webkit-text-stroke: 10px #101418; paint-order: stroke fill; }
+.s { text-shadow: 0 2px 3px rgba(0,0,0,.95), 0 0 4px #000, 0 0 16px rgba(0,0,0,.6); }
+.fn { position: absolute; left: 0; right: 0; padding: 12px 60px 13px; font: 500 22px/1.2 "DM Sans"; color: #e3e8ef; background: rgba(12,20,34,.9); }
+.tag { position: absolute; font: 800 25px/1 "DM Sans"; padding: 9px 14px 10px; border-radius: 9px; background: var(--nacht); color: var(--gold); white-space: nowrap; z-index: 30; }
+.ph { background: #141c29; box-shadow: 0 0 0 3px #2c3a50 inset; }
+.ph .scr { position: absolute; overflow: hidden; background: #fff; }
+.ph .scr img, .crop img, .karte img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; }
+.crop { position: absolute; overflow: hidden; }
+.schatten { filter: drop-shadow(14px 16px 0 rgba(8,16,30,.55)); }
+.karte { position: absolute; overflow: hidden; background: #fff; border: 7px solid var(--nacht); border-radius: 26px; box-shadow: 11px 11px 0 var(--nacht); }
+.knopf { display: inline-block; font-family: "Luckiest Guy"; font-size: 58px; line-height: 1; color: var(--nacht); background: var(--gold); padding: 32px 34px 20px; border-radius: 20px; border: 6px solid var(--creme); box-shadow: 8px 8px 0 #000; white-space: nowrap; text-transform: uppercase; }
+/* Spiel-Anzeigen (eigene, kein GTA-Logo, keine Originalschrift) */
+.dunkel { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,10,18,.72) 0, rgba(8,10,18,.25) 24%, rgba(8,10,18,.1) 45%, rgba(8,10,18,.55) 62%, rgba(8,10,18,.2) 100%); }
+.auftrag { left: 60px; top: 296px; }
+.auftrag small { display: block; font: 800 30px/1 "Schibsted"; color: #f2c14e; letter-spacing: .06em; }
+.auftrag b { display: block; margin-top: 8px; font: 800 46px/1.08 "Schibsted"; }
+.kasse { right: 60px; top: 290px; text-align: right; font: 800 92px/1 "Schibsted"; }
+.kasse small { display: block; font: 700 28px/1.3 "Schibsted"; color: #fff; }
+.gross { left: 0; right: 0; text-align: center; font: italic 900 132px/.96 "Schibsted"; letter-spacing: -.015em; }
+.gross small { display: block; margin-top: 22px; font: 800 48px/1.2 "Schibsted"; font-style: normal; -webkit-text-stroke: 7px #101418; color: #fff; letter-spacing: 0; }
+.banner { left: 40px; right: 40px; background: var(--gold); color: var(--nacht); border: 7px solid var(--nacht); border-radius: 22px; box-shadow: 10px 10px 0 rgba(0,0,0,.75); padding: 22px 30px 20px; transform: rotate(-1.5deg); }
+.banner small { display: block; font: 800 30px/1 "DM Sans"; letter-spacing: .04em; }
+.banner .z1 { font-size: 74px; margin-top: 12px; white-space: nowrap; }
+.banner .z2 { display: inline-block; margin-top: 6px; background: var(--nacht); color: var(--creme); font-size: 52px; padding: 16px 18px 4px; border-radius: 12px; white-space: nowrap; }
+.zeit { position: absolute; left: 0; top: 0; z-index: 90; font: 700 24px/1 "DM Sans"; background: rgba(0,0,0,.6); color: #fff; padding: 8px 12px; }
+</style></head>
+<body><div id="b"></div>
+<script>
+const q = new URLSearchParams(location.search), S = q.get("s") || "v1", B = q.get("b") || "start";
+const Q = "../quelle/", b = document.getElementById("b");
+const FN = "*Raten über Klarna, nach deren Bonitätsprüfung. Vertragspartner der Raten ist Klarna, nicht Tattoofin. Achtung! Kreditaufnahme kostet Geld.";
+const PH = {
+  zahlung: { f: "69_01-raten.png", x: 23, y: 972, t: -3.5, ix: 40, iy: 28, w: 992, h: 1700, r: 122 },
+  kasse:   { f: "69_02-zahlungslink.png", x: -23, y: 1052, t: -4, ix: 17, iy: 17, w: 630, h: 1379, r: 80 },
+  link:    { f: "69_02-zahlungslink.png", x: 625, y: 1279, t: 4.3, ix: 15, iy: 15, w: 634, h: 1383, r: 80 },
+  sim:     { f: "sim-02-kasse.png", x: 0, y: 0, t: 0 },
+};
+function phone(k, W, H, css) {
+  const p = PH[k], F = Math.round(W * 0.026), s = (W - 2 * F) / p.w, rad = p.t * Math.PI / 180;
+  const cx = p.x + p.ix * Math.cos(rad) - p.iy * Math.sin(rad), cy = p.y + p.ix * Math.sin(rad) + p.iy * Math.cos(rad), R = p.r * s;
+  return `<div class="schatten abs" style="${css}"><div class="ph" style="position:relative;width:${W}px;height:${H}px;border-radius:${R + F}px ${R + F}px 0 0">
+    <div class="scr" style="left:${F}px;top:${F}px;width:${W - 2 * F}px;height:${H - F}px;border-radius:${R}px ${R}px 0 0"><img src="${Q}${p.f}" style="transform:rotate(${-p.t}deg) scale(${s}) translate(${-cx}px,${-cy}px)"></div></div></div>`;
+}
+// Sperrbildschirm: von uns gezeichnet (wie im Store-Bild), kein Bildschirmfoto. Datum passend zur Kampagnenwoche.
+function sperre(W, H, css) {
+  const F = Math.round(W * 0.026), sw = W - 2 * F, u = sw / 1078, R = 150 * u;
+  return `<div class="schatten abs" style="${css}"><div class="ph" style="position:relative;width:${W}px;height:${H}px;border-radius:${R + F}px ${R + F}px 0 0">
+    <div class="scr frei" style="left:${F}px;top:${F}px;width:${sw}px;height:${H - F}px;border-radius:${R}px ${R}px 0 0;background:radial-gradient(120% 46% at 50% 22%,#365a82 0,#234366 55%,#1a3352 100%);color:#fff;text-align:center">
+      <div style="position:absolute;left:50%;margin-left:${-155 * u}px;top:${44 * u}px;width:${310 * u}px;height:${88 * u}px;border-radius:${44 * u}px;background:#000"></div>
+      <svg style="position:absolute;right:${104 * u}px;top:${62 * u}px" width="${196 * u}" height="${52 * u}" viewBox="0 0 196 52" fill="#fff"><rect x="0" y="34" width="9" height="14" rx="3"/><rect x="14" y="26" width="9" height="22" rx="3"/><rect x="28" y="17" width="9" height="31" rx="3"/><rect x="42" y="8" width="9" height="40" rx="3"/><path d="M92 44a6 6 0 1 1 .01 0zM74 26a26 26 0 0 1 36 0l-6 7a17 17 0 0 0-24 0zM62 14a43 43 0 0 1 60 0l-6 7a34 34 0 0 0-48 0z"/><rect x="134" y="12" width="54" height="30" rx="9" fill="none" stroke="#fff" stroke-width="4" opacity=".6"/><rect x="139" y="17" width="44" height="20" rx="5"/></svg>
+      <div style="position:absolute;left:0;right:0;top:${150 * u}px;font:600 ${46 * u}px/1.1 'DM Sans';color:#e9eef5">Freitag, 18. Dezember</div>
+      <div style="position:absolute;left:0;right:0;top:${196 * u}px;font:700 ${204 * u}px/1 'DM Sans';letter-spacing:-.01em">9:41</div>
+    </div></div></div>`;
+}
+// Bildschirm perspektivisch in ein Viereck setzen (Ecken: links oben, rechts oben, rechts unten, links unten)
+function viereck(src, w, h, q, css) {
+  const A = [], bv = [];
+  [[0, 0], [w, 0], [w, h], [0, h]].forEach(([x, y], i) => { const [X, Y] = q[i]; A.push([x, y, 1, 0, 0, 0, -x * X, -y * X], [0, 0, 0, x, y, 1, -x * Y, -y * Y]); bv.push(X, Y); });
+  for (let i = 0; i < 8; i++) { let m = i; for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[m][i])) m = r; [A[i], A[m]] = [A[m], A[i]]; [bv[i], bv[m]] = [bv[m], bv[i]];
+    for (let r = 0; r < 8; r++) if (r !== i) { const f = A[r][i] / A[i][i]; for (let c = i; c < 8; c++) A[r][c] -= f * A[i][c]; bv[r] -= f * bv[i]; } }
+  const k = bv.map((v, i) => v / A[i][i]);
+  return `<img src="${src}" style="position:absolute;left:0;top:0;width:${w}px;height:${h}px;transform-origin:0 0;transform:matrix3d(${k[0]},${k[3]},0,${k[6]},${k[1]},${k[4]},0,${k[7]},0,0,1,0,${k[2]},${k[5]},0,1);${css}">`;
+}
+function karte(k, x0, y0, w, h, s, css, oben = 0) {
+  const p = PH[k], rad = p.t * Math.PI / 180;
+  const cx = p.x + x0 * Math.cos(rad) - y0 * Math.sin(rad), cy = p.y + x0 * Math.sin(rad) + y0 * Math.cos(rad);
+  return `<div class="karte" style="width:${Math.round(w * s) + 14}px;height:${Math.round(h * s) + oben + 14}px;${css}"><img src="${Q}${p.f}" style="top:${oben}px;transform:rotate(${-p.t}deg) scale(${s}) translate(${-cx}px,${-cy}px)"></div>`;
+}
+const mitt = (s, css) => `<div class="crop" style="width:${1032 * s}px;height:${183 * s}px;border-radius:${50 * s}px;box-shadow:0 0 0 7px #13243d,16px 18px 0 7px rgba(8,16,30,.6);${css}"><img src="${Q}69_05-mitteilung.png" style="transform:scale(${s}) translate(-178px,-1571px)"></div>`;
+const marke = (top) => `<div class="abs" style="left:0;right:0;top:${top}px;display:flex;align-items:center;justify-content:center;gap:16px"><img src="${Q}AppIcon-1024.png" style="width:84px;height:84px;border-radius:20px"><img src="${Q}wortmarke.png" style="height:64px"></div>
+  <div class="abs" style="left:0;right:0;top:${top + 98}px;text-align:center;font:800 34px/1 'DM Sans'">Die Zahlungs-App für Tattoo-Studios</div>`;
+const schluss = (top, hell) => `
+  <div class="abs lg" style="left:0;right:0;top:${top}px;text-align:center;font-size:92px;color:${hell ? "var(--nacht)" : "var(--creme)"};text-shadow:6px 6px 0 ${hell ? "var(--creme)" : "#000"}">Raten<span style="color:${hell ? "var(--nacht)" : "var(--gold)"}">*</span> für<br>deine Kunden.</div>
+  <div class="abs" style="left:0;right:0;top:${top + 212}px;text-align:center"><span class="knopf">7 Tage kostenlos testen</span></div>
+  <div class="abs" style="left:0;right:0;top:${top + 348}px;text-align:center;font:800 36px/1.2 'DM Sans';color:${hell ? "var(--nacht)" : "var(--creme)"}">Heute 0 €. Danach 49,90 € im Monat inkl. MwSt.,<br>monatlich kündbar. Nur für Unternehmer.</div>
+  <div class="abs" style="left:0;right:0;top:${top + 448}px;text-align:center;font:900 50px/1 'DM Sans';letter-spacing:-.02em;color:${hell ? "var(--nacht)" : "var(--gold)"}">tattoofin.de</div>
+  <div class="fn" style="top:${top + 520}px">${FN}</div>`;
+
+const BILD = {
+  // ---------- V1 Spielwelt ----------
+  "v1-start": ["0,0–3,0 s · Bild bei 1,2 s", `<img class="bg" src="standbilder/v1-weg2.jpg"><div class="dunkel"></div>
+    <div class="abs auftrag s"><small>AUFTRAG</small><b>Rücken-Projekt</b></div>
+    <div class="abs kasse s" style="color:var(--rot)">0 €<small>Kasse</small></div>
+    <div class="abs gross stroke" style="top:490px;color:var(--rot);font-size:104px">AUFTRAG<br>FEHLGESCHLAGEN<small>Er wollte in Raten zahlen.</small></div>
+    <div class="abs banner" style="top:862px"><small>NEU FREIGESCHALTET · FÜR TATTOO-STUDIOS</small><div class="lg z1">Raten* für deine Kunden</div><div class="lg z2">7 Tage kostenlos testen</div></div>
+    <div class="fn" style="top:1166px">${FN}</div>`],
+  "v1-mitte": ["8,2–11,6 s · Bild bei 10,0 s", `<img class="bg" src="standbilder/v1-stechen.jpg"><div class="dunkel"></div>
+    <div class="abs auftrag s"><small>AUFTRAG · VERSUCH 2</small><b>Rücken-Projekt</b></div>
+    <div class="abs kasse s" style="color:var(--gruen)">+1.200 €<small>Kasse · Beispiel</small></div>
+    <div class="abs gross stroke" style="top:450px;color:var(--gruen)">AUFTRAG<br>ERLEDIGT</div>
+    ${mitt(0.93, "left:60px;top:742px;transform:rotate(-2deg)")}
+    <div class="abs" style="left:0;right:0;top:958px;background:rgba(12,20,34,.92);padding:22px 60px 22px;font:800 46px/1.14 'DM Sans';letter-spacing:-.02em;border-top:6px solid var(--gold)">Kunde zahlt in <span style="color:var(--gold)">Raten*</span>.<br>Du bekommst den Betrag auf einmal.</div>
+    <div class="fn" style="top:1112px">${FN}</div>`],
+  "v1-ende": ["11,6–16,5 s · Schlussbild", `<div class="abs" style="left:0;top:700px;width:1080px;height:1910px;transform:scale(1.12);transform-origin:50% 0"><img src="standbilder/v1-marco.jpg" style="position:absolute;left:0;top:0;width:1080px;height:1910px">${viereck(Q + "sim-02-kasse.png", 603, 1311, [[822, 482], [991, 481], [910, 875], [741, 864]], "mix-blend-mode:multiply;border-radius:70px")}</div>
+    <div class="abs" style="left:0;right:0;top:0;height:1100px;background:var(--nacht);border-bottom:8px solid var(--gold)"></div>
+    ${marke(290)}${schluss(470, false)}`],
+  // ---------- V2 Ping ----------
+  "v2-start": ["0,0–2,8 s · Bild bei 1,0 s", `<div class="bg punkte" style="background-color:var(--gold)"></div>
+    <div class="abs" style="left:-860px;top:-560px;width:2800px;height:2800px;background:repeating-conic-gradient(from 4deg,rgba(255,255,255,.26) 0 7deg,transparent 7deg 18deg);-webkit-mask-image:radial-gradient(circle,#000 30%,transparent 68%)"></div>
+    <div class="abs" style="left:-20px;right:-20px;top:276px;background:var(--nacht);padding:24px 70px 12px;transform:rotate(-1.5deg);border-bottom:6px solid var(--creme);border-top:6px solid var(--creme);z-index:20"><div class="lg" style="font-size:58px;color:var(--gold);white-space:nowrap">Tätowierer: Raten* für Kunden</div><div class="lg" style="font-size:58px;white-space:nowrap">7 Tage kostenlos testen</div></div>
+    <div class="abs lg" style="left:60px;top:440px;font-size:210px;color:var(--creme);transform:rotate(-6deg);text-shadow:11px 11px 0 var(--nacht);z-index:12">Ping!</div>
+    ${sperre(800, 900, "left:140px;top:1170px;transform:rotate(2deg);z-index:8")}
+    ${mitt(0.945, "left:52px;top:672px;transform:rotate(-3deg);z-index:22")}
+    <div class="tag" style="right:44px;top:634px;transform:rotate(4deg)">Beispiel</div>
+    <div class="abs lg" style="left:0;right:0;top:894px;text-align:center;font-size:170px;color:var(--nacht);text-shadow:8px 8px 0 var(--creme);z-index:24;white-space:nowrap">+1.200<span class="eur" style="font-size:150px;margin-left:16px;position:relative;top:-12px">€</span></div>
+    <div class="fn" style="top:1068px;z-index:25">${FN}</div>`],
+  "v2-mitte": ["7,9–12,4 s · Bild bei 11,5 s", `<div class="bg punkte" style="background-color:var(--creme)"></div>
+    <div class="abs punkte" style="left:0;top:1262px;width:1080px;height:658px;background-color:var(--gold);clip-path:polygon(0 70px,100% 0,100% 100%,0 100%)"></div>
+    ${phone("zahlung", 760, 700, "left:160px;top:1300px;transform:rotate(3deg)")}
+    <div class="abs lg" style="left:50px;top:284px;font-size:96px;color:var(--nacht)">Raten* per <span style="background:var(--gold);padding:14px 14px 0;display:inline-block;transform:rotate(-2deg);box-shadow:7px 7px 0 var(--nacht)">Link.</span></div>
+    ${[["sim", 30, 1270, 1146, 930, 0.31, "left:44px;top:444px", "Betrag eintippen", 30, 404],
+       ["link", 24, 450, 610, 290, 0.92, "left:462px;top:444px", "Link per WhatsApp", 448, 404],
+       ["zahlung", 42, 562, 975, 570, 0.48, "left:548px;top:824px", "Zahlt in Raten*", 534, 784]]
+      .map((k, i) => karte(k[0], k[1], k[2], k[3], k[4], k[5], k[6], 40) + `<div class="abs lg" style="left:${k[8]}px;top:${k[9]}px;z-index:18;display:flex;align-items:center;gap:12px;background:var(--nacht);color:var(--creme);border-radius:50px;padding:8px 24px 8px 8px;font-size:34px;white-space:nowrap;box-shadow:6px 6px 0 var(--gold)"><span style="width:64px;height:64px;border-radius:50%;background:var(--gold);color:var(--nacht);display:flex;align-items:center;justify-content:center;font-size:46px;padding-top:10px">${i + 1}</span><span style="padding-top:8px">${k[7]}</span></div>`).join("")}
+    <svg class="abs" style="left:418px;top:590px;z-index:9" width="40" height="50" viewBox="0 0 46 56"><path d="M6 6 L36 28 L6 50" fill="none" stroke="#13243d" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="abs lg" style="left:56px;top:900px;font-size:120px;color:var(--nacht);background:var(--gold);padding:30px 26px 6px;transform:rotate(-4deg);box-shadow:9px 9px 0 var(--nacht)">Fertig.</div>
+    <div class="tag" style="left:890px;top:846px;transform:rotate(3deg);z-index:19">Beispiel</div>
+    <div class="fn" style="top:1176px;z-index:25">${FN}</div>`],
+  "v2-ende": ["11,4–16,0 s · Schlussbild", `<div class="bg" style="background-color:var(--gold)"></div>
+    <div class="abs punkte" style="inset:0"></div>
+    ${phone("zahlung", 760, 700, "left:160px;top:1290px;transform:rotate(3deg)")}
+    <div class="abs" style="left:0;right:0;top:0;height:1262px;background:var(--nacht);border-bottom:8px solid var(--creme)"></div>
+    ${marke(290)}${schluss(470, false)}`],
+};
+const [zeit, html] = BILD[`${S}-${B}`];
+b.innerHTML = html + (q.get("zeit") === "0" ? "" : "");
+document.title = zeit;
+</script></body></html>

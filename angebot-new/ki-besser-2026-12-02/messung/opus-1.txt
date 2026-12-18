@@ -1,0 +1,36 @@
+OK   z-manntage: 100 %, brutto 2760.8 | 1. Zeile 10556 ms, fertig 10909 ms
+OK   z-anderthalb: 100 %, brutto 1485.12 | 1. Zeile 4356 ms, fertig 4666 ms
+OK   z-monteure-material: 100 %, brutto 9653.28 | 1. Zeile 4331 ms, fertig 5452 ms
+OK   z-stufen: 100 %, brutto 1585.08 | 1. Zeile 4444 ms, fertig 5659 ms
+OK   z-umzug-transporter: 100 %, brutto 1142.4 | 1. Zeile 4339 ms, fertig 5671 ms
+OK   z-tagessatz: 100 %, brutto 2998.8 | 1. Zeile 4054 ms, fertig 4460 ms
+OK   z-eine-person: 100 %, brutto 304.64 | 1. Zeile 4037 ms, fertig 4345 ms
+OK   z-elektro-kabel: 100 %, brutto 1373.26 | 1. Zeile 4452 ms, fertig 5455 ms
+OK   r1-mulde-komma: 100 %, brutto 837.76 | 1. Zeile 4620 ms, fertig 5827 ms
+OK   r1-geruest-maler: 100 %, brutto 6840.12 | 1. Zeile 3896 ms, fertig 5227 ms
+OK   r1-stundenpreis-und: 100 %, brutto 3541.44 | 1. Zeile 4052 ms, fertig 4408 ms
+OK   r1-woche: 100 %, brutto 5521.6 | 1. Zeile 4229 ms, fertig 4585 ms
+OK   r2-je-kueche: 100 %, brutto 1770.72 | 1. Zeile 4375 ms, fertig 4791 ms
+OK   r2-und-kraefte: 100 %, brutto 971.04 | 1. Zeile 6036 ms, fertig 6793 ms
+OK   r2-tagessatz-pro-mann: 100 %, brutto 904.4 | 1. Zeile 4145 ms, fertig 4152 ms
+OK   pz-befund-pausen: 100 %, brutto 2714.39 | 1. Zeile 4504 ms, fertig 7039 ms
+OK   pz-wort-doppelt: 100 %, brutto 1093.61 | 1. Zeile 3648 ms, fertig 5695 ms
+OK   pz-korrektur-pause: 100 %, brutto 2865.52 | 1. Zeile 4107 ms, fertig 6119 ms
+OK   pz-km-montage: 100 %, brutto 3680.43 | 1. Zeile 4156 ms, fertig 6475 ms
+OK   n-halber-tag-zwei: 100 %, brutto 590.24 | 1. Zeile 4196 ms, fertig 4549 ms
+OK   n-woche-ein-maler: 100 %, brutto 2760.8 | 1. Zeile 3596 ms, fertig 3900 ms
+OK   n-je-zimmer: 100 %, brutto 1656.48 | 1. Zeile 3944 ms, fertig 4295 ms
+OK   n-tagessatz-drei: 100 %, brutto 3712.8 | 1. Zeile 3911 ms, fertig 4147 ms
+OK   n-tag-neun-std: 100 %, brutto 3341.52 | 1. Zeile 4019 ms, fertig 4369 ms | Rückfragen: „Zwei Mann drei Tage“ sind 2 Personen × 3 Tage à 8 Std. = 48 Std. Stimmt die Menge im Angebot?
+OK   n-insgesamt-leute: 100 %, brutto 228.48 | 1. Zeile 4580 ms, fertig 4927 ms
+OK   n-ohne-kraft: 100 %, brutto 1713.6 | 1. Zeile 4311 ms, fertig 5058 ms
+OK   n-laminat-und-zeit: 100 %, brutto 1823.08 | 1. Zeile 3815 ms, fertig 4841 ms
+OK   n-anderthalb-std: 100 %, brutto 121.38 | 1. Zeile 4153 ms, fertig 4381 ms
+OK   n-je-drei-preis: 100 %, brutto 464.1 | 1. Zeile 3558 ms, fertig 3831 ms
+OK   n-meister-gesellen: 100 %, brutto 1585.08 | 1. Zeile 3562 ms, fertig 4895 ms
+OK   n-container-tage: 100 %, brutto 3237.99 | 1. Zeile 3410 ms, fertig 4613 ms
+
+Betrag: richtig 31, sichtbar offen 0, STILL FALSCH 0 | Fälle mit Rückfrage: 1, davon unnötig (Betrag richtig): 1 (n-tag-neun-std)
+Arbeitszeit, Einheiten, Hörfehler (15): 15/15 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 4.3 s, 90 % 6.0 s | fertig Median 5.2 s, 90 % 6.8 s
+  F1 Personen × Zeit (8): 8/8 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 4.3 s, 90 % 10.6 s | fertig Median 5.5 s, 90 % 10.9 s
+Modell: claude-opus-5-5

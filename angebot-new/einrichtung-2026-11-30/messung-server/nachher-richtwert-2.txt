@@ -1,0 +1,53 @@
+OK   z-je-stunden: 100 %, brutto 428.4 | 1. Zeile 7613 ms, fertig 7960 ms
+FEHL z-manntage: 60 %, brutto 345.1 | 1. Zeile 2426 ms, fertig 3280 ms | trockenbau|wand Menge 40: 5; trockenbau|wand Einheit Std.: Tag; Netto 2320: 290; Brutto 2760.8: 345.1 (Steuer 55.10)
+OK   z-ein-mann-stunden: 100 %, brutto 495.04 | 1. Zeile 2252 ms, fertig 2447 ms
+OK   u-f2-gelaender: 100 %, brutto 366.52 | 1. Zeile 2572 ms, fertig 2861 ms
+OK   u-laufende-meter: 100 %, brutto 299.88 | 1. Zeile 2293 ms, fertig 2657 ms
+OK   u-kubik: 100 %, brutto 1570.8 | 1. Zeile 2247 ms, fertig 2416 ms
+OK   u-rinne: 100 %, brutto 1144.78 | 1. Zeile 2467 ms, fertig 2902 ms
+OK   u-zaun-tore: 100 %, brutto 359.98 | 1. Zeile 1916 ms, fertig 2364 ms
+OK   u-teppich: 100 %, brutto 706.86 | 1. Zeile 2667 ms, fertig 2842 ms
+OK   u-bohrung-schlitz: 100 %, brutto 749.7 | 1. Zeile 2439 ms, fertig 2799 ms
+OK   u-schutt: 100 %, brutto 541.45 | 1. Zeile 2059 ms, fertig 2224 ms
+OK   u-rasenkante: 100 %, brutto 600.95 | 1. Zeile 1873 ms, fertig 2331 ms
+OK   w-f3-wann: 100 %, brutto 285.6 | 1. Zeile 1987 ms, fertig 2182 ms
+OK   w-wende: 100 %, brutto 666.4 | 1. Zeile 2103 ms, fertig 2275 ms
+OK   w-fliessen: 100 %, brutto 785.4 | 1. Zeile 2454 ms, fertig 2548 ms
+OK   w-frage-bleibt: 100 %, brutto 261.8 | 1. Zeile 1708 ms, fertig 2077 ms
+OK   w-die-wann: 100 %, brutto 299.88 | 1. Zeile 2326 ms, fertig 2451 ms
+OK   w-wann-fliesen: 100 %, brutto 590.24 | 1. Zeile 1704 ms, fertig 1888 ms
+OK   w-wann-und-decke: 100 %, brutto 803.25 | 1. Zeile 1990 ms, fertig 2467 ms
+FEHL r1-mulde-komma: 79 %, brutto 561.68 | 1. Zeile 2274 ms, fertig 2662 ms | entrümpel Menge 8: 4; Netto 704: 472; Brutto 837.76: 561.68 (Steuer 89.68)
+FEHL r1-geruest-maler: 79 %, brutto 1042.44 | 1. Zeile 2338 ms, fertig 3455 ms | maler Menge 96: 12; Netto 5748: 876; Brutto 6840.12: 1042.44 (Steuer 166.44)
+OK   r1-elektriker-davor: 100 %, brutto 1051.96 | 1. Zeile 2170 ms, fertig 2337 ms
+FEHL r1-stundenpreis-und: 64 %, brutto 442.68 | 1. Zeile 1755 ms, fertig 2609 ms | Rückfragen: Wie viele Stunden sollen für das Streichen der Fassade berechnet werden? | gerüst|fassade Menge 48: 6; 1 Zeile(n) zu viel: Fassade streichen; Netto 2976: 372; Brutto 3541.44: 442.68 (Steuer 70.68)
+FEHL r1-woche: 50 %, brutto 0 | 1. Zeile 1919 ms, fertig 2494 ms | Rückfragen: Welchen Preis soll die Renovierung pro Woche (netto) haben? | wohnung|renov Menge 80: 1; wohnung|renov Preis 58: 0; wohnung|renov Einheit Std.: Woche; Netto 4640: 0; Brutto 5521.6: 0 (Steuer 0.00)
+OK   r1-hecke-davor: 100 %, brutto 247.52 | 1. Zeile 2111 ms, fertig 2283 ms
+OK   r1-frage-nomen: 100 %, brutto 261.8 | 1. Zeile 5525 ms, fertig 5698 ms
+FEHL r2-je-kueche: 70 %, brutto 885.36 | 1. Zeile 2200 ms, fertig 2301 ms | küche|montage Menge 24: 12; Netto 1488: 744; Brutto 1770.72: 885.36 (Steuer 141.36)
+OK   r2-traeger: 100 %, brutto 295.12 | 1. Zeile 2595 ms, fertig 2736 ms
+FEHL r2-und-kraefte: 80 %, brutto 971.04 | 1. Zeile 2340 ms, fertig 3204 ms | leitung Menge 12: 6; 1 Zeile(n) zu viel: Leitungen verlegen – Helfer
+OK   r2-a-neun-stunden: 100 %, brutto 3341.52 | 1. Zeile 2297 ms, fertig 2494 ms
+OK   r2-tagessatz-pro-mann: 100 %, brutto 904.4 | 1. Zeile 2364 ms, fertig 2516 ms
+OK   r2-stundensatz-gesagt: 100 %, brutto 2951.2 | 1. Zeile 2430 ms, fertig 2864 ms
+OK   r2-insgesamt: 100 %, brutto 773.5 | 1. Zeile 2705 ms, fertig 2794 ms
+OK   r2-komma-fuenf: 100 %, brutto 214.2 | 1. Zeile 2354 ms, fertig 2511 ms
+OK   r2-stundenpreis-kein-tagessatz: 100 %, brutto 1180.48 | 1. Zeile 2194 ms, fertig 2388 ms
+OK   r2-frag-die-wann: 100 %, brutto 261.8 | 1. Zeile 2051 ms, fertig 2451 ms
+FEHL pz-befund-pausen: 82 %, brutto 1748.11 | 1. Zeile 2495 ms, fertig 4149 ms | vorarbeit Menge 16: 2; vorarbeit Einheit Std.: Person; Netto 2281: 1469; Brutto 2714.39: 1748.11 (Steuer 279.11)
+OK   pz-absaetze: 100 %, brutto 2474.01 | 1. Zeile 2075 ms, fertig 4146 ms
+OK   pz-dialekt: 100 %, brutto 571.2 | 1. Zeile 2246 ms, fertig 3000 ms
+OK   pz-masse: 100 %, brutto 313.21 | 1. Zeile 2303 ms, fertig 2643 ms
+FEHL pz-wort-doppelt: 82 %, brutto 769.93 | 1. Zeile 2082 ms, fertig 3369 ms | leitung Menge 8: 4; Netto 919: 647; Brutto 1093.61: 769.93 (Steuer 122.93)
+FEHL pz-korrektur-pause: 72 %, brutto 2180.08 | 1. Zeile 2385 ms, fertig 3756 ms | Rückfragen: Zu welchem Preis soll die Montage der Thermostatventile (ein Tag) berechnet werden? | montage Menge 8: 1; montage Preis 72: 0; montage Einheit Std.: Tag; Netto 2408: 1832; Brutto 2865.52: 2180.08 (Steuer 348.08)
+OK   pz-lang-dach: 100 %, brutto 12055.89 | 1. Zeile 2043 ms, fertig 4244 ms
+OK   pz-apple-ziffern: 100 %, brutto 1106.7 | 1. Zeile 2418 ms, fertig 3200 ms
+OK   pz-kurze-abschnitte: 100 %, brutto 571.2 | 1. Zeile 2067 ms, fertig 2256 ms
+FEHL pz-km-montage: 82 %, brutto 3311.53 | 1. Zeile 2048 ms, fertig 3124 ms | montage Menge 10: 5; Netto 3092.8: 2782.8; Brutto 3680.43: 3311.53 (Steuer 528.73)
+
+Arbeitszeit, Einheiten, Hörfehler (36): 29/36 voll richtig, Punkte 94.0 %, Fehler 0 | erste Zeile Median 2.3 s, 90 % 2.7 s | fertig Median 2.5 s, 90 % 3.3 s
+  F1 Personen × Zeit (3): 2/3 voll richtig, Punkte 86.7 %, Fehler 0 | erste Zeile Median 2.4 s, 90 % 7.6 s | fertig Median 3.3 s, 90 % 8.0 s
+  F2 Einheiten (9): 9/9 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 2.3 s, 90 % 2.7 s | fertig Median 2.7 s, 90 % 2.9 s
+  F3 Hörfehler (7): 7/7 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 2.0 s, 90 % 2.5 s | fertig Median 2.3 s, 90 % 2.5 s
+Modell: claude-haiku-5-5
+exit 0

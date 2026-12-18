@@ -1,0 +1,83 @@
+OK   umzug-1: 100 %, brutto 1808.8 | 1. Zeile 7099 ms, fertig 8105 ms
+OK   h-mann-stunden: 100 %, brutto 1082.9 | 1. Zeile 3538 ms, fertig 3950 ms
+OK   z-f1-zwei-mann-tag: 100 %, brutto 1104.32 | 1. Zeile 2634 ms, fertig 2999 ms
+OK   z-drei-gesellen: 100 %, brutto 3427.2 | 1. Zeile 3030 ms, fertig 3254 ms
+OK   z-halber-tag: 100 %, brutto 276.08 | 1. Zeile 3116 ms, fertig 3305 ms
+OK   z-je-stunden: 100 %, brutto 428.4 | 1. Zeile 3352 ms, fertig 3759 ms
+OK   z-manntage: 100 %, brutto 2760.8 | 1. Zeile 2281 ms, fertig 2895 ms
+OK   z-anderthalb: 100 %, brutto 1485.12 | 1. Zeile 2858 ms, fertig 3025 ms
+OK   z-monteure-material: 100 %, brutto 9653.28 | 1. Zeile 2558 ms, fertig 3350 ms
+OK   z-preis-gesagt: 100 %, brutto 1047.2 | 1. Zeile 2572 ms, fertig 2740 ms
+OK   z-stufen: 100 %, brutto 1585.08 | 1. Zeile 2882 ms, fertig 3446 ms
+OK   z-umzug-transporter: 100 %, brutto 1142.4 | 1. Zeile 3282 ms, fertig 4124 ms
+OK   z-zwei-tage: 100 %, brutto 2208.64 | 1. Zeile 2857 ms, fertig 3204 ms
+OK   z-tagessatz: 100 %, brutto 2998.8 | 1. Zeile 3149 ms, fertig 3323 ms
+OK   z-eine-person: 100 %, brutto 304.64 | 1. Zeile 2514 ms, fertig 2701 ms
+FEHL z-elektro-kabel: 93 %, brutto 1373.26 | 1. Zeile 3349 ms, fertig 4013 ms | kabel Einheit lfm: m
+FEHL z-insgesamt: 70 %, brutto 1656.48 | 1. Zeile 2567 ms, fertig 2733 ms | Rückfragen: „Zwei Mann, Abbrucharbeiten, insgesamt zwölf Stunden“ sind 2 Personen, insgesamt 12 Std.. Stimmt die Menge im Angebot? | abbruch Menge 12: 24; Netto 696: 1392; Brutto 828.24: 1656.48 (Steuer 264.48)
+OK   z-ein-mann-stunden: 100 %, brutto 495.04 | 1. Zeile 2327 ms, fertig 2478 ms
+OK   u-f2-gelaender: 100 %, brutto 366.52 | 1. Zeile 2983 ms, fertig 3413 ms
+OK   u-laufende-meter: 100 %, brutto 299.88 | 1. Zeile 2967 ms, fertig 3161 ms
+OK   u-kubik: 100 %, brutto 1570.8 | 1. Zeile 2592 ms, fertig 2670 ms
+OK   u-rinne: 100 %, brutto 1144.78 | 1. Zeile 2855 ms, fertig 3234 ms
+OK   u-zaun-tore: 100 %, brutto 359.98 | 1. Zeile 3146 ms, fertig 3629 ms
+OK   u-teppich: 100 %, brutto 706.86 | 1. Zeile 3061 ms, fertig 3258 ms
+OK   u-bohrung-schlitz: 100 %, brutto 749.7 | 1. Zeile 2323 ms, fertig 2699 ms
+OK   u-schutt: 100 %, brutto 541.45 | 1. Zeile 2650 ms, fertig 2720 ms
+OK   u-rasenkante: 100 %, brutto 600.95 | 1. Zeile 2235 ms, fertig 2617 ms
+OK   w-f3-wann: 100 %, brutto 285.6 | 1. Zeile 2474 ms, fertig 2648 ms
+OK   w-wende: 100 %, brutto 666.4 | 1. Zeile 2317 ms, fertig 2513 ms
+OK   w-fliessen: 100 %, brutto 785.4 | 1. Zeile 2864 ms, fertig 3060 ms
+OK   w-frage-bleibt: 100 %, brutto 261.8 | 1. Zeile 2506 ms, fertig 2573 ms
+OK   w-die-wann: 100 %, brutto 299.88 | 1. Zeile 2378 ms, fertig 2550 ms
+OK   w-wann-fliesen: 100 %, brutto 590.24 | 1. Zeile 3201 ms, fertig 3318 ms
+OK   w-wann-und-decke: 100 %, brutto 803.25 | 1. Zeile 2013 ms, fertig 2442 ms
+OK   r1-mulde-komma: 100 %, brutto 837.76 | 1. Zeile 3059 ms, fertig 3542 ms
+OK   r1-geruest-maler: 100 %, brutto 6840.12 | 1. Zeile 3044 ms, fertig 3739 ms
+OK   r1-elektriker-davor: 100 %, brutto 1051.96 | 1. Zeile 2431 ms, fertig 2707 ms
+FEHL r1-stundenpreis-und: 73 %, brutto 3541.44 | 1. Zeile 3199 ms, fertig 3969 ms | Rückfragen: „Drei Mann zwei Tage“ (48 Std.) steht in mehreren Zeilen. Gilt die Zeit für alles zusammen? / Wie groß ist die Fassadenfläche in m²? | gerüst|fassade Preis 62: 0; 1 Zeile(n) zu viel: Fassade streichen; gerüst|fassade Preisquelle gesagt: fehlt
+OK   r1-woche: 100 %, brutto 5521.6 | 1. Zeile 2160 ms, fertig 2876 ms
+OK   r1-hecke-davor: 100 %, brutto 247.52 | 1. Zeile 2999 ms, fertig 3071 ms
+OK   r1-frage-nomen: 100 %, brutto 261.8 | 1. Zeile 2262 ms, fertig 2527 ms
+OK   r2-je-kueche: 100 %, brutto 1770.72 | 1. Zeile 3002 ms, fertig 3203 ms
+OK   r2-traeger: 100 %, brutto 295.12 | 1. Zeile 2788 ms, fertig 3132 ms
+FEHL r2-und-kraefte: 80 %, brutto 971.04 | 1. Zeile 3348 ms, fertig 4370 ms | leitung Menge 12: 6; 1 Zeile(n) zu viel: Leitungen verlegen – Helfer
+OK   r2-a-neun-stunden: 100 %, brutto 3341.52 | 1. Zeile 2325 ms, fertig 2501 ms
+OK   r2-tagessatz-pro-mann: 100 %, brutto 904.4 | 1. Zeile 2342 ms, fertig 2430 ms
+OK   r2-stundensatz-gesagt: 100 %, brutto 2951.2 | 1. Zeile 2180 ms, fertig 2807 ms
+OK   r2-insgesamt: 100 %, brutto 773.5 | 1. Zeile 3250 ms, fertig 3382 ms
+OK   r2-komma-fuenf: 100 %, brutto 214.2 | 1. Zeile 2432 ms, fertig 2520 ms
+OK   r2-heizkoerper-stueck: 100 %, brutto 892.5 | 1. Zeile 2255 ms, fertig 2432 ms
+OK   r2-stundenpreis-kein-tagessatz: 100 %, brutto 1180.48 | 1. Zeile 3136 ms, fertig 3332 ms
+OK   r2-frag-die-wann: 100 %, brutto 261.8 | 1. Zeile 2017 ms, fertig 2408 ms
+OK   pz-befund-pausen: 100 %, brutto 2714.39 | 1. Zeile 3173 ms, fertig 4302 ms
+OK   pz-absaetze: 100 %, brutto 2474.01 | 1. Zeile 2412 ms, fertig 4661 ms
+OK   pz-dialekt: 100 %, brutto 571.2 | 1. Zeile 2926 ms, fertig 3656 ms
+OK   pz-masse: 100 %, brutto 313.21 | 1. Zeile 3230 ms, fertig 3673 ms
+OK   pz-wort-doppelt: 100 %, brutto 1093.61 | 1. Zeile 2257 ms, fertig 3098 ms
+OK   pz-korrektur-pause: 100 %, brutto 2865.52 | 1. Zeile 2802 ms, fertig 3577 ms
+OK   pz-lang-dach: 100 %, brutto 12055.89 | 1. Zeile 3074 ms, fertig 5483 ms
+OK   pz-apple-ziffern: 100 %, brutto 1106.7 | 1. Zeile 2981 ms, fertig 4388 ms
+OK   pz-kurze-abschnitte: 100 %, brutto 571.2 | 1. Zeile 2993 ms, fertig 3154 ms
+OK   pz-km-montage: 100 %, brutto 3680.43 | 1. Zeile 2575 ms, fertig 3437 ms
+OK   n-halber-tag-zwei: 100 %, brutto 590.24 | 1. Zeile 2412 ms, fertig 2684 ms
+OK   n-woche-ein-maler: 100 %, brutto 2760.8 | 1. Zeile 3150 ms, fertig 3695 ms
+OK   n-je-zimmer: 100 %, brutto 1656.48 | 1. Zeile 3210 ms, fertig 3842 ms
+OK   n-tagessatz-drei: 100 %, brutto 3712.8 | 1. Zeile 2356 ms, fertig 2529 ms
+OK   n-tag-neun-std: 100 %, brutto 3341.52 | 1. Zeile 2588 ms, fertig 2782 ms
+FEHL n-insgesamt-leute: 70 %, brutto 456.96 | 1. Zeile 3081 ms, fertig 3128 ms | Rückfragen: „Zwei Leute, Fenster putzen, insgesamt sechs Stunden“ sind 2 Personen, insgesamt 6 Std.. Stimmt die Menge im Angebot? | fenster Menge 6: 12; Netto 192: 384; Brutto 228.48: 456.96 (Steuer 72.96)
+OK   n-ohne-kraft: 100 %, brutto 1713.6 | 1. Zeile 2490 ms, fertig 2847 ms
+OK   n-laminat-und-zeit: 100 %, brutto 1823.08 | 1. Zeile 3072 ms, fertig 3556 ms
+OK   n-anderthalb-std: 100 %, brutto 121.38 | 1. Zeile 3464 ms, fertig 3562 ms
+OK   n-je-drei-preis: 100 %, brutto 464.1 | 1. Zeile 2943 ms, fertig 3123 ms
+OK   n-meister-gesellen: 100 %, brutto 1585.08 | 1. Zeile 2445 ms, fertig 3059 ms
+OK   n-container-tage: 100 %, brutto 3237.99 | 1. Zeile 2318 ms, fertig 3009 ms
+
+Betrag: richtig 71, sichtbar offen 2, STILL FALSCH 0 | Fälle mit Rückfrage: 3, davon unnötig (Betrag richtig): 1 (r1-stundenpreis-und)
+Prüfstand (1): 1/1 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 7.1 s, 90 % 7.1 s | fertig Median 8.1 s, 90 % 8.1 s
+Eigene schwere Fälle (1): 1/1 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 3.5 s, 90 % 3.5 s | fertig Median 4.0 s, 90 % 4.0 s
+Arbeitszeit, Einheiten, Hörfehler (50): 46/50 voll richtig, Punkte 98.4 %, Fehler 0 | erste Zeile Median 2.6 s, 90 % 3.2 s | fertig Median 3.0 s, 90 % 3.7 s
+  F1 Personen × Zeit (16): 14/16 voll richtig, Punkte 97.7 %, Fehler 0 | erste Zeile Median 2.9 s, 90 % 3.3 s | fertig Median 3.2 s, 90 % 4.0 s
+  F2 Einheiten (9): 9/9 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 2.9 s, 90 % 3.1 s | fertig Median 3.2 s, 90 % 3.6 s
+  F3 Hörfehler (7): 7/7 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 2.5 s, 90 % 3.2 s | fertig Median 2.6 s, 90 % 3.3 s
+Modell: claude-haiku-5-5

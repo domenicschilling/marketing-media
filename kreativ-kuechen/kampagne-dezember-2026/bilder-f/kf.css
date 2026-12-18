@@ -1,0 +1,22 @@
+/* FS Kreativ Küchen · Bilder zu den Felix-Videos (08.12.2026)
+   Basis boom.css (DS2), Hausschrift Fraunces + Inter wie auf angebot.kuechen-oberhaid.de.
+   Schriften, Logos und Küchen-Visualisierungen direkt aus landingpages/kreativ-kuechen (versioniert).
+   Regel 08.12.2026: keine Fotos/Standbilder von Felix in Bildern (fotos/ wird nicht mehr verwendet). */
+@font-face { font-family: "Fraunces"; font-weight: 100 900; font-style: normal; font-display: block; src: url(../../../../landingpages/kreativ-kuechen/fonts/fraunces-normal-var.woff2) format("woff2"); }
+@font-face { font-family: "Fraunces"; font-weight: 100 900; font-style: italic; font-display: block; src: url(../../../../landingpages/kreativ-kuechen/fonts/fraunces-italic-var.woff2) format("woff2"); }
+:root {
+  --grund: #151617; --tinte: #F6F3EE; --marke: #C9A06A; --signal: #F2B544; --auf-signal: #151617;
+  --knopf: #F2B544; --auf-knopf: #151617; --rot: #E3342B; --gruen: #2FB36B; --kalk: #F6F3EE; --eiche: #8C5E33;
+  --hf: "Fraunces", serif; --hw: 800; --hb: 100%; --bf: "Inter", sans-serif;
+}
+.zeile { font-variation-settings: "opsz" 144, "SOFT" 30; letter-spacing: -.025em; line-height: .95; }
+.zeile em { font-style: italic; color: var(--signal); font-weight: 700; }
+.logo-bild { position: absolute; height: 52px; }
+.viz { position: absolute; font: 600 22px/1 var(--bf); color: #fff; background: rgba(0,0,0,.55); padding: 7px 11px; border-radius: 7px; }
+.knopf { font: 800 39px/1 var(--bf); white-space: nowrap; border-radius: 22px; box-shadow: 0 10px 0 rgba(0,0,0,.35); padding: 32px 34px; }
+.knopf small { display: block; font: 600 26px/1.2 var(--bf); opacity: .75; margin-top: 8px; }
+.unterzeile { position: absolute; font: 600 40px/1.25 var(--bf); color: var(--tinte); }
+.unterzeile b { color: var(--signal); font-weight: 800; }
+.ort { position: absolute; font: 600 24px/1.2 var(--bf); color: rgba(246,243,238,.8); letter-spacing: .02em; }
+.pflicht { font-size: 22px; }
+.foto-echt { position: absolute; font: 600 22px/1 var(--bf); color: #fff; background: rgba(0,0,0,.5); padding: 7px 11px; border-radius: 7px; }
