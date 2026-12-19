@@ -583,7 +583,7 @@
         box.querySelectorAll("[data-wv]").forEach(function (x) { var an = x === b; x.className = "btn small " + (an ? "dark" : "ghost"); x.setAttribute("aria-selected", an); });
         var film = $("wv-film"), v = film.querySelector("video");
         film.className = "sg-film " + (format === "reel" ? "hoch" : "wv-feed");
-        v.poster = "/media/studio-video/" + (format === "reel" ? "cover.jpg" : "cover-feed.jpg");
+        v.poster = "/media/studio-video/" + (format === "reel" ? "cover.webp" : "cover-feed.webp");
         v.querySelector("source").src = "/media/studio-video/" + format + ".mp4";
         v.load();
       };

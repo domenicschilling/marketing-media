@@ -133,11 +133,6 @@
 
 # Caching
 [[headers]]
-  for = "/assets/fonts/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-    Access-Control-Allow-Origin = "*"
-[[headers]]
   for = "/css/fonts-stripe.css"
   [headers.values]
     Access-Control-Allow-Origin = "*"
@@ -153,6 +148,22 @@
   for = "/js/*"
   [headers.values]
     Cache-Control = "public, max-age=3600, must-revalidate"
+# Tempo 19.12.2026: Die Regel für Schriften stand vor "/assets/*" und wurde von dieser überschrieben (live kam max-age=604800).
+# Bei Netlify gewinnt die spätere Regel, darum stehen die Jahres-Caches jetzt hier hinter "/assets/*".
+[[headers]]
+  for = "/assets/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+    Access-Control-Allow-Origin = "*"
+[[headers]]
+  for = "/assets/start/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+# Bild-Varianten aus dev/bilder-tempo.py: Prüfsumme im Dateinamen, ändern sich nie
+[[headers]]
+  for = "/assets/opt/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
 
 # Vorschau-Adresse und www auf die Hauptdomain (doppelte Inhalte vermeiden)
 [[redirects]]

@@ -1,0 +1,163 @@
+{
+ "/assets/start/kampagne/app-lena-offen.webp": {
+  "avif": [
+   [
+    "/assets/opt/app-lena-offen-480.7948b825.avif",
+    480
+   ],
+   [
+    "/assets/opt/app-lena-offen-600.7948b825.avif",
+    600
+   ]
+  ],
+  "webp": [
+   [
+    "/assets/opt/app-lena-offen-480.7948b825.webp",
+    480
+   ],
+   [
+    "/assets/start/kampagne/app-lena-offen.webp",
+    600
+   ]
+  ],
+  "sizes": "(min-width: 1000px) 345px, 68vw"
+ },
+ "/assets/start/kampagne/app-zahlungen.webp": {
+  "avif": [
+   [
+    "/assets/opt/app-zahlungen-480.03f89774.avif",
+    480
+   ],
+   [
+    "/assets/opt/app-zahlungen-600.03f89774.avif",
+    600
+   ]
+  ],
+  "webp": [
+   [
+    "/assets/opt/app-zahlungen-480.03f89774.webp",
+    480
+   ],
+   [
+    "/assets/start/kampagne/app-zahlungen.webp",
+    600
+   ]
+  ],
+  "sizes": "(min-width: 1000px) 345px, 68vw"
+ },
+ "/assets/start/kampagne/app-mitteilung.webp": {
+  "avif": [
+   [
+    "/assets/opt/app-mitteilung-480.a4e6ccbd.avif",
+    480
+   ],
+   [
+    "/assets/opt/app-mitteilung-600.a4e6ccbd.avif",
+    600
+   ]
+  ],
+  "webp": [
+   [
+    "/assets/opt/app-mitteilung-480.a4e6ccbd.webp",
+    480
+   ],
+   [
+    "/assets/start/kampagne/app-mitteilung.webp",
+    600
+   ]
+  ],
+  "sizes": "(min-width: 1000px) 345px, 68vw"
+ },
+ "/assets/start/zahlungslink-whatsapp.webp": {
+  "avif": [
+   [
+    "/assets/opt/zahlungslink-whatsapp-480.87325098.avif",
+    480
+   ],
+   [
+    "/assets/opt/zahlungslink-whatsapp-592.87325098.avif",
+    592
+   ]
+  ],
+  "webp": [
+   [
+    "/assets/opt/zahlungslink-whatsapp-480.87325098.webp",
+    480
+   ],
+   [
+    "/assets/start/zahlungslink-whatsapp.webp",
+    592
+   ]
+  ],
+  "sizes": "(min-width: 1000px) 345px, 68vw"
+ },
+ "/assets/start/handy-kunde.webp": {
+  "avif": [
+   [
+    "/assets/opt/handy-kunde-480.3b5536d4.avif",
+    480
+   ],
+   [
+    "/assets/opt/handy-kunde-600.3b5536d4.avif",
+    600
+   ]
+  ],
+  "webp": [
+   [
+    "/assets/opt/handy-kunde-480.3b5536d4.webp",
+    480
+   ],
+   [
+    "/assets/start/handy-kunde.webp",
+    600
+   ]
+  ],
+  "sizes": "(min-width: 1000px) 345px, 68vw"
+ },
+ "/assets/start/figur.webp": {
+  "avif": [
+   [
+    "/assets/opt/figur-240.bf5fda9d.avif",
+    240
+   ],
+   [
+    "/assets/opt/figur-400.bf5fda9d.avif",
+    400
+   ]
+  ],
+  "webp": [
+   [
+    "/assets/opt/figur-240.bf5fda9d.webp",
+    240
+   ],
+   [
+    "/assets/start/figur.webp",
+    400
+   ]
+  ],
+  "sizes": "(min-width: 1000px) 260px, 160px"
+ },
+ "/media/studio-video/cover.jpg": {
+  "avif": [
+   [
+    "/assets/opt/cover-360.8597f114.avif",
+    360
+   ],
+   [
+    "/assets/opt/cover-720.8597f114.avif",
+    720
+   ]
+  ],
+  "webp": [
+   [
+    "/assets/opt/cover-360.8597f114.webp",
+    360
+   ],
+   [
+    "/assets/opt/cover-720.8597f114.webp",
+    720
+   ]
+  ],
+  "sizes": "(min-width: 700px) 240px, 45vw"
+ }
+}

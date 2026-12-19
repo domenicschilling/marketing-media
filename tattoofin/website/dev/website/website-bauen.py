@@ -608,3 +608,6 @@ SITEMAP = [("/", "1.0"), ("/funktionen/", "0.9"), ("/funktionen/anzahlung/", "0.
                                   + "".join(f"  <url><loc>{LIVE}{u}</loc><lastmod>{HEUTE}</lastmod><priority>{pr}</priority></url>\n" for u, pr in SITEMAP)
                                   + "</urlset>\n", encoding="utf-8")
 print("gebaut:", len(GEBAUT), "Seiten +", "Startseite, /studios, sitemap.xml")
+
+# ---------------------------------------------------------------- Bilder: AVIF/WebP + srcset (Tempo 19.12.2026, dev/bilder-tempo.py)
+subprocess.run([sys.executable, str(ROOT / "dev" / "bilder-tempo.py")], check=True)

@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Tattoofin">
 <!-- ?v= bei jeder Änderung an CSS/JS hochzählen: sonst zeigt der Service Worker (sw.js) Studios beim ersten Öffnen die alte Fassung -->
-<link rel="stylesheet" href="/css/site.css?v=20261111a"><link rel="stylesheet" href="/css/app.css?v=20261210a"><link rel="stylesheet" href="/css/so-gehts.css?v=20261111a"><link rel="stylesheet" href="/css/studio-b.css?v=20261217b">
+<link rel="preload" href="/assets/fonts/LuckiestGuy.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/css/site.css?v=20261111a"><link rel="stylesheet" href="/css/app.css?v=20261210a"><link rel="stylesheet" href="/css/so-gehts.css?v=20261111a"><link rel="stylesheet" href="/css/studio-b.css?v=20261217b">
 </head><body class="app studio-b">
 <!-- Gestaltung B wie die iPhone-App 1.2 (10.12.2026): gelber Kopf mit Titel, Konto-Knopf oben rechts (dort auch der Studio-Wechsel), weißes Blatt -->
 <header class="app-top b-kopf" id="kopf"><div class="b-kopf-innen">
@@ -61,7 +61,7 @@
     <a class="big-cta" href="#link"><span class="plus">+</span><span>Zahlungslink erstellen<small>Betrag eintragen, per WhatsApp schicken</small></span></a>
     <a class="big-cta gs-cta" href="#gutschein"><span class="plus">🎁</span><span>Gutschein verkaufen<small>Wertgutschein mit Code, kommt per E-Mail als PDF</small></span></a>
     <a class="werbung-cta" id="werbung-cta" href="#werbung" data-klarna-dauer>
-      <img src="/media/studio-video/cover.jpg" alt="" width="1080" height="1920" loading="lazy">
+      <picture data-opt style="display:contents"><source type="image/avif" srcset="/assets/opt/cover-360.8597f114.avif 360w, /assets/opt/cover-720.8597f114.avif 720w" sizes="(min-width: 700px) 240px, 45vw"><source type="image/webp" srcset="/assets/opt/cover-360.8597f114.webp 360w, /assets/opt/cover-720.8597f114.webp 720w" sizes="(min-width: 700px) 240px, 45vw"><img src="/media/studio-video/cover.jpg" alt="" width="1080" height="1920" loading="lazy"></picture>
       <span class="wc-text"><span class="neu-badge hidden" id="wv-neu">Neu</span><b>Werbung für dein Studio</b><small>Fertiges Video und 5 Beiträge für Instagram: Zeig deinen Kunden, dass sie bei dir ganz einfach per Handy bezahlen können, auch mit Klarna.</small><span class="wc-knopf">Video &amp; Beiträge ansehen</span></span>
     </a>
     <!-- iPhone-App: seit 18.11.2026 im App Store, Link auf Website und Dashboard seit 23.11.2026 (Domenic) -->
@@ -196,7 +196,7 @@
         <button class="btn small dark" data-wv="reel" role="tab" aria-selected="true">Reel / Story (9:16)</button>
         <button class="btn small ghost" data-wv="feed" role="tab" aria-selected="false">Beitrag (4:5)</button>
       </div>
-      <div class="sg-film hoch" id="wv-film"><video controls playsinline preload="none" width="1080" height="1920" poster="/media/studio-video/cover.jpg" aria-label="Werbevideo: Bei uns ganz bequem übers Handy bezahlen"><source src="/media/studio-video/reel.mp4" type="video/mp4"></video></div>
+      <div class="sg-film hoch" id="wv-film"><video controls playsinline preload="none" width="1080" height="1920" poster="/media/studio-video/cover.webp" aria-label="Werbevideo: Bei uns ganz bequem übers Handy bezahlen"><source src="/media/studio-video/reel.mp4" type="video/mp4"></video></div>
       <div class="row-a"><button class="btn gold small" id="wv-speichern">Video speichern</button><button class="btn ghost small" id="wv-text-an">Text zum Posten</button></div>
       <div class="hidden" id="wv-text"><pre class="caption" id="wv-caption"></pre><div class="row-a"><button class="btn dark small" id="wv-kopieren">Text kopieren</button></div></div>
       <p class="klein muted fussnote">*Raten über Klarna, nach deren Bonitätsprüfung. Vertragspartner der Raten ist Klarna, nicht Tattoofin. <strong>Achtung! Kreditaufnahme kostet Geld.</strong></p>
@@ -303,5 +303,5 @@
 <script src="/js/app-kit.js?v=20261114a"></script>
 <script src="/js/qr-bild.js?v=20261115a"></script>
 <script src="/js/so-gehts.js?v=20261114b"></script>
-<script src="/js/app.js?v=20261217b"></script>
+<script src="/js/app.js?v=20261219a"></script>
 </body></html>
