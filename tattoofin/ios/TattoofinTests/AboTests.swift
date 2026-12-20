@@ -1,6 +1,7 @@
 import Foundation
 import StoreKit
 import StoreKitTest
+import UIKit
 import Testing
 @testable import Tattoofin
 
@@ -32,6 +33,15 @@ struct AboStoreKitTests {
             if case .verified(let tx) = r, tx.productID == id { liste.append(tx) }
         }
         return liste
+    }
+
+    /// Kauf mit Szene wie in der App (@Environment(\.purchase)): Auf dem iPad wartet purchase(options:) ohne Szene endlos
+    /// (Probe 20.12.2026, App 1.3); auf dem iPhone gehen beide Wege.
+    private func kaufen(_ p: Product, _ uuid: UUID) async throws -> Product.PurchaseResult {
+        if let szene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            return try await p.purchase(confirmIn: szene, options: [.appAccountToken(uuid)])
+        }
+        return try await p.purchase(options: [.appAccountToken(uuid)])
     }
 
     /// Nutzdaten eines JWS (Teil 2, base64url)
@@ -67,7 +77,7 @@ struct AboStoreKitTests {
         let s = try sitzung()
         let p = try await produkt()
         let uuid = UUID()
-        let r = try await p.purchase(options: [.appAccountToken(uuid)])
+        let r = try await kaufen(p, uuid)
         guard case .success(let v) = r, case .verified(let tx) = v else {
             Issue.record("Kauf nicht bestätigt: \(r)")
             return
@@ -115,7 +125,7 @@ struct AboStoreKitTests {
                                                  akzeptiert: Bestaetigungen(vertrag: true, avv: true, unternehmer: true, kmu: true)))
         let uuid = try #require(UUID(uuidString: r.appAccountToken))
         let p = try await produkt()
-        let kauf = try await p.purchase(options: [.appAccountToken(uuid)])
+        let kauf = try await kaufen(p, uuid)
         guard case .success(let v) = kauf, case .verified(let tx) = v else {
             Issue.record("Kauf nicht bestätigt")
             return

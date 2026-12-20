@@ -103,6 +103,10 @@ final class DSRundgangUITests: XCTestCase {
         //    trotzdem „teilweise nicht änderbar“. VoiceOver liest sie nicht einzeln, sondern die ganze Woche („Woche: Mo 0 Euro, …“).
         let tage = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So", "M", "D", "F", "S"]
         if b.auditType == .dynamicType, tage.contains(e.label), e.frame.height > 20 { return true }
+        // 7) Initialen im grauen Kreis vor Listenzeilen („LB“, „GB“): reine Zierde, für VoiceOver ausgeblendet (accessibilityHidden),
+        //    feste Größe im festen Kreis; der Name daneben wächst mit. Auf dem iPad (1.3) erstmals gemessen, weil die Zeilen dort
+        //    bei großer Schrift über der Reiterleiste liegen; am iPhone liegen sie darunter (gleicher Baustein seit 1.2).
+        if b.auditType == .dynamicType, e.label.count <= 2, e.label == e.label.uppercased(), e.label.allSatisfy(\.isLetter) { return true }
         // 3) Suchfeld „Kunde suchen“ ist das System-Suchfeld (.searchable, UIKit). Größe und Platzhalterfarbe bestimmt iOS.
         if e.elementType == .searchField { return true }
         // 5) Kennzahl-Kacheln in Zahlungen (Kennung „kpi-kachel“): Das Audit meldet dort in jeder Lage „Kontrast“, auch mit

@@ -69,12 +69,14 @@ final class GutscheinSucheUITests: XCTestCase {
         // Detail mit Titel und Zurück-Knopf (1.2: gelbe Seite ohne Navigationsleiste)
         let titel = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Gutschein")).firstMatch
         XCTAssertTrue(titel.waitForExistence(timeout: 10), "Detail ohne Titel „Gutschein“")
+        // iPad (1.3): Liste links, Detail rechts in der ersten Ebene, darum dort kein Zurück-Knopf
+        let zweispaltig = UIDevice.current.userInterfaceIdiom == .pad
         let zurueck = app.buttons["knopf.zurueck"].firstMatch
-        XCTAssertTrue(zurueck.exists, "Detail ohne Zurück-Knopf")
+        XCTAssertEqual(zurueck.exists, !zweispaltig, zweispaltig ? "Detail neben der Liste mit Zurück-Knopf" : "Detail ohne Zurück-Knopf")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Code " + code.map(String.init).joined(separator: " "))).firstMatch.exists,
                       "Detail zeigt nicht den gesuchten Gutschein \(code)")
         foto("03-detail-nach-code-suche")
-        zurueck.tap()
+        if !zweispaltig { zurueck.tap() }
         XCTAssertTrue(verkaufen.waitForExistence(timeout: 5), "Zurück zur Liste klappt nicht")
 
         // Seite „Gutschein verkaufen“: kurzer Titel, Zurück (1.2: eigene Seite statt Blatt mit „Abbrechen“)

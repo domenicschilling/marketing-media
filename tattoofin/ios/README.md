@@ -83,6 +83,10 @@ Abo-Bildschirm (`AboView`, Preis nur `product.displayPrice`, Kleingedrucktes nac
   (leere Produktliste). Deshalb startet `AppDelegate` den `Transaction.updates`-Beobachter nicht, wenn `XCTestConfigurationFilePath` gesetzt ist.
 - `expireSubscription` ändert die Sitzung sofort, `Transaction.currentEntitlements` im selben Prozess bleibt aber zwischengespeichert → der Test prüft die Sitzung.
 - `xcrun simctl launch` nutzt die StoreKit-Datei des Schemas nicht.
+- Probe 20.12.2026 (Xcode 27.2, iPhone und iPad gleich): Der **erste** Testkauf nach `xcrun simctl erase` greift nicht auf die
+  Testsitzung, sondern fragt „Bei Apple Account anmelden“ und hängt. Ab dem nächsten Testprozess klappt er. Für einen ganzen Lauf auf
+  frisch gelöschtem Simulator darum vorher einmal `-only-testing:TattoofinTests/AboStoreKitTests` starten und abbrechen.
+- Gehostete Kauf-Tests kaufen mit Szene (`purchase(confirmIn:options:)`) wie die App über `@Environment(\.purchase)`.
 
 ```sh
 cd tattoofin/website && PORT=8899 STRIPE_MOCK_PORT=12199 NODE_PATH=$PWD/node_modules node dev/app-lokal.mjs   # eigener Port, stört 8888 nicht

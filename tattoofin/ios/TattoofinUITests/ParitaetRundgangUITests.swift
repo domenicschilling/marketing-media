@@ -133,7 +133,10 @@ final class ParitaetRundgangUITests: XCTestCase {
 
     private func teilenZu(_ app: XCUIApplication) {
         let zu = app.buttons["Schließen"].firstMatch
-        if zu.exists && zu.isHittable { zu.tap() } else { app.otherElements["ActivityListView"].swipeDown(velocity: .fast) }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            // iPad (1.3): Teilen als Popover am Knopf, schließt beim Tippen daneben
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+        } else if zu.exists && zu.isHittable { zu.tap() } else { app.otherElements["ActivityListView"].swipeDown(velocity: .fast) }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.otherElements["ActivityListView"])
         waitForExpectations(timeout: 10)
         Thread.sleep(forTimeInterval: 1)

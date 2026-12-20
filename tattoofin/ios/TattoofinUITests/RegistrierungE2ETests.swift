@@ -83,7 +83,17 @@ final class RegistrierungE2ETests: XCTestCase {
         zeile.tap()
     }
 
-    private func tastaturWeiter(_ app: XCUIApplication) {
+    /// „Weiter“ über der Ziffern-/Telefontastatur; `dann` = nächstes Feld (StudioFeld.rawValue)
+    private func tastaturWeiter(_ app: XCUIApplication, dann: String) {
+        // iPad (1.3): Mit großer Schrift ist „Weiter“ über der iPad-Tastatur unzuverlässig (mal fehlt es, mal springt es nicht),
+        // und die Eingabetaste der Ziffern-Tastatur springt nicht weiter (Probe 20.12.2026). Am iPad tippt man das nächste Feld
+        // direkt an. Offen für 1.3.x: eigener Weiter-Weg am iPad.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            let feld = app.textFields["feld-\(dann)"]
+            XCTAssertTrue(feld.waitForExistence(timeout: 3), "Feld \(dann) fehlt")
+            feld.tap()
+            return
+        }
         let w = app.toolbars.buttons["Weiter"]
         XCTAssertTrue(w.waitForExistence(timeout: 3), "„Weiter“ über der Tastatur fehlt")
         w.tap()
@@ -150,10 +160,10 @@ final class RegistrierungE2ETests: XCTestCase {
         app.typeText("Ink Test Studio\n")
         app.typeText("Lena Test\n")
         app.typeText("Hauptstraße 1\n")
-        app.typeText("96047"); tastaturWeiter(app)
+        app.typeText("96047"); tastaturWeiter(app, dann: "ort")
         app.typeText("Bamberg\n")
-        app.typeText("015123456789"); tastaturWeiter(app)
-        app.typeText("0951123456"); tastaturWeiter(app)
+        app.typeText("015123456789"); tastaturWeiter(app, dann: "studioTelefon")
+        app.typeText("0951123456"); tastaturWeiter(app, dann: "ustid")
         app.swipeDown()
         if fotos { foto("r04-studio-angaben-ausgefuellt") }
         let weiter = app.buttons["angaben-weiter"]

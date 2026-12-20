@@ -113,7 +113,10 @@ final class StudioMehrUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 2)   // Teilen-Menü fertig eingeblendet
             foto("b02-nachweis-teilen")
             let zu = app.buttons["Schließen"].firstMatch
-            if zu.exists && zu.isHittable { zu.tap() } else { app.otherElements["ActivityListView"].swipeDown(velocity: .fast) }
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                // iPad (1.3): Teilen als Popover am Knopf, schließt beim Tippen daneben
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5)).tap()
+            } else if zu.exists && zu.isHittable { zu.tap() } else { app.otherElements["ActivityListView"].swipeDown(velocity: .fast) }
             let weg = NSPredicate(format: "exists == false")
             expectation(for: weg, evaluatedWith: app.otherElements["ActivityListView"])
             waitForExpectations(timeout: 10)
