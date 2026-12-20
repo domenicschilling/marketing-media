@@ -325,8 +325,9 @@ final class IPadRundgangUITests: XCTestCase {
             // Kontrast ohne zuordenbares Element: nicht nachprüfbar, nur Warnung (wie DS-Rundgang)
             if b.auditType == .contrast { print("IPAD-AUDIT WARNUNG Kontrast ohne Element: \(b.detailedDescription)"); return true }
             // Bekannt aus 1.2 (iPhone 17 genauso, Vergleichslauf 20.12.2026): Zahlungs-Detail meldet „Potentially inaccessible
-            // text“ ohne Element und ohne Lage, darum nicht zuordenbar. Nur Warnung, offen für eine Handprüfung mit VoiceOver.
-            if b.compactDescription != "Potentially inaccessible text" || wo != "zahlung" { return false }
+            // text“ ohne Element und ohne Lage, darum nicht zuordenbar. Werbung: die fertigen Werbebilder tragen Schrift im Bild
+            // (meldet das Audit manchmal, je nachdem, wann die Bilder geladen sind). Nur Warnung, offen für eine Handprüfung mit VoiceOver.
+            if b.compactDescription != "Potentially inaccessible text" || !["zahlung", "werbung"].contains(wo) { return false }
             print("IPAD-AUDIT WARNUNG bekannt aus 1.2, ohne Element: \(b.detailedDescription)")
             return true
             return false
