@@ -32,7 +32,7 @@ struct MonatsberichtB: View {
         .refreshable { await laden() }
         .task(id: aktiv) { await laden() }
         .onAppear { if gewaehlt.isEmpty { gewaehlt = monat } }
-        .sheet(item: $teilen) { d in
+        .sheet(item: $teilen.nurIPhone) { d in
             TeilBlatt(url: d.url).presentationDetents([.medium, .large])
         }
     }
@@ -133,6 +133,8 @@ struct MonatsberichtB: View {
             .accessibilityIdentifier("bericht.csv")
         }
         .disabled(baut != nil)
+        // iPad: Teilen-Popover an den Knöpfen (iPhone: Blatt an der Seite, siehe oben)
+        .teilenAmIPad(item: $teilen) { [$0.url] }
         Text("Beträge brutto, wie bezahlt. Gebühren und Auszahlungen siehst du bei Stripe.")
             .bText(13, farbe: .bLeise)
             .padding(.top, 10)

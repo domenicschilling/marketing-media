@@ -61,7 +61,7 @@ struct GutscheineView: View {
         if portal.studio?.darfKassieren == true {
             Button {
                 codeFokus = false
-                app.oeffnen(.gutscheinVerkaufen)
+                app.auswaehlen(.gutscheinVerkaufen, in: .gutscheine)
             } label: {
                 Label("Gutschein verkaufen", systemImage: "plus")
             }
@@ -93,8 +93,11 @@ struct GutscheineView: View {
             VStack(spacing: 0) {
                 ForEach(gutscheine) { z in
                     LinieB()
-                    Button { app.oeffnen(.gutschein(z)) } label: { GutscheinZeileB(zahlung: z) }
+                    let gewaehlt = app.auswahl[.gutscheine].map { if case .gutschein(let g) = $0 { g.id == z.id } else { false } } ?? false
+                    Button { app.auswaehlen(.gutschein(z), in: .gutscheine) } label: { GutscheinZeileB(zahlung: z) }
                         .buttonStyle(.plain)
+                        .background { if gewaehlt { AuswahlGrundB() } }
+                        .accessibilityAddTraits(gewaehlt ? .isSelected : [])
                         .accessibilityIdentifier("gutschein.\(z.id)")
                 }
             }
@@ -186,7 +189,7 @@ struct GutscheineView: View {
             portal.aktualisieren(z)
             // Erst Tastatur loslassen, dann im nächsten Durchlauf öffnen
             try? await Task.sleep(for: .milliseconds(250))
-            app.oeffnen(.gutschein(z), in: .gutscheine)
+            app.auswaehlen(.gutschein(z), in: .gutscheine)
         } catch {
             // Gesuchten Code stehen lassen, damit man ihn korrigieren kann (Meldung bleibt dabei stehen)
             eingabeOffen = true

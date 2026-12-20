@@ -360,7 +360,7 @@ struct ReelKarteB: View {
             if let fehler { FehlerZeile(text: fehler) }
             RueckmeldungsText(text: meldung)
         }
-        .sheet(item: $teilen) { TeilenSheet(dinge: $0.dinge).presentationDetents([.medium, .large]) }
+        .teilenBlatt(item: $teilen) { $0.dinge }
     }
 
     private let dateiName = "werbevideo-reel.mp4"

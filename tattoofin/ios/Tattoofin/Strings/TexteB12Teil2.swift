@@ -71,7 +71,11 @@ enum TexteB12Teil2 {
     // MARK: Konto
 
     static func personen(_ n: Int) -> String { n == 1 ? "1 Person" : "\(n) Personen" }
-    static func iphones(_ n: Int) -> String { n == 1 ? "1 iPhone angemeldet" : "\(n) iPhones angemeldet" }
+    static func iphones(_ n: Int) -> String {
+        // iPad: allgemein „Geräte“ (es können iPhones und iPads sein)
+        if DiesesGeraet.istIPad { return n == 1 ? "1 Gerät angemeldet" : "\(n) Geräte angemeldet" }
+        return n == 1 ? "1 iPhone angemeldet" : "\(n) iPhones angemeldet"
+    }
 
     // MARK: Bericht
 

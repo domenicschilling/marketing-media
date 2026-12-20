@@ -16,7 +16,7 @@ extension Texte {
 
         // Kauf im Abo-Bildschirm (statt des rohen StoreKit-Textes)
         static let kaufKeinNetz = "Keine Verbindung zum App Store. Prüf dein Internet und versuch es nochmal."
-        static let kaufGesperrt = "Käufe sind auf diesem iPhone gesperrt. Du erlaubst sie in den Einstellungen unter Bildschirmzeit."
+        static var kaufGesperrt: String { "Käufe sind auf diesem \(DiesesGeraet.name) gesperrt. Du erlaubst sie in den Einstellungen unter Bildschirmzeit." }
         static let kaufNichtVerfuegbar = "Das Abo gibt es in deinem App Store gerade nicht. Bitte versuch es später nochmal."
         static let kaufAllgemein = "Der Kauf hat nicht geklappt. Bitte versuch es nochmal."
 

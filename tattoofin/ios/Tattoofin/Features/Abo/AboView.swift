@@ -302,7 +302,7 @@ struct AboErneuernSheet: View {
 
     var body: some View {
         NavigationStack {
-            AboView(modus: .erneuern, aktionen: AboView.Aktionen(fertig: { dismiss() }))
+            AboView(modus: .erneuern, aktionen: AboView.Aktionen(fertig: { dismiss() })).seitenBreite(Lesebreite.formular)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(Texte.Allgemein.abbrechen) { dismiss() }.font(.dm(.body)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)

@@ -60,7 +60,7 @@ struct ErinnernBlatt: View {
 
             VStack(spacing: 10) {
                 Button {
-                    Task { if await TeilenB.whatsapp(text) { fertig() } else { fehler = "WhatsApp ist auf diesem iPhone nicht da. Nimm SMS oder Kopieren." } }
+                    Task { if await TeilenB.whatsapp(text) { fertig() } else { fehler = "WhatsApp ist auf diesem \(DiesesGeraet.name) nicht da. Nimm SMS oder Kopieren." } }
                 } label: { Label("Per WhatsApp senden", systemImage: "paperplane.fill") }
                 .buttonStyle(.hauptB)
                 .disabled(link == nil)

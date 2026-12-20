@@ -58,7 +58,7 @@ struct GutscheinDetailView: View {
         }
         .sensoryFeedback(.success, trigger: eingeloestZaehler)
         .sheet(item: $linkSheet) { ZahlungslinkSheet(erstellt: $0) }
-        .sheet(isPresented: $pdfTeilen) {
+        .sheet(isPresented: $pdfTeilen.nurIPhone) {
             if let pdf { TeilenSheet(dinge: [pdf]).presentationDetents([.medium, .large]).ignoresSafeArea() }
         }
         .alert(Texte.Gutscheine.einloesenFrage, isPresented: $einloesenFrage) {
@@ -210,6 +210,8 @@ struct GutscheinDetailView: View {
                     AbsatzB(Texte.Gutscheine.keineKaeuferEmail, groesse: 13)
                 }
             }
+            // iPad: Teilen-Popover an den PDF-Knöpfen (iPhone: Blatt wie bisher)
+            .teilenAmIPad(aktiv: $pdfTeilen) { pdf.map { [$0] } ?? [] }
             .padding(.top, 20)
         }
     }

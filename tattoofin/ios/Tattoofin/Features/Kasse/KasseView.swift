@@ -146,7 +146,7 @@ struct GesperrtKarte: View {
         .refreshable { await portal.laden() }
         .sheet(isPresented: $aboOffen) { AboErneuernSheet() }
         .sheet(isPresented: $adresseOffen) {
-            NavigationStack { AdresseView(alsBlatt: true) }
+            NavigationStack { AdresseView(alsBlatt: true) }.seitenBreite(Lesebreite.formular)
                 .environment(portal)
         }
         .onChange(of: szene) { _, neu in

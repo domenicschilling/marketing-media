@@ -35,6 +35,11 @@ final class AppState {
     var tab: HauptTab = .heute
     /// Navigationspfad je Reiter (Sprünge aus Heute, Mitteilungen, Kürzel → Konto)
     var pfade: [HauptTab: NavigationPath] = [:]
+    /// iPad (reguläre Breite): erste Ebene der Detail-Spalte je Reiter mit Liste links (Zahlungen, Gutscheine).
+    /// Auf dem iPhone immer leer, dort läuft alles über `pfade`.
+    var auswahl: [HauptTab: ZielB] = [:]
+    /// Reguläre Breite (iPad, breites Fenster): Zahlungen und Gutscheine mit Liste links und Detail rechts
+    var breit = false
     /// Aus „Heute“: Kasse öffnen und gleich Tap to Pay vorwählen
     var kasseTapToPay = false
     var sprungziel: Sprungziel?
@@ -142,6 +147,7 @@ final class AppState {
         HeuteStore.shared.leeren()
         sprungziel = nil
         pfade = [:]
+        auswahl = [:]
         tab = .heute
         sitzung = neu.info
         if neu.frisch { PushManager.shared.nachAnmeldung() }
@@ -185,6 +191,7 @@ final class AppState {
         abmeldeHinweis = hinweis
         tab = .heute
         pfade = [:]
+        auswahl = [:]
         phase = .anmeldung
     }
 

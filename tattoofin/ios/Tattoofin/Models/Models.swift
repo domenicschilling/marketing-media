@@ -260,7 +260,10 @@ struct Geraet: Codable, Sendable, Hashable, Identifiable {
     var push: Bool?
     var diesesGeraet: Bool?
 
-    var plattformText: String { platform == "android" ? "Android" : "iPhone (iOS)" }
+    var plattformText: String {
+        if platform == "android" { return "Android" }
+        return modell?.hasPrefix("iPad") == true ? "iPad (iPadOS)" : "iPhone (iOS)"
+    }
 }
 
 struct GeraeteAntwort: Codable, Sendable { var geraete: [Geraet] }

@@ -44,7 +44,7 @@ enum WerbungTexte {
     static let gespeichert = "In Fotos gespeichert"
     static let abspielen = "Video abspielen"
     static let videoLabel = "Werbevideo: Bei uns ganz bequem übers Handy bezahlen"
-    static let fotosKeinZugriff = "Tattoofin darf nichts in Fotos speichern. Du kannst es in den iPhone-Einstellungen unter Tattoofin › Fotos erlauben."
+    static var fotosKeinZugriff: String { "Tattoofin darf nichts in Fotos speichern. Du kannst es in den \(DiesesGeraet.name)-Einstellungen unter Tattoofin › Fotos erlauben." }
     static let fotosFehler = "Speichern hat nicht geklappt. Bitte versuch es nochmal."
     /// DS-Kern (18.11.2026): Bilder für „Teilen“ ließen sich nicht ablegen → nicht still nichts tun
     static let teilenFehler = "Teilen hat nicht geklappt. Bitte versuch es nochmal."
@@ -121,7 +121,7 @@ enum WerbungTexte {
         static let link = "Ersten Zahlungslink erstellen"
         static let linkText = "Zum Ausprobieren gern an dich selbst."
         static let linkGesperrt = "Geht, sobald deine Kasse offen ist."
-        static let app = "Tattoofin-App aufs iPhone"
+        static var app: String { "Tattoofin-App aufs \(DiesesGeraet.name)" }
         static let appText = "Erledigt: Du nutzt sie gerade."
         static let theke = "QR-Code an die Theke"
         static let thekeText = "Speichern oder ausdrucken unter Werbung."

@@ -15,30 +15,120 @@ enum ZielB: Hashable {
     case adminStudio(String)
 }
 
-/// Ein Reiter mit eigenem Navigationspfad
+/// Ein Reiter mit eigenem Navigationspfad. iPad (reguläre Breite): Zahlungen und Gutscheine als Liste links, Detail rechts.
 struct ReiterStapel: View {
     let tab: HauptTab
     @Environment(AppState.self) private var app
+    @Environment(\.horizontalSizeClass) private var klasse
 
     var body: some View {
-        @Bindable var app = app
-        NavigationStack(path: Binding(get: { app.pfade[tab] ?? NavigationPath() }, set: { app.pfade[tab] = $0 })) {
-            wurzel
-                .navigationDestination(for: ZielB.self) { ziel in
-                    ZielAnsicht(ziel: ziel)
-                }
+        if tab.listeUndDetail && klasse == .regular {
+            ReiterGeteilt(tab: tab)
+        } else {
+            NavigationStack(path: app.pfadBindung(tab)) {
+                ReiterWurzel(tab: tab)
+                    .navigationDestination(for: ZielB.self) { ziel in
+                        ZielAnsicht(ziel: ziel)
+                    }
+            }
         }
     }
+}
 
-    @ViewBuilder private var wurzel: some View {
+/// Erste Seite eines Reiters
+struct ReiterWurzel: View {
+    let tab: HauptTab
+
+    var body: some View {
         switch tab {
         case .heute: HeuteView()
-        case .kasse: KasseB()
+        case .kasse: KasseB().seitenBreite(Lesebreite.formular)
         case .zahlungen: ZahlungenB()
         case .gutscheine: GutscheineView()
         case .werbung: WerbungView()
         }
     }
+}
+
+/// iPad: Liste links (wie am iPhone, 390 pt), Detail rechts. Die erste Ebene rechts kommt aus `AppState.auswahl`, alles
+/// Weitere aus dem Pfad des Reiters. Eigene zwei Spalten statt `NavigationSplitView`: Dort blieb die Seitenleiste trotz
+/// `navigationSplitViewColumnWidth` bei 320 pt (Probe 20.12.2026, iPad Pro 13"), zu schmal für die Liste („Monatsberic-ht“).
+struct ReiterGeteilt: View {
+    let tab: HauptTab
+    @Environment(AppState.self) private var app
+
+    /// Breite der Liste (etwa iPhone-Breite, damit sie genau wie dort aussieht)
+    static let listenBreite: CGFloat = 390
+
+    var body: some View {
+        HStack(spacing: 0) {
+            NavigationStack {
+                ReiterWurzel(tab: tab)
+            }
+            .frame(width: Self.listenBreite)
+            // Die Liste ist eine iPhone-Spalte: kompakte Breite wie dort
+            .environment(\.horizontalSizeClass, .compact)
+
+            Rectangle().fill(Color.bLinie).frame(width: 1).ignoresSafeArea().accessibilityHidden(true)
+
+            NavigationStack(path: app.pfadBindung(tab)) {
+                Group {
+                    if let a = app.auswahl[tab] {
+                        ZielAnsicht(ziel: a)
+                            .environment(\.ohneZurueck, true)
+                            .id(a)
+                    } else {
+                        DetailPlatzhalter(tab: tab)
+                    }
+                }
+                .navigationDestination(for: ZielB.self) { ziel in
+                    ZielAnsicht(ziel: ziel).environment(\.ohneZurueck, false)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
+/// Rechte Spalte, solange links nichts gewählt ist
+struct DetailPlatzhalter: View {
+    let tab: HauptTab
+
+    private var daten: (symbol: String, titel: String, text: String) {
+        switch tab {
+        case .gutscheine: ("ticket", TexteIPad.platzhalterGutscheinTitel, TexteIPad.platzhalterGutscheinText)
+        default: ("arrow.up.arrow.down", TexteIPad.platzhalterZahlungTitel, TexteIPad.platzhalterZahlungText)
+        }
+    }
+
+    @Environment(\.reiterleisteHoehe) private var reiterleiste
+
+    var body: some View {
+        let d = daten
+        VStack(spacing: 14) {
+            Image(systemName: d.symbol)
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundStyle(Color.bText)
+                .frame(width: 76, height: 76)
+                .background(Color.bFlaeche, in: Circle())
+                .accessibilityHidden(true)
+            Text(d.titel).bText(19, .bold).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+            Text(d.text).bText(15, farbe: .bLeise).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: 360)
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, reiterleiste)
+        .background(Color.bBlatt.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("detail.platzhalter")
+    }
+}
+
+extension HauptTab {
+    /// Reiter mit Liste und Detail (iPad: nebeneinander)
+    var listeUndDetail: Bool { self == .zahlungen || self == .gutscheine }
 }
 
 struct ZielAnsicht: View {
@@ -52,7 +142,7 @@ struct ZielAnsicht: View {
         case .auszahlungen: AuszahlungenView()
         case .linkFertig(let e): LinkFertigB(erstellt: e)
         case .tapToPay(let auftrag): TapToPayB(auftrag: auftrag)
-        case .gutscheinVerkaufen: GutscheinVerkaufenView()
+        case .gutscheinVerkaufen: GutscheinVerkaufenView().seitenBreite(Lesebreite.formular)
         case .gutschein(let z): GutscheinDetailView(zahlung: z)
         case .admin: AdminB()
         case .adminStudio(let id): AdminStudioB(studioId: id)
@@ -61,20 +151,75 @@ struct ZielAnsicht: View {
 }
 
 extension AppState {
-    /// In einen Reiter springen und dort eine Ansicht öffnen
+    /// Pfad eines Reiters als Bindung für den NavigationStack
+    func pfadBindung(_ tab: HauptTab) -> Binding<NavigationPath> {
+        Binding(get: { self.pfade[tab] ?? NavigationPath() }, set: { self.pfade[tab] = $0 })
+    }
+
+    /// iPad: Reiter zeigt gerade Liste und Detail nebeneinander
+    func geteilt(_ tab: HauptTab) -> Bool { breit && tab.listeUndDetail }
+
+    /// In einen Reiter springen und dort eine Ansicht öffnen. iPad mit leerer Detail-Spalte: die Ansicht wird die erste Ebene rechts.
     func oeffnen(_ ziel: ZielB, in tab: HauptTab? = nil) {
         let t = tab ?? self.tab
         self.tab = t
+        if geteilt(t), auswahl[t] == nil, pfade[t]?.isEmpty ?? true {
+            auswahl[t] = ziel
+            return
+        }
         var p = pfade[t] ?? NavigationPath()
         p.append(ziel)
         pfade[t] = p
     }
 
-    /// Eine Ebene zurück im aktuellen Reiter
+    /// Eintrag aus der Liste öffnen. iPhone: wie `oeffnen` (Liste ist die Wurzel). iPad: ersetzt das Detail rechts.
+    func auswaehlen(_ ziel: ZielB, in tab: HauptTab? = nil) {
+        let t = tab ?? self.tab
+        if geteilt(t) {
+            self.tab = t
+            auswahl[t] = ziel
+            pfade[t] = NavigationPath()
+        } else {
+            oeffnen(ziel, in: t)
+        }
+    }
+
+    /// Reiter auf genau diese Ansicht setzen (Sprung aus einer Mitteilung)
+    func ersetzen(_ ziel: ZielB, in tab: HauptTab) {
+        if geteilt(tab) {
+            auswahl[tab] = ziel
+            pfade[tab] = NavigationPath()
+        } else {
+            pfade[tab] = NavigationPath([ziel])
+        }
+    }
+
+    /// Reiter an den Anfang (zweiter Tipp auf den Reiter)
+    func zumAnfang(_ tab: HauptTab) {
+        pfade[tab] = NavigationPath()
+        auswahl[tab] = nil
+    }
+
+    /// Eine Ebene zurück im aktuellen Reiter (iPad: von der ersten Ebene rechts zurück zum Platzhalter)
     func zurueck() {
-        guard var p = pfade[tab], !p.isEmpty else { return }
-        p.removeLast()
-        pfade[tab] = p
+        if var p = pfade[tab], !p.isEmpty {
+            p.removeLast()
+            pfade[tab] = p
+        } else if auswahl[tab] != nil {
+            auswahl[tab] = nil
+        }
+    }
+
+    /// Breite hat gewechselt (iPad: Fenster schmal gezogen oder wieder breit)
+    func breiteGewechselt(regulaer: Bool) {
+        guard breit != regulaer else { return }
+        breit = regulaer
+        guard !regulaer else { return }
+        // Schmal: die gewählte Detail-Ansicht wird wieder die erste Ebene im Stapel
+        for (t, ziel) in auswahl {
+            pfade[t] = NavigationPath([ziel])
+        }
+        auswahl = [:]
     }
 }
 
@@ -192,6 +337,7 @@ struct ReiterleisteB: View {
             }
         }
         .padding(.horizontal, 6)
+        .lesebreite(Lesebreite.reiterleiste)
         .padding(.top, 7)
         .background(Color.bBlatt.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { LinieB() }

@@ -122,7 +122,7 @@ struct ZahlungenB: View {
                 Text("Für die Buchhaltung").bText(12.5, farbe: .bLeise)
             }
             Spacer(minLength: 6)
-            Button { app.oeffnen(.bericht(DatumB.monatSchluessel(vormonat))) } label: {
+            Button { app.auswaehlen(.bericht(DatumB.monatSchluessel(vormonat)), in: .zahlungen) } label: {
                 Label("Export", systemImage: "square.and.arrow.down")
             }
             .buttonStyle(.dunkelB)
@@ -149,7 +149,7 @@ struct ZahlungenB: View {
         } else if nurOffen {
             GruppeB("Älteste zuerst").padding(.top, 12)
             ForEach(gezeigt) { z in
-                ZahlungZeileB(zahlung: z) { app.oeffnen(.zahlung(z.id)) }
+                ZahlungZeileB(zahlung: z, ausgewaehlt: app.auswahl[.zahlungen] == .zahlung(z.id)) { app.auswaehlen(.zahlung(z.id), in: .zahlungen) }
                 LinieB()
             }
         } else {
@@ -159,7 +159,7 @@ struct ZahlungenB: View {
                 GruppeB(g).padding(.top, 12)
                 let zeilen = gruppen[g] ?? []
                 ForEach(zeilen) { z in
-                    ZahlungZeileB(zahlung: z) { app.oeffnen(.zahlung(z.id)) }
+                    ZahlungZeileB(zahlung: z, ausgewaehlt: app.auswahl[.zahlungen] == .zahlung(z.id)) { app.auswaehlen(.zahlung(z.id), in: .zahlungen) }
                     if z.id != zeilen.last?.id { LinieB() }
                 }
             }
@@ -169,8 +169,8 @@ struct ZahlungenB: View {
     private func springen(_ ziel: Sprungziel?) {
         guard let ziel else { return }
         switch ziel {
-        case .auszahlungen: app.pfade[.zahlungen] = NavigationPath([ZielB.auszahlungen])
-        case let .zahlung(id): app.pfade[.zahlungen] = NavigationPath([ZielB.zahlung(id)])
+        case .auszahlungen: app.ersetzen(.auszahlungen, in: .zahlungen)
+        case let .zahlung(id): app.ersetzen(.zahlung(id), in: .zahlungen)
         }
         app.sprungziel = nil
     }
@@ -179,6 +179,8 @@ struct ZahlungenB: View {
 /// Zeile einer Zahlung: Initialen, Name, „Anzahlung · Klarna · 14:32“, Betrag + Abzeichen
 struct ZahlungZeileB: View {
     let zahlung: Zahlung
+    /// iPad: gerade rechts geöffnet
+    var ausgewaehlt = false
     let oeffnen: () -> Void
 
     private var unter: String {
@@ -211,6 +213,8 @@ struct ZahlungZeileB: View {
             }
         }
         .buttonStyle(.plain)
+        .background { if ausgewaehlt { AuswahlGrundB() } }
+        .accessibilityAddTraits(ausgewaehlt ? .isSelected : [])
         .accessibilityIdentifier("zahlung.\(zahlung.id)")
     }
 }

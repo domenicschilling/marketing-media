@@ -65,7 +65,7 @@ struct GutscheinVerkaufenView: View {
             inhalt
         }
         .scrollDismissesKeyboard(.interactively)
-        .confirmationDialog(barFrageText, isPresented: $barFrage, titleVisibility: .visible) {
+        .confirmationDialog(barFrageText, isPresented: $barFrage.nurIPhone, titleVisibility: .visible) {
             Button("Ja, bar bekommen") { barVerkaufen() }
             Button(Texte.Allgemein.abbrechen, role: .cancel) {}
         } message: {
@@ -178,8 +178,15 @@ struct GutscheinVerkaufenView: View {
         }
         .buttonStyle(.zweitB)
         .disabled(!betragOk || sendet)
-        .padding(.top, 12)
         .accessibilityIdentifier("gutschein.bar")
+        // iPad: Rückfrage als Popover direkt am Knopf (iPhone: wie bisher an der Seite, siehe oben)
+        .confirmationDialog(barFrageText, isPresented: $barFrage.nurIPad, titleVisibility: .visible) {
+            Button("Ja, bar bekommen") { barVerkaufen() }
+            Button(Texte.Allgemein.abbrechen, role: .cancel) {}
+        } message: {
+            Text("Der Gutschein ist sofort gültig. Es gibt keinen Zahlungslink.")
+        }
+        .padding(.top, 12)
 
         Text("Der Gutschein-Code entsteht, sobald bezahlt ist.").bText(14, farbe: .bLeise)
             .multilineTextAlignment(.center)

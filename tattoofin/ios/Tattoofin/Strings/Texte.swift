@@ -41,8 +41,8 @@ enum Texte {
         static let grund = "Damit nur du die Tattoofin-App öffnen kannst"
         static let grundEinschalten = "Bestätige einmal, dass du die App so öffnen willst."
         static let fehlgeschlagen = "Das hat nicht geklappt. Tipp unten auf den Knopf, dann geht auch dein Gerätecode."
-        static func einschaltenFehler(_ art: String) -> String { "\(art) hat nicht geklappt. Prüf in den iPhone-Einstellungen, ob \(art) und ein Gerätecode eingerichtet sind." }
-        static let nichtVerfuegbar = "Auf diesem iPhone ist weder Face ID noch ein Gerätecode eingerichtet. Deshalb kann die App nicht gesperrt werden."
+        static func einschaltenFehler(_ art: String) -> String { "\(art) hat nicht geklappt. Prüf in den \(DiesesGeraet.name)-Einstellungen, ob \(art) und ein Gerätecode eingerichtet sind." }
+        static var nichtVerfuegbar: String { "Auf diesem \(DiesesGeraet.name) ist weder Face ID noch ein Gerätecode eingerichtet. Deshalb kann die App nicht gesperrt werden." }
         static func entsperren(_ art: String) -> String { "Mit \(art) öffnen" }
     }
 
@@ -201,7 +201,7 @@ enum Texte {
         static let pushText = "Wir sagen dir sofort Bescheid, wenn etwas Wichtiges passiert:"
         static let pushPunktZahlung = "Zahlung eingegangen"
         static let pushPunktAuszahlung = "Auszahlung unterwegs"
-        static let pushSpaeter = "Dein iPhone fragt gleich einmal nach. Ändern kannst du das jederzeit unter Konto."
+        static var pushSpaeter: String { "Dein \(DiesesGeraet.name) fragt gleich einmal nach. Ändern kannst du das jederzeit unter Konto." }
         static let pushJa = "Mitteilungen erlauben"
         static let pushNein = "Später"
     }
@@ -403,7 +403,7 @@ enum Texte {
         static let eintippen = "Eintippen"
         static let eintippenHinweis = "Tipp den Code einfach ein."
         static let keineKamera = "Hier gibt es keine Kamera. Tipp den Code einfach ein."
-        static let keineErlaubnis = "Die App darf die Kamera nicht nutzen. Du kannst das in den iPhone-Einstellungen ändern oder den Code eintippen."
+        static var keineErlaubnis: String { "Die App darf die Kamera nicht nutzen. Du kannst das in den \(DiesesGeraet.name)-Einstellungen ändern oder den Code eintippen." }
         /// DS-Kern (18.11.2026): Kamera ließ sich nicht starten → nicht schwarz stehen lassen
         static let kameraFehler = "Die Kamera ließ sich gerade nicht starten. Tipp den Code einfach ein."
     }
@@ -427,15 +427,15 @@ enum Texte {
         static let stripeTestmodus = "Testmodus: kein Stripe nötig"
         static let vertragTestmodus = "Testmodus"
         static let neuPruefen = "Neu prüfen"
-        static let mitteilungen = "Mitteilungen auf diesem iPhone"
+        static var mitteilungen: String { "Mitteilungen auf diesem \(DiesesGeraet.name)" }
         static let pushZahlung = "Mitteilung bei Zahlung"
         static let pushAuszahlung = "Mitteilung bei Auszahlung"
         static let pushVorname = "Vorname des Kunden in der Mitteilung"
-        static let mitteilungenHinweis = "Gilt nur für dieses Gerät. Den Vornamen zeigt das iPhone auch auf dem Sperrbildschirm."
+        static var mitteilungenHinweis: String { "Gilt nur für dieses Gerät. Den Vornamen zeigt das \(DiesesGeraet.name) auch auf dem Sperrbildschirm." }
         /// DS-Kern (18.11.2026): Geräteliste nicht geladen → nicht still die Standardwerte zeigen
         static let mitteilungenNichtGeladen = "Deine Mitteilungs-Einstellungen konnten nicht geladen werden."
-        static let pushAus = "Mitteilungen sind in den iPhone-Einstellungen ausgeschaltet."
-        static let einstellungenOeffnen = "iPhone-Einstellungen öffnen"
+        static var pushAus: String { "Mitteilungen sind in den \(DiesesGeraet.name)-Einstellungen ausgeschaltet." }
+        static var einstellungenOeffnen: String { "\(DiesesGeraet.name)-Einstellungen öffnen" }
         static let sicherheit = "Sicherheit und Team"
         static func faceID(_ art: String) -> String { "\(art) beim Öffnen" }
         static let team = "Team-Adressen"
@@ -449,10 +449,10 @@ enum Texte {
         static let seiteFehler = "Die Seite lädt gerade nicht. Bitte prüf dein Internet und versuch es nochmal."
         static let hilfe = "Hilfe: info@tattoofin.de"
         static let abmelden = "Abmelden"
-        static let abmeldenFrage = "Auf diesem iPhone abmelden?"
+        static var abmeldenFrage: String { "Auf diesem \(DiesesGeraet.name) abmelden?" }
         static let ueberall = "Auf allen Geräten abmelden"
         static let ueberallFrage = "Auf allen Geräten abmelden?"
-        static let ueberallText = "Alle iPhones und alle Browser (Studio-Bereich auf tattoofin.de) werden abgemeldet, auch dieses Gerät."
+        static var ueberallText: String { "Alle \(DiesesGeraet.istIPad ? "iPads, iPhones" : "iPhones") und alle Browser (Studio-Bereich auf tattoofin.de) werden abgemeldet, auch dieses Gerät." }
         static let ueberallJa = "Überall abmelden"
         static let ueberallErledigt = "Alle Geräte wurden abgemeldet."
         static let loeschen = "Konto kündigen und löschen"
@@ -492,8 +492,8 @@ enum Texte {
         static let pushNichtErlaubt = "In iOS nicht erlaubt"
         static let umbenennen = "Namen ändern"
         static let umbenennenTitel = "Name dieses Geräts"
-        static let umbenennenHinweis = "So erkennst du das Gerät in der Liste, z. B. „iPhone Theke“."
-        static let namePlatzhalter = "z. B. iPhone Theke"
+        static var umbenennenHinweis: String { "So erkennst du das Gerät in der Liste, z. B. „\(DiesesGeraet.name) Theke“." }
+        static var namePlatzhalter: String { "z. B. \(DiesesGeraet.name) Theke" }
         static let speichern = "Speichern"
     }
 

@@ -31,7 +31,7 @@ struct StudioMehrSeiteB: View {
         } inhalt: {
             VStack(spacing: 0) {
                 LinieB()
-                NavigationLink { EinstellungenView() } label: {
+                NavigationLink { EinstellungenView().seitenBreite(Lesebreite.formular) } label: {
                     KontoZeileB(symbol: "gearshape", titel: Texte.Mehr.einstellungen,
                                 unter: s?.keineAnzahlung == true ? Texte.Mehr.einstellungenTextOhneAnzahlung : Texte.Mehr.einstellungenText) { Pfeil() }
                 }
@@ -43,7 +43,7 @@ struct StudioMehrSeiteB: View {
                 .buttonStyle(.plain)
                 if istInhaber {
                     LinieB()
-                    NavigationLink { FragebogenView() } label: {
+                    NavigationLink { FragebogenView().seitenBreite(Lesebreite.formular) } label: {
                         KontoZeileB(symbol: "list.clipboard", titel: Texte.Mehr.fragebogen,
                                     unter: s?.fragebogenAm.flatMap(Datum.tag).map(Texte.Mehr.fragebogenAm) ?? Texte.Mehr.fragebogenOffen) { Pfeil() }
                     }

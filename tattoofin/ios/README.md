@@ -1,4 +1,4 @@
-# Tattoofin – iPhone-App
+# Tattoofin – App für iPhone und iPad
 
 Native SwiftUI-App für Tattoo-Studios (iOS 18+, Swift 6, nur Apple-Frameworks, keine Fremdbibliotheken).
 
@@ -18,6 +18,33 @@ Native SwiftUI-App für Tattoo-Studios (iOS 18+, Swift 6, nur Apple-Frameworks, 
 | `Tattoofin/Resources` | Schriften (TTF aus den woff2 der Website), Assets (App-Icon, Logo, Wortmarke, Figur), `PrivacyInfo.xcprivacy` |
 | `TattoofinTests` | Swift Testing: Beträge, Gutschein-Codes, Token-Hex, Datum, API-Dekodierung, Klarna-Texte (Vergleich mit der .mjs-Datei), Registrierung (Feldprüfung wie `signup.mjs`, Texte nach Apple 3.1.2/3.1.3), Abo-Logik, StoreKit-Testkauf (`SKTestSession`) |
 | `TattoofinUITests` | XCUITest Ende zu Ende: neues Studio → Abo (StoreKit-Testkauf) → Einrichtung → Kasse → Stripe im Simulator-Safari → Kasse offen → Löschen-Hinweis; hell und dunkel/große Schrift; „Käufe wiederherstellen“ |
+
+## iPad (App 1.3, 20.12.2026)
+
+- `TARGETED_DEVICE_FAMILY = "1,2"`. iPhone nur Hochformat (`UISupportedInterfaceOrientations_iPhone`), iPad alle vier Lagen
+  (`…_iPad`). Kein `UIRequiresFullScreen`: Split View, Slide Over, Stage Manager und Fenster sind erlaubt.
+- Regel: Bei **kompakter Breite** (iPhone, schmales iPad-Fenster) sieht alles aus wie 1.2. Alle iPad-Hilfen (`Design/B/BreiteB.swift`)
+  geben die Ansicht dann unverändert zurück; geprüft per Pixelvergleich der iPhone-Bildschirme vorher/nachher.
+- **Reguläre Breite:** `GelbSeite` stellt Kopf und Blatt-Inhalt mittig in Lesebreite (700 pt; Formulare, Anmelden, Kasse 520 pt über
+  `.seitenBreite(Lesebreite.formular)`). Haupt- und Zweitknöpfe höchstens 520 pt, Reiterleiste 640 pt (Hintergrund jeweils über die
+  ganze Breite).
+- **Zahlungen und Gutscheine:** zwei Spalten, links die Liste wie am iPhone (390 pt, kompakte Größenklasse), rechts das Detail
+  (`ReiterGeteilt` in `App/ReiterB.swift`). Eigene `HStack` statt `NavigationSplitView`: Deren Seitenleiste blieb trotz
+  `navigationSplitViewColumnWidth` bei 320 pt, Titel wie „Monatsbericht“ brachen dort um. Die erste Ebene rechts kommt aus `AppState.auswahl[tab]` (ohne Zurück-Knopf, Umgebung `ohneZurueck`), alles
+  Weitere aus `AppState.pfade`. Listenzeilen rufen `app.auswaehlen(…)` (iPhone: wie `oeffnen`), Sprünge aus Mitteilungen `app.ersetzen(…)`.
+  Wird das Fenster schmal, wandert die Auswahl als erste Ebene in den Stapel (`breiteGewechselt`). Gewählte Zeile hat eine graue Fläche.
+- Rückfragen (`confirmationDialog`) hängen auf dem iPad am auslösenden Knopf, damit das Popover dort ansetzt (Konto → Datenschutz,
+  Gutschein bar); auf dem iPhone bleiben sie wie in 1.2 an der Seite (`$wert.nurIPad` / `$wert.nurIPhone`).
+- **Teilen:** Das System-Teilen (`UIActivityViewController`) bleibt auf dem iPad in einem SwiftUI-Blatt leer. Darum zeigt
+  `teilenBlatt(item:)` / `teilenAmIPad(…)` es dort als Popover am auslösenden Knopf (Monatsbericht, Gutschein-PDF, Nachweis,
+  Werbebilder und -videos); am iPhone bleibt das Blatt wie bisher. `ShareLink` braucht nichts, SwiftUI setzt den Anker selbst.
+- Texte mit „iPhone“ sagen auf dem iPad „iPad“ (`DiesesGeraet.name`, beim Start gemerkt). Zählungen „n iPhones angemeldet“ heißen auf dem
+  iPad „n Geräte angemeldet“, „Überall abmelden“ nennt iPads und iPhones.
+- Test: `IPadRundgangUITests` (Anmelden, alle Reiter, Zahlung, Gutschein, Konto mit `performAccessibilityAudit`; Fotos aller
+  Hauptbildschirme und Blätter). Hell/dunkel auf jedem Gerät, Querformat und schmales Fenster nur am iPad. Das schmale Fenster stellt der
+  Test mit dem Debug-Startargument `-TFFensterBreite 390` nach (390 pt, kompakte Größenklasse).
+- Store-Bilder 13 Zoll (2064 × 2752): `IPadStoreBilderUITests` mit `TEST_RUNNER_TF_IPAD_STORE=1` gegen den lokalen Server
+  (sam@nordlicht-tattoo.de, Statusleiste 9:41), Anhänge `ipad13-NN-…`.
 
 ## Bauen und testen
 

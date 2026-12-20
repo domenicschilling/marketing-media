@@ -162,7 +162,7 @@ struct LinkFertigInhalt: View {
 
     @ViewBuilder private var aktionen: some View {
         Button {
-            Task { if !(await TeilenB.whatsapp(nachricht)) { fehler = "WhatsApp ist auf diesem iPhone nicht da. Nimm „Teilen“." } }
+            Task { if !(await TeilenB.whatsapp(nachricht)) { fehler = "WhatsApp ist auf diesem \(DiesesGeraet.name) nicht da. Nimm „Teilen“." } }
         } label: { Label("Per WhatsApp senden", systemImage: "paperplane.fill") }
         .buttonStyle(.hauptB)
         .padding(.top, 14)

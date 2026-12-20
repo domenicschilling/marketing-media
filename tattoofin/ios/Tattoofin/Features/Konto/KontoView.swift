@@ -30,7 +30,8 @@ struct KontoView: View {
         .refreshable { await laden() }
         .task { await laden() }
         .sheet(item: $rechtsseite) { RechtsAnsicht(seite: $0) }
-        .confirmationDialog("Datenschutz und Impressum", isPresented: $rechtsWahl, titleVisibility: .visible) {
+        // iPhone: Auswahl wie bisher an der Seite; iPad: als Popover an der Zeile (siehe unten)
+        .confirmationDialog("Datenschutz und Impressum", isPresented: $rechtsWahl.nurIPhone, titleVisibility: .visible) {
             ForEach([Rechtsseite.datenschutz, .impressum, .vertrag], id: \.self) { s in
                 Button(s.titel) { rechtsseite = s }
             }
@@ -95,7 +96,7 @@ struct KontoView: View {
             .accessibilityIdentifier("konto.geraete")
             LinieB()
             NavigationLink { MitteilungenSicherheitB() } label: {
-                KontoZeileB(symbol: "bell", titel: "Mitteilungen und Face ID", unter: "Was dein iPhone meldet, App-Sperre") { Pfeil() }
+                KontoZeileB(symbol: "bell", titel: "Mitteilungen und Face ID", unter: "Was dein \(DiesesGeraet.name) meldet, App-Sperre") { Pfeil() }
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("konto.mitteilungen")
@@ -124,6 +125,13 @@ struct KontoView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("konto.recht")
+            // iPad: Auswahl als Popover direkt an der Zeile (nicht an der ganzen Seite)
+            .confirmationDialog("Datenschutz und Impressum", isPresented: $rechtsWahl.nurIPad, titleVisibility: .visible) {
+                ForEach([Rechtsseite.datenschutz, .impressum, .vertrag], id: \.self) { s in
+                    Button(s.titel) { rechtsseite = s }
+                }
+                Button(Texte.Allgemein.abbrechen, role: .cancel) {}
+            }
             if studio?.admin == true {
                 LinieB()
                 Button { app.oeffnen(.admin) } label: {
@@ -176,7 +184,7 @@ struct KontoView: View {
     }
 
     private var loeschenKnopf: some View {
-        NavigationLink { KontoLoeschenView() } label: {
+        NavigationLink { KontoLoeschenView().seitenBreite(Lesebreite.formular) } label: {
             Text(istInhaber ? "Konto löschen" : Texte.Team.zugangEntfernen)
                 .bText(17, .semibold, farbe: .bRot)
                 .multilineTextAlignment(.center)

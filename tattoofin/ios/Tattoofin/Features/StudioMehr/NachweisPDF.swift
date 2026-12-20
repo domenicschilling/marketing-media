@@ -240,10 +240,7 @@ struct NachweisKnopf: View {
             .accessibilityIdentifier("nachweis-pdf")
             if let fehler { FehlerZeile(text: fehler) }
         }
-        .sheet(item: $datei, onDismiss: aufraeumen) { d in
-            TeilenSheet(dinge: [d.url])
-                .presentationDetents([.medium, .large])
-        }
+        .teilenBlatt(item: $datei, onDismiss: aufraeumen) { [$0.url] }
     }
 
     private func erstellen() {

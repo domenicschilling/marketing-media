@@ -7,6 +7,8 @@ struct TattoofinApp: App {
     init() {
         // Navigationstitel, Segmente und Tab-Leiste in DM Sans und Markenfarben (sonst SF Pro Schwarz)
         TFLeistenStil.einrichten()
+        // iPad-Fassung: Texte sagen „iPad“ statt „iPhone“
+        DiesesGeraet.merken()
     }
 
     var body: some Scene {
@@ -19,6 +21,8 @@ struct TattoofinApp: App {
                 #if DEBUG
                 // Nur Test-Build: Startargument „-TFDarstellung dunkel|hell“ legt die Darstellung fest (Gestaltungs-Fotos, verlässlicher als die Simulator-Einstellung)
                 .preferredColorScheme(UserDefaults.standard.string(forKey: "TFDarstellung").map { $0 == "dunkel" ? ColorScheme.dark : ColorScheme.light })
+                // Nur Test-Build: „-TFFensterBreite 390“ stellt am iPad ein schmales Fenster (Split View/Slide Over) nach
+                .modifier(TestFenster())
                 #endif
                 // Kein globaler Schrift-Deckel mehr (DS APPKonzept, 18.11.2026): Alle Größen bis AX5 sind erlaubt,
                 // nur der Ziffernblock der Kasse ist einzeln begrenzt (Ziffernblock in KasseView.swift).
@@ -37,9 +41,9 @@ struct RootView: View {
             case .start:
                 StartBild()
             case .anmeldung:
-                AnmeldungFlow()
+                AnmeldungFlow().seitenBreite(Lesebreite.formular)
             case .einrichtung:
-                EinrichtungView()
+                EinrichtungView().seitenBreite(Lesebreite.formular)
             case .bereit:
                 HauptView()
             }
@@ -50,11 +54,12 @@ struct RootView: View {
                 } abmelden: {
                     Task { await app.abmelden() }
                 }
+                .seitenBreite(Lesebreite.formular)
                 .transition(.opacity)
                 .zIndex(3)
             }
             if sperre.gesperrt && app.phase != .anmeldung {
-                SperreView()
+                SperreView().seitenBreite(Lesebreite.formular)
                     .transition(.opacity)
                     .zIndex(2)
             } else if phase != .active && app.phase == .bereit {
@@ -98,6 +103,7 @@ struct StartBild: View {
 struct HauptView: View {
     @Environment(AppState.self) private var app
     @Environment(PortalStore.self) private var portal
+    @Environment(\.horizontalSizeClass) private var klasse
 
     var body: some View {
         @Bindable var app = app
@@ -113,8 +119,10 @@ struct HauptView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { ReiterleisteB(auswahl: $app.tab) { t in withAnimation { app.pfade[t] = NavigationPath() } } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { ReiterleisteB(auswahl: $app.tab) { t in withAnimation { app.zumAnfang(t) } } }
         .environment(WerbungStore.shared)
+        // iPad: Liste und Detail nebeneinander nur bei regulärer Breite (schmales Fenster wie am iPhone)
+        .onChange(of: klasse, initial: true) { _, neu in app.breiteGewechselt(regulaer: neu == .regular) }
         .task {
             await portal.laden()
             // Apple-Studios: Stand des Abos höchstens alle 6 Stunden an den Server
@@ -122,3 +130,23 @@ struct HauptView: View {
         }
     }
 }
+
+#if DEBUG
+/// Nur Test-Build: schmales iPad-Fenster nachstellen (Breite in pt, kompakte Größenklasse), für den iPad-Rundgang
+struct TestFenster: ViewModifier {
+    private let breite = UserDefaults.standard.double(forKey: "TFFensterBreite")
+
+    func body(content: Content) -> some View {
+        if breite > 0 {
+            content
+                .environment(\.horizontalSizeClass, .compact)
+                .frame(width: breite)
+                .clipped()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.black.ignoresSafeArea())
+        } else {
+            content
+        }
+    }
+}
+#endif

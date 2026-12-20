@@ -45,8 +45,8 @@ struct ChecklistenBlatt: View {
             .navigationDestination(item: $ziel) { z in
                 switch z {
                 case .recht: RechtView()
-                case .fragebogen: FragebogenView()
-                case .adresse: AdresseView()
+                case .fragebogen: FragebogenView().seitenBreite(Lesebreite.formular)
+                case .adresse: AdresseView().seitenBreite(Lesebreite.formular)
                 }
             }
             .task { await werbung.laden(abstand: 5) }

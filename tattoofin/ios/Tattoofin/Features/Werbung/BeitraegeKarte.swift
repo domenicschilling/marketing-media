@@ -204,7 +204,7 @@ struct BeitragKachel: View {
         .fullScreenCover(item: Binding(get: { gross.map { GrossIndex(nr: $0) } }, set: { gross = $0?.nr })) { g in
             BeitragGrossansicht(beitrag: beitrag, bilder: bilder, start: g.nr)
         }
-        .sheet(item: $teilen) { TeilenSheet(dinge: $0.dinge).presentationDetents([.medium, .large]) }
+        .teilenBlatt(item: $teilen) { $0.dinge }
     }
 
     private var dateiName: String {
@@ -303,7 +303,7 @@ struct BeitragGrossansicht: View {
                     Button(Texte.Allgemein.fertig) { dismiss() }.font(.dm(.body, weight: .semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 }
             }
-            .sheet(item: $teilen) { TeilenSheet(dinge: $0.dinge).presentationDetents([.medium, .large]) }
+            .teilenBlatt(item: $teilen) { $0.dinge }
         }
         .onAppear { seite = start }
     }

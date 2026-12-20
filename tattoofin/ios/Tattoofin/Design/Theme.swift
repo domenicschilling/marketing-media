@@ -109,6 +109,7 @@ struct HauptKnopfStil: ButtonStyle {
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(aktiv ? Color.tfBlau.opacity(0.9) : Color.clear, lineWidth: 2))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .lesebreite(Lesebreite.knopf)
     }
 }
 
@@ -130,6 +131,7 @@ struct ZweitKnopfStil: ButtonStyle {
             .background(Color.tfKarte, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(aktiv ? farbe.opacity(0.5) : Color.tfLinie, lineWidth: 1.5))
             .opacity(aktiv && configuration.isPressed ? 0.7 : 1)
+            .lesebreite(Lesebreite.knopf)
     }
 }
 

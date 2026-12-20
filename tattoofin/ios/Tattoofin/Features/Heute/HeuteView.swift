@@ -127,7 +127,7 @@ struct HeuteView: View {
         // Schnellknöpfe
         HStack(alignment: .top, spacing: 0) {
             SchnellKnopf(symbol: "plus", text: "Neue Zahlung", erst: true, kennung: "schnell.zahlung") { app.tab = .kasse }
-            SchnellKnopf(symbol: "ticket", text: "Gutschein", kennung: "schnell.gutschein") { app.oeffnen(.gutscheinVerkaufen, in: .gutscheine) }
+            SchnellKnopf(symbol: "ticket", text: "Gutschein", kennung: "schnell.gutschein") { app.auswaehlen(.gutscheinVerkaufen, in: .gutscheine) }
             SchnellKnopf(symbol: "megaphone", text: "Werbung", kennung: "schnell.werbung") { app.tab = .werbung }
         }
         .padding(.top, 16)

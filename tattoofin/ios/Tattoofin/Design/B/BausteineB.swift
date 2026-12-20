@@ -45,6 +45,10 @@ struct GelbSeite<Titel: View, Rechts: View, Kopf: View, Inhalt: View>: View {
     @ViewBuilder var inhalt: () -> Inhalt
 
     @Environment(\.reiterleisteHoehe) private var reiterleiste
+    /// iPad: Lesebreite (bei kompakter Breite ohne Wirkung)
+    @Environment(\.seitenBreite) private var breite
+    /// iPad, Detail-Spalte: erste Ebene ohne Zurück-Knopf (die Liste steht links daneben)
+    @Environment(\.ohneZurueck) private var ohneZurueck
 
     var body: some View {
         Group {
@@ -75,7 +79,7 @@ struct GelbSeite<Titel: View, Rechts: View, Kopf: View, Inhalt: View>: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 10) {
-                    if let zurueck {
+                    if let zurueck, !ohneZurueck {
                         Button(action: zurueck) {
                             Image(systemName: "chevron.left")
                                 .font(.system(size: 17, weight: .bold))
@@ -93,6 +97,7 @@ struct GelbSeite<Titel: View, Rechts: View, Kopf: View, Inhalt: View>: View {
                 .frame(minHeight: 44)
                 kopf()
             }
+            .lesebreite(breite, ausrichtung: .leading)
             .padding(.top, 4)
             .padding(.leading, 20)
             .padding(.trailing, 16)
@@ -106,6 +111,7 @@ struct GelbSeite<Titel: View, Rechts: View, Kopf: View, Inhalt: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 inhalt()
             }
+            .lesebreite(breite, ausrichtung: .leading)
             .padding(.horizontal, 20)
             .padding(.top, blattAbstandOben)
             .padding(.bottom, 24)
@@ -212,6 +218,7 @@ struct HauptKnopfB: ButtonStyle {
             )
             .offset(y: gedrueckt ? 2 : 0)
             .animation(.easeOut(duration: 0.1), value: gedrueckt)
+            .lesebreite(Lesebreite.knopf)
     }
 }
 
@@ -236,6 +243,7 @@ struct ZweitKnopfB: ButtonStyle {
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .stroke(aktiv ? (farbe == .bText ? Color.bRand : farbe) : Color.bLinie, lineWidth: betont ? 2 : 1.5))
             .opacity(configuration.isPressed ? 0.65 : 1)
+            .lesebreite(Lesebreite.knopf)
     }
 }
 
