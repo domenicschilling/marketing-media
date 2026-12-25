@@ -257,7 +257,7 @@ export const mails = {
     title: "Deine Testwoche endet bald",
     body: hallo(s) + p(`deine Testwoche endet am <b>${datum(testBis)}</b>.`) +
       p(`Willst du mit Tattoofin weitermachen? Dann hinterlege jetzt deine Karte. Abgebucht wird erst am ${datum(testBis)}: ${monatPreisText(s.monatNetto || CFG.monatNetto)}. Ohne Provision, monatlich kündbar.`) +
-      box(`<b>Ohne Karte</b> endet dein Test am ${datum(testBis)} automatisch. Es entstehen keine Kosten, du musst nichts kündigen.`) +
+      box(`<b>Ohne Karte</b> endet dein Test am ${datum(testBis)} automatisch und dein Zugang wird pausiert. Es entstehen keine Kosten, du musst nichts kündigen.`) +
       p(`Fragen oder hakt etwas beim Einrichten? Schreib uns per WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a>. Wir helfen dir gern.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
     cta: "Karte hinterlegen", ctaUrl: karteUrl,
@@ -273,15 +273,17 @@ export const mails = {
     cta: "Zum Studio-Bereich", ctaUrl: `${CFG.siteUrl}/app.html`,
   }),
 
-  // Testwoche ohne Karte zu Ende (25.12.2026): Stripe hat das Abo beendet, keine Kosten. Weitermachen geht jederzeit mit Karte.
-  testwocheOhneKarteBeendet: (s, { weiterUrl }) => mk("Deine Testwoche ist beendet", {
-    preheader: "Es entstehen keine Kosten. Du kannst jederzeit mit Karte weitermachen.",
-    title: "Deine Testwoche ist beendet",
-    body: hallo(s) + p("deine Testwoche bei Tattoofin ist vorbei. Weil keine Karte hinterlegt war, endet sie automatisch. Es entstehen keine Kosten.") +
-      p(`Du kannst jederzeit mit Karte weitermachen: ${monatPreisText(s.monatNetto || CFG.monatNetto)}, die erste Monatszahlung gleich beim Weitermachen. Ohne Provision, monatlich kündbar.`) +
+  // Testwoche ohne Karte zu Ende (26.12.2026): Stripe hat das Abo beendet, keine Kosten, Zugang gesperrt (Abo-Sperre „Test beendet ohne Karte“).
+  // Mit Karte geht es sofort weiter (neues Abo, Sperre endet mit der Zahlung).
+  testwocheOhneKarteBeendet: (s, { weiterUrl }) => mk("Deine Testwoche ist vorbei: Zugang pausiert", {
+    preheader: "Es entstehen keine Kosten. Mit Karte geht es sofort weiter.",
+    title: "Zugang pausiert, mit Karte sofort weiter",
+    body: hallo(s) + p("deine Testwoche bei Tattoofin ist vorbei. Weil keine Karte hinterlegt war, ist dein Zugang jetzt pausiert: Zahlungslinks, Zahlseite, Theken-QR-Code und Gutschein-Verkauf sind gesperrt. Es entstehen keine Kosten.") +
+      p(`Mit Karte geht es sofort weiter, alles ist noch da: ${monatPreisText(s.monatNetto || CFG.monatNetto)}, die erste Monatszahlung gleich beim Weitermachen. Ohne Provision, monatlich kündbar.`) +
+      box("Geld, das deine Kunden schon bezahlt haben, wird dir wie gewohnt ausgezahlt. Erstattungen an Kunden machst du weiter in deinem Stripe-Konto.") +
       p(`Fragen? Schreib uns per WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a>.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
-    cta: "Mit Karte weitermachen", ctaUrl: weiterUrl,
+    cta: "Karte hinterlegen und weitermachen", ctaUrl: weiterUrl,
   }),
 
   rechnungVersendet: (s, { betragCent, rechnungUrl, faellig }) => mk("Deine Rechnung für das Tattoofin Setup", {

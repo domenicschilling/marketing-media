@@ -14,7 +14,8 @@
 //      → Mitteilung an die App-Geräte mit „Auszahlungen“, Doppelschutz push/payout/<id>). Ist das nicht abonniert, holen die täglichen
 //      Jobs die Mitteilungen der letzten 48 Stunden nach (domain.mjs auszahlungenNachholen).
 //      Testwoche ohne Karte (25.12.2026): zusätzlich customer.subscription.trial_will_end (Erinnerung „Karte hinterlegen“; fehlt es, erinnert
-//      der tägliche Job) und customer.subscription.deleted (Testende ohne Karte → Studio „beendet“, Mail „mit Karte weitermachen“).
+//      der tägliche Job) und customer.subscription.deleted (Testende ohne Karte → seit 26.12.2026 Abo-Sperre „Test beendet ohne Karte“, Mail
+//      „Zugang pausiert, mit Karte sofort weiter“; Neustart mit Karte hebt die Sperre sofort auf: checkout.session.completed bzw. invoice.paid).
 //      Für das Paket Monatlich (Abo) zusätzlich empfohlen: customer.subscription.deleted (Abo von Stripe beendet,
 //      z. B. nach endgültig fehlgeschlagenen Zahlungen) – wird unten verarbeitet, sobald das Ereignis abonniert ist.
 //      Abo-Sperre (30.11.2026): zusätzlich customer.subscription.updated (past_due/unpaid → sperren, active → entsperren). Gesperrt wird bei
@@ -27,7 +28,7 @@ import { aboIdAus, istEigenesAbo, aboSperren, aboEntsperren, sperrPruefung, ents
 import { json, fail, now, brutto, handler } from "./_lib/util.mjs";
 import { stripe, verifyWebhook } from "./_lib/stripe.mjs";
 import { getStudio, saveStudio, studioBy, store, log, zahlungBy, saveZahlung } from "./_lib/store.mjs";
-import { karteErinnern, karteHinterlegtAbschliessen, istTestendeOhneKarte, testendeOhneKarteAbschliessen, neustartAbschliessen } from "./_lib/domain.mjs";
+import { karteErinnern, karteHinterlegtAbschliessen, istTestendeOhneKarte, testendeOhneKarteAbschliessen, neustartAbschliessen, testEndeOhneKarte } from "./_lib/domain.mjs";
 import { auszahlungMelden, umstellungAbschliessen, gratismonatWeiterAbschliessen, notify, notifyAdmin, zaehleAktion, einrichtungUrl, kontoAbgleichen, provisionVerdient, zahlungBezahlt, paketDetails, aufstellerBezahlt, provisionZahlung, stripeDatenNachtragen, fehlerEintrag } from "./_lib/domain.mjs";
 import { mails } from "./_lib/emails.mjs";
 import { loginLink } from "./_lib/auth.mjs";
@@ -368,6 +369,15 @@ export default handler(async (req) => {
       case "invoice.paid": {
         const s = await studioFuer(o);
         if (await appleWaechter(s, event)) break;
+        // Testwoche ohne Karte zu Ende, Studio gesperrt: erste Rechnung des NEUEN Abos („Karte hinterlegen und weitermachen“) bezahlt →
+        // Sperre sofort aufheben, auch wenn checkout.session.completed noch fehlt (wer zuerst kommt, schließt ab; neustartAbschliessen ist idempotent)
+        {
+          const subNeu = aboIdAus(o), meta = o.parent?.subscription_details?.metadata || o.subscription_details?.metadata || {};
+          if (s && testEndeOhneKarte(s) && subNeu && subNeu !== s.stripe?.subscriptionId && meta.neustart === "1" && Number(o.amount_paid) > 0) {
+            await neustartAbschliessen(s, { subscription: subNeu, invoice: o.id, amount_total: Number(o.amount_paid) }, { quelle: "webhook-rechnung" });
+            break;
+          }
+        }
         // Abo-Sperre: Rechnung des eigenen Abos bezahlt → automatisch entsperren (vor dem Testwochen-Zweig, der mit break endet).
         // Nur wenn das Abo bei Stripe JETZT läuft und die auslösende Rechnung nicht mehr offen ist (verspätete Ereignisse, Abo inzwischen beendet).
         if (s?.aboSperre && istEigenesAbo(s, aboIdAus(o))) {
@@ -405,8 +415,10 @@ export default handler(async (req) => {
         const s = (await getStudio(o.metadata?.studioId)) || (await studioBy("cus", o.customer));
         if (await appleWaechter(s, event)) break;
         if (!s || s.stripe?.subscriptionId !== o.id) break;
-        // Testwoche ohne Karte zu Ende (25.12.2026): wie ein Vertragsende nach Kündigung, kurze Mail „mit Karte weitermachen“, keine Abo-Sperre
-        if (istTestendeOhneKarte(s, o)) { await testendeOhneKarteAbschliessen(s, o); break; }
+        // Testwoche ohne Karte zu Ende (26.12.2026): Abo-Sperre „Test beendet ohne Karte“ (sofort), Mail „Zugang pausiert, mit Karte sofort weiter“.
+        // Schon gesperrt (Ereignis kommt erneut, Tagesjob war schneller): nichts weiter, keine zweite Mail, keine Admin-Warnung.
+        if (testEndeOhneKarte(s)) { await log("abo.testende-schon-gesperrt", { studioId: s.id, subscriptionId: o.id }); break; }
+        if (istTestendeOhneKarte(s, o)) { await testendeOhneKarteAbschliessen(s, o, { quelle: "webhook" }); break; }
         s.stripe.aboBeendetAm = now();
         await saveStudio(s);
         if (!["gekuendigt", "beendet", "erstattet"].includes(s.status)) await notifyAdmin("⚠️ Abo Monatlich von Stripe beendet (ohne Kündigung im Portal) – bitte Studio kontaktieren", s, { Abo: o.id, Grund: o.cancellation_details?.reason || "" });

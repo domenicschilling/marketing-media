@@ -58,8 +58,25 @@ window.Ted = window.TF = (function () {
   // Nur im Browser (nie in der App). Knöpfe: offene Rechnung bezahlen, Zahlungsmittel ändern (Stripe-Kundenportal), Stripe-Konto (Auszahlungen
   // und Erstattungen an Kunden), kündigen, abmelden. Abo beendet: kein Bezahl-Knopf (die alte Rechnung startet kein neues Abo), stattdessen „Uns schreiben“.
   var KONTAKT = "info@tattoofin.de";
+  // Testwoche ohne Karte zu Ende (26.12.2026, Grund testende_ohne_karte): eigener Hinweis mit Knopf „Karte hinterlegen und weitermachen“
+  // (POST /api/portal/karte → Stripe-Checkout neues Abo). Die Sperre endet sofort mit der Zahlung.
+  function testendeBox(d) {
+    var knopf = function (art, klasse, label) { return '<button type="button" class="btn ' + klasse + '" data-sperre="' + art + '">' + label + "</button>"; };
+    return '<div style="padding:0 16px"><div class="sperre" role="alert" style="max-width:520px;margin:24px auto;padding:20px;border-radius:16px;background:#fff;color:#13243d;text-align:left;box-shadow:0 2px 12px rgba(0,0,0,.08)">' +
+      '<h2 style="margin:0 0 10px;font-size:22px">Deine Testwoche ist vorbei. Karte hinterlegen und weitermachen</h2>' +
+      '<p style="margin:0 0 10px">Weil keine Karte hinterlegt war, ist dein Zugang pausiert: Zahlungslinks, Zahlseite und Gutschein-Verkauf sind gesperrt. Es sind keine Kosten entstanden.</p>' +
+      '<p style="margin:0 0 16px">Mit Karte geht es sofort weiter, alles ist noch da. Paket Monatlich: ' + esc(monatPreis(Number(d.monatNetto) || 4193)) + ', ohne Provision, monatlich kündbar. Die erste Monatszahlung ist gleich beim Weitermachen.</p>' +
+      '<div style="display:flex;flex-direction:column;gap:10px">' +
+        knopf("karte", "gold", "Karte hinterlegen und weitermachen") +
+        knopf("stripe", "", "Stripe-Konto öffnen (Auszahlungen und Erstattungen)") +
+        knopf("abmelden", "ghost", "Abmelden") +
+      "</div>" +
+      '<p class="klein" style="margin:14px 0 0">Geld, das deine Kunden schon bezahlt haben, wird dir wie gewohnt ausgezahlt.</p>' +
+      '<p class="klein" data-sperre="meldung" role="status" style="margin:10px 0 0"></p></div></div>';
+  }
   function sperrBox(d) {
     d = d || {}; var sp = d.sperre || {}, beendet = sp.grund === "abo_beendet";
+    if (sp.grund === "testende_ohne_karte") return testendeBox(d);
     var umfang = "dein Studio-Bereich, deine Zahlungslinks, deine Zahlseite und dein Gutschein-Verkauf";
     var text = beendet
       ? "Dein Tattoofin-Abo wurde beendet, weil die Zahlung nicht geklappt hat. Darum sind " + umfang + " gesperrt. Schreib uns an " + KONTAKT + ", dann klären wir das zusammen und schalten dich wieder frei."
@@ -87,6 +104,7 @@ window.Ted = window.TF = (function () {
       var b = ev.target.closest("[data-sperre]"); if (!b || b.tagName === "A") return;
       var art = b.getAttribute("data-sperre"), w = null;
       try {
+        if (art === "karte") { b.disabled = true; meld("Einen Moment, die sichere Stripe-Seite öffnet sich …"); var kk = await api("/api/portal/karte", { body: {} }); location.href = kk.url; return; }
         if (art === "portal") { b.disabled = true; var r = await api("/api/portal/rechnungen", { body: {} }); location.href = r.url; }
         if (art === "stripe") { w = window.open("", "_blank"); var sd = await api("/api/portal/stripe-dashboard", { body: {} }); if (w) w.location.href = sd.url; else location.href = sd.url; }
         if (art === "abmelden") { await api("/api/logout", { method: "POST" }); location.href = "/login.html"; }

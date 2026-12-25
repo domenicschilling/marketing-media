@@ -276,6 +276,14 @@ body.app.studio-b{padding-bottom:calc(92px + env(safe-area-inset-bottom));min-he
 .studio-b .tabs a{background:transparent;border:0;box-shadow:none;border-radius:12px;font:600 15px/1 var(--b-sys);color:var(--b-leise);padding:0 14px;min-height:44px;display:inline-flex;align-items:center}
 .studio-b .tabs a:hover{transform:none;color:var(--b-blau)}
 .studio-b .tabs a.on{background:var(--b-blau);color:#fff;transform:none;box-shadow:none}
+/* Handy (26.12.2026): 7 Reiter als eine waagerecht wischbare Leiste statt 3 Reihen. Nur die Leiste scrollt, nie die ganze Seite.
+   Der aktive Reiter wird beim Laden und beim Wechsel in die Mitte gescrollt (portal.js tab()). Tippflächen mindestens 44 px. */
+@media (max-width:600px){
+  .studio-b .tabs{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;min-width:0;scroll-snap-type:x proximity;scroll-padding-inline:4px;
+    -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;-ms-overflow-style:none}
+  .studio-b .tabs::-webkit-scrollbar{display:none}
+  .studio-b .tabs a{flex:0 0 auto;white-space:nowrap;scroll-snap-align:start;min-height:44px;min-width:44px;justify-content:center}
+}
 .studio-b .kpis{gap:12px}
 .studio-b .kpi{background:var(--b-flaeche);border:0;border-radius:20px;box-shadow:none;padding:16px 18px}
 .studio-b .kpi:nth-child(1){background:var(--b-gelb);color:var(--b-blau)}

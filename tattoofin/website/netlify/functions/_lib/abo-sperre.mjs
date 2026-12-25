@@ -10,10 +10,10 @@
 // Sicherungen (Prüfung 30.11.2026): Webhook entscheidet nach dem aktuellen Stand bei Stripe (sperrPruefung/entsperrPruefung), Sperren und
 // Entsperren atomar (store.setNeu), veraltete Schreibvorgänge können die Sperre nicht verlieren (store.saveStudio + aboSperreNr), Kassen
 // beenden mit Zeitlimit und Fortsetzung (aboSperre.kassenBeendet), optionale Ankündigungsfrist (config.aboSperrFristTage, aboSperre.ab).
-import { aboPflichtig, aboGesperrt, aboNichtBetroffenGrund, LAUFENDE_STATUS, aboSperrFristTage, aboSperreAngekuendigt, aboSperrStichtag } from "./config.mjs";
+import { aboPflichtig, aboGesperrt, aboNichtBetroffenGrund, LAUFENDE_STATUS, aboSperrFristTage, aboSperreAngekuendigt, aboSperrStichtag, TESTENDE_GRUND } from "./config.mjs";
 import { saveStudio, getStudio, log, zahlungenVon, saveZahlung, allStudios, store } from "./store.mjs";
 import { stripe } from "./stripe.mjs";
-import { notify, notifyAdmin } from "./domain.mjs";
+import { notify, notifyAdmin, istTestendeOhneKarte } from "./domain.mjs";
 import { mails } from "./emails.mjs";
 import { now } from "./util.mjs";
 
@@ -22,6 +22,8 @@ export const SPERR_GRUND_TEXT = {
   abo_unbezahlt: "Abo unbezahlt (überfällig)",
   abo_beendet: "Abo unbezahlt beendet",
   admin: "vom Admin gesperrt",
+  // Testwoche ohne Karte zu Ende (26.12.2026): gesetzt von domain.testendeOhneKarteAbschliessen, aufgehoben von domain.neustartAbschliessen
+  [TESTENDE_GRUND]: "Test beendet ohne Karte",
 };
 const idVon = (x) => (x && typeof x === "object" ? x.id : x || "");
 // Abo-ID einer Rechnung. Ab Stripe-API-Version 2025-03-31 („basil“) fehlt invoice.subscription; dann steht sie unter parent.subscription_details.
@@ -102,7 +104,8 @@ export async function aboSperren(s, { grund = "zahlung_fehlgeschlagen", invoiceI
   }
   // sofort: Einzelfall auf Anweisung von Domenic (z. B. 30.11.2026 Jasmina), ohne Ankündigungsfrist
   // Sonst Frist nach der Vertragsfassung des Studios: ab 2026-12g sofort, ältere 7 Tage (config.aboSperrFristTage)
-  const frist = grund === "admin" || sofort ? 0 : aboSperrFristTage(s);
+  // Testende ohne Karte (26.12.2026): immer sofort, ohne Ankündigungsfrist (Erinnerung kam vorher per Mail; ohne Karte endet der Vertrag, § 5 Abs. 5)
+  const frist = grund === "admin" || grund === TESTENDE_GRUND || sofort ? 0 : aboSperrFristTage(s);
   const ab = frist ? aboSperrStichtag(seit, frist) : null;
   s.aboSperre = { seit, grund, subscriptionId: s.stripe.subscriptionId, invoiceId: invoiceId || "", rechnungUrl: rechnungUrl || "", quelle,
     ...(ab ? { ab, angekuendigtAm: seit } : {}), ...(Number.isFinite(betragCent) ? { betragCent } : {}) };
@@ -110,7 +113,8 @@ export async function aboSperren(s, { grund = "zahlung_fehlgeschlagen", invoiceI
   await log(ab ? "abo.sperre-angekuendigt" : "abo.gesperrt", { studioId: s.id, grund, quelle, invoiceId: invoiceId || null, ab });
   const details = { Grund: SPERR_GRUND_TEXT[grund] || grund, Quelle: quelle, Abo: s.stripe.subscriptionId, Rechnung: invoiceId || "–",
     ...(s.aboAusnahme ? { Hinweis: "Von Hand freigeschaltet: Sperre wirkt erst, wenn die Freischaltung aufgehoben wird." } : {}),
-    Entsperren: "automatisch, sobald Stripe die Rechnung als bezahlt und das Abo als aktiv meldet; notfalls im Admin „Von Hand freischalten“" };
+    Entsperren: grund === TESTENDE_GRUND ? "automatisch und sofort, sobald das Studio mit Karte weitermacht (neues Abo, Knopf im Studio-Bereich und in der Mail); notfalls im Admin „Von Hand freischalten“"
+      : "automatisch, sobald Stripe die Rechnung als bezahlt und das Abo als aktiv meldet; notfalls im Admin „Von Hand freischalten“" };
   if (ab) {
     await notifyAdmin(`Sperre angekündigt (ab ${datumDe(ab)}): ${SPERR_GRUND_TEXT[grund] || grund}`, s, { ...details, Gesperrt_ab: datumDe(ab) });
     if (mitStudioMail) await ankuendigungSenden(s, { rechnungUrl, betragCent });
@@ -230,6 +234,12 @@ export async function aboUrteil(s) {
     abbruchGrund: sub.cancellation_details?.reason || "" };
   const gekuendigt = Boolean(s.kuendigung) || s.status === "gekuendigt";
   if (["active", "trialing"].includes(sub.status)) return { ...aus, urteil: "frei", grund: "Abo läuft" };
+  // Testwoche ohne Karte zu Ende (26.12.2026): schon gesperrt → bleibt gesperrt (kein Zweifel, keine Admin-Mail); noch nicht gesperrt → das
+  // übernimmt der Testwochen-Lauf in domain.taeglicheJobs (mit eigener Mail), hier keine Aktion und kein „bitte prüfen“
+  if (["canceled", "incomplete_expired"].includes(sub.status)) {
+    if (s.aboSperre?.grund === TESTENDE_GRUND) return { ...aus, urteil: "sperren", sperrGrund: TESTENDE_GRUND, grund: SPERR_GRUND_TEXT[TESTENDE_GRUND] };
+    if (istTestendeOhneKarte(s, sub)) return { ...aus, urteil: "testende", grund: "Testwoche ohne Karte zu Ende (sperrt der Testwochen-Lauf)" };
+  }
   if (["past_due", "unpaid"].includes(sub.status)) {
     if (gekuendigt) return { ...aus, urteil: "zweifel", grund: "gekündigt und Zahlung offen" };
     return { ...aus, urteil: "sperren", sperrGrund: "abo_unbezahlt", grund: SPERR_GRUND_TEXT.abo_unbezahlt };
@@ -321,4 +331,4 @@ export async function abosTaeglich() {
 
 // Für Antworten an das Website-Dashboard (nie an die App: dort nur der neutrale Text ohne Link, Apple 3.1.1)
 export const sperreOeffentlich = (s) => (s?.aboSperre ? { grund: s.aboSperre.grund, seit: s.aboSperre.seit, ...(s.aboSperre.ab ? { ab: s.aboSperre.ab } : {}),
-  rechnungUrl: s.aboSperre.grund === "abo_beendet" ? "" : s.aboSperre.rechnungUrl || "" } : null);
+  rechnungUrl: ["abo_beendet", TESTENDE_GRUND].includes(s.aboSperre.grund) ? "" : s.aboSperre.rechnungUrl || "" } : null);

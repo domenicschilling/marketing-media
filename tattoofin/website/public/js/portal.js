@@ -27,6 +27,12 @@
     if (D && D.rolle === "team" && ["vertrag", "konto"].indexOf(t) >= 0) t = "uebersicht";
     document.querySelectorAll("[data-tab]").forEach(function (s) { s.classList.toggle("hidden", s.dataset.tab !== t); });
     document.querySelectorAll("#tabs a").forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + t); });
+    // Handy: Reiterleiste wischt waagerecht (studio-b.css) → aktiven Reiter sichtbar in die Mitte scrollen, ohne die Seite zu bewegen
+    var nav = $("tabs"), on = nav && nav.querySelector("a.on");
+    if (nav && on && nav.scrollWidth > nav.clientWidth + 1) {
+      var nr = nav.getBoundingClientRect(), or = on.getBoundingClientRect();
+      nav.scrollLeft += (or.left - nr.left) - (nav.clientWidth - or.width) / 2;
+    }
   }
   window.addEventListener("hashchange", tab);
 

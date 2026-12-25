@@ -54,7 +54,7 @@
 // Team → 403 nur_inhaber, ältere Sitzung ohne Adresse in einem Studio mit Team-Adressen → 403 neu_einloggen. GET /api/portal liefert „rolle“.
 // Mandantentrennung: Jede Abfrage nutzt ausschließlich das Studio aus dem Session-Cookie bzw. App-Token; Zahlungen werden
 // über zahlung/<studioId>/<id> gelesen, fremde IDs ergeben immer 404.
-import { CFG, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse, aboGesperrt, ZUGANG_GESPERRT_TEXT } from "./_lib/config.mjs";
+import { CFG, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse, aboGesperrt, ZUGANG_GESPERRT_TEXT, testendeGesperrt } from "./_lib/config.mjs";
 import { sperreOeffentlich } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, id, now, handler, isEmail, parseBetrag, clientIp, euro } from "./_lib/util.mjs";
 import { saveStudio, zahlungenVon, getZahlung, saveZahlung, abrechnungenVon, getLeistung, store, log } from "./_lib/store.mjs";
@@ -62,7 +62,7 @@ import { currentStudio, clearCookie, appZugangGesperrt, sessionCookie, webRolle,
 import { studiosFuerWechsel, wechselZiel } from "./_lib/studio-wechsel.mjs";
 import { geraeteWiderrufen } from "./_lib/app-geraete.mjs";
 import { stripe, dashboardLink, accountSession, ensureConnectedAccount } from "./_lib/stripe.mjs";
-import { karteOderWeiterCheckout, testOhneKarte, testEndeOhneKarte, inTestwoche } from "./_lib/domain.mjs";
+import { karteOderWeiterCheckout, testOhneKarte, testEndeOhneKarte, inTestwoche, aboZahlungsmittel } from "./_lib/domain.mjs";
 import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, gratisWeiterCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen, gesamtCent } from "./_lib/domain.mjs";
 import { fuerStudio, oeffentlich, zahlungsLink, trinkgeldAn } from "./_lib/studio-ansicht.mjs";
 import { randomBytes } from "node:crypto";
@@ -127,14 +127,16 @@ const NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "r
 // und Link ins eigene Stripe-Konto; bringt kein neues Geld, Rückzahlungsrechte der Kunden z. B. §§ 355, 357 BGB). Die Admin-Ansicht ist nie
 // gesperrt (zeigt ein Hinweisband).
 // Mit App-Token kommt ein gesperrtes Studio gar nicht bis hier (auth.mjs appStudio → 401), sonst gäbe es nur den neutralen Text.
-const SPERRE_OFFEN = (bereich, sub, aktion, m) =>
+// Testwoche ohne Karte zu Ende (26.12.2026, Grund testende_ohne_karte): zusätzlich offen „Karte hinterlegen und weitermachen“ (POST karte, nur Web).
+const SPERRE_OFFEN = (bereich, sub, aktion, m, s) => (bereich === "karte" && m === "POST" && testendeGesperrt(s)) ||
   (bereich === "abmelden" && m === "POST") || (bereich === "rechnungen" && m === "POST") || (bereich === "kuendigung" && ["POST", "DELETE"].includes(m)) ||
   (bereich === "nachweis" && sub && m === "GET") || (bereich === "gutschein" && sub && aktion === "pdf" && m === "GET") ||
   (bereich === "erstattung" && sub && m === "POST") || (bereich === "stripe-dashboard" && m === "POST");
 export const ABO_GESPERRT_TITEL = "Dein Abo ist nicht bezahlt";
+export const TESTENDE_GESPERRT_TITEL = "Deine Testwoche ist vorbei";
 const sperrAntwort = (s) => (s._app
   ? { error: ZUGANG_GESPERRT_TEXT, code: "zugang_gesperrt" }
-  : { error: ABO_GESPERRT_TITEL, code: "abo_gesperrt", sperre: sperreOeffentlich(s), firma: s.firma || "", kuendigung: s.kuendigung ? { zum: s.kuendigung.zum || null } : null });
+  : { error: testendeGesperrt(s) ? TESTENDE_GESPERRT_TITEL : ABO_GESPERRT_TITEL, code: "abo_gesperrt", ...(testendeGesperrt(s) ? { monatNetto: s.monatNetto || CFG.monatNetto } : {}), sperre: sperreOeffentlich(s), firma: s.firma || "", kuendigung: s.kuendigung ? { zum: s.kuendigung.zum || null } : null });
 
 // ---- Erstattung (Web und App) ----
 export const ERSTATTUNG_GRUENDE = { abgesagt: "Termin abgesagt", falscher_betrag: "Falscher Betrag", doppelt: "Doppelt bezahlt", anderer: "Anderer Grund" };
@@ -200,7 +202,7 @@ export default handler(async (req, context) => {
   if (!s) return (await appZugangGesperrt(req)) ? json({ error: ZUGANG_GESPERRT_TEXT, code: "zugang_gesperrt" }, 403) : json({ error: "Bitte einloggen", code: "nicht_angemeldet" }, 401);
   const url = new URL(req.url);
   const [bereich, sub] = url.pathname.replace(/^\/api\/portal\/?/, "").split("/").filter(Boolean);
-  if (aboGesperrt(s) && !s._ansicht && !SPERRE_OFFEN(bereich, sub, url.pathname.split("/").filter(Boolean).pop(), req.method)) return json(sperrAntwort(s), 403);
+  if (aboGesperrt(s) && !s._ansicht && !SPERRE_OFFEN(bereich, sub, url.pathname.split("/").filter(Boolean).pop(), req.method, s)) return json(sperrAntwort(s), 403);
   if (s._app && (NUR_WEB.includes(bereich) || (bereich === "kuendigung" && req.method === "DELETE"))) return json({ error: "Das geht nur im Dashboard.", code: "nur_web" }, 403);
   if (s._app && s._app.rolle !== "inhaber" && NUR_INHABER.includes(bereich)) return json({ error: "Das kann nur der Inhaber.", code: "nur_inhaber" }, 403);
   // Browser (seit 10.12.2026, Entscheidung Domenic): Team-Adressen dürfen dasselbe wie in der App, also kein Kündigen, kein Paket- oder
@@ -326,7 +328,15 @@ export default handler(async (req, context) => {
   if (bereich === "karte" && req.method === "POST") {
     if (s._ansicht) return fail("In der Admin-Ansicht nicht möglich.", 403);
     if (s.demo) return fail("Im Demo-Studio wird keine Karte hinterlegt.", 403);
-    if (s.karteHinterlegtAm || !(testOhneKarte(s) || testEndeOhneKarte(s) || (inTestwoche(s) && s.testKarte !== true))) return fail("Für dein Studio ist gerade keine Karte nötig.", 409);
+    // Nach dem Testende ohne Karte (gesperrt): immer „Karte hinterlegen und weitermachen“ (neues Abo, Sperre endet mit der Zahlung)
+    if (testEndeOhneKarte(s)) return json({ url: await karteOderWeiterCheckout(s) });
+    if (s.karteHinterlegtAm || !(testOhneKarte(s) || (inTestwoche(s) && s.testKarte !== true))) return fail("Für dein Studio ist gerade keine Karte nötig.", 409);
+    // Testwoche vor dem 25.12.2026 gestartet (s.testKarte unbekannt): Diese Studios haben die Karte schon bei der Bestellung hinterlegt.
+    // Erst bei Stripe nachsehen, nicht in die Karten-Kasse schicken (Prüfer-Hinweis 26.12.2026).
+    if (s.testKarte === undefined) {
+      const z = await aboZahlungsmittel(s);
+      if (z.hat) { s.testKarte = true; await saveStudio(s); return fail("Deine Karte ist schon hinterlegt. Nach der Testwoche läuft Tattoofin einfach weiter.", 409); }
+    }
     return json({ url: await karteOderWeiterCheckout(s) });
   }
 

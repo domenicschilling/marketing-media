@@ -9,7 +9,7 @@
 //   demo         Demo-Studios (App-Prüfung bei Apple), getrennt und NIE in den Kennzahlen
 // Test-Studios aus Apple-Sandbox/TestFlight (s.sandbox) stehen in der Liste (Karte test: true), zählen aber nicht in den Kennzahlen.
 // Jede Karte trägt zahlend (gleiche Regel wie kennzahlen.zahlend), damit Kachel und Filter dieselbe Zahl zeigen.
-import { CFG, paketVon, provisionSatz, istApple, berlinMitternacht, netto, aboGesperrt, gratisAbgelaufen } from "./config.mjs";
+import { CFG, paketVon, provisionSatz, istApple, berlinMitternacht, netto, aboGesperrt, gratisAbgelaufen, testendeGesperrt } from "./config.mjs";
 import { allStudios, zahlungenVon, store, normEmail, AKTIV } from "./store.mjs";
 import { STATUS, provisionVerdient } from "./domain.mjs";
 import { stripe } from "./stripe.mjs";
@@ -23,11 +23,13 @@ export const istTest = (s) => Boolean(s?.demo || s?.sandbox);
 // Apple-Studio in der kostenlosen Probezeit: läuft, hat aber noch nie gezahlt
 // Probezeit: Apple-Probezeit oder Testwoche im Web (17.11.2026: Karte hinterlegt, erste Abbuchung nach der Testwoche, s.testBis ohne s.bezahltAm)
 // Einladung mit Gratismonat (03.12.2026) zählt wie eine Probezeit (zahlt nichts, bis es selbst bestellt)
-// Testwoche ohne Karte zu Ende (25.12.2026): Studio „beendet“, keine Probezeit mehr, eigene Anzeige „Test beendet (ohne Karte)“
-export const testBeendetOhneKarte = (s) => Boolean(s && s.status === "beendet" && s.kuendigung?.testendeOhneKarte);
+// Testwoche ohne Karte zu Ende (seit 26.12.2026: gesperrt, Abo-Sperre Grund testende_ohne_karte): keine Probezeit mehr,
+// eigene Anzeige „Gesperrt: Test beendet ohne Karte“
+export const testBeendetOhneKarte = (s) => testendeGesperrt(s);
 const inProbe = (s) => (istApple(s) && Boolean(s.apple?.probe)) || (!istApple(s) && Boolean(s.testBis) && !s.bezahltAm && !testBeendetOhneKarte(s)) || s.zahlart === "gratismonat";
 // Zahlendes Studio: echt (kein Demo/Test), läuft (auch gekündigt bis Vertragsende), keine Einladung, nicht in der Probezeit
-export const istZahlend = (s) => !istTest(s) && LAUFEND.includes(s.status) && s.zahlart !== "geschenk" && !inProbe(s);
+// Gesperrt nach dem Testende ohne Karte (26.12.2026): Status bleibt einrichtung/live, zahlt aber nichts → nicht zahlend
+export const istZahlend = (s) => !istTest(s) && LAUFEND.includes(s.status) && s.zahlart !== "geschenk" && !inProbe(s) && !testBeendetOhneKarte(s);
 // Fester Zeitpunkt der Anmeldung (nicht updatedAt: das ändern auch Erinnerungs-Mail und Ablauf der Kasse)
 const anmeldungAm = (s) => s.anmeldungFehler?.am || s.vertrag?.akzeptiertAm || s.createdAt || null;
 const eur = (c) => (c / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
@@ -87,7 +89,7 @@ function karte(s, zahlungen, g) {
   const gruppe = GRUPPE[s.status] || "entwurf";
   return {
     id: s.id, firma: s.firma || "(ohne Namen)", ort: s.ort || "", email: s.email || "", telefon: s.telefon || "",
-    status: s.status, statusText: gruppe === "entwurf" ? "Abgebrochen" : testBeendetOhneKarte(s) ? "Test beendet (ohne Karte)" : STATUS[s.status] || s.status, gruppe,
+    status: s.status, statusText: gruppe === "entwurf" ? "Abgebrochen" : testBeendetOhneKarte(s) ? "Gesperrt: Test beendet ohne Karte" : STATUS[s.status] || s.status, gruppe,
     testBeendetOhneKarte: testBeendetOhneKarte(s),
     zahlend: istZahlend(s), probe: inProbe(s), zahlart: s.zahlart || "", zahlartText: istApple(s) ? "App Store (zahlt Apple aus)" : ZAHLART[s.zahlart] || s.zahlart || "",
     provision, recht: s.recht?.version ? { version: s.recht.version, am: s.recht.am || null, aktuell: s.recht.version === CFG.rechtVersion } : null,

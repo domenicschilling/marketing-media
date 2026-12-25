@@ -1580,7 +1580,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     const mEnde = mailsAn(EM).filter((m) => /Deine Testwoche endet am/.test(m.subject));
     const mKarte = mailsAn(EM).filter((m) => /Karte hinterlegen, sonst endet dein Test am/.test(m.subject));
     check(!r0.some((x) => /^testwoche-(endet-bald|karte-fehlt)$/.test(x[0]) && x[1] === "Testwoche Studio") && r1.some((x) => x[0] === "testwoche-karte-fehlt" && x[1] === "Testwoche Studio") && !r2.some((x) => x[1] === "Testwoche Studio" && /^testwoche-/.test(x[0])) && mKarte.length === 1 && mEnde.length === 0
-      && /Willst du mit Tattoofin weitermachen\? Dann hinterlege jetzt deine Karte/.test(tx(mKarte[0])) && /49,90 €/.test(tx(mKarte[0])) && /Ohne Karte endet dein Test am .* automatisch\. Es entstehen keine Kosten/.test(tx(mKarte[0])) && /\/api\/karte\?id=/.test(mKarte[0].html),
+      && /Willst du mit Tattoofin weitermachen\? Dann hinterlege jetzt deine Karte/.test(tx(mKarte[0])) && /49,90 €/.test(tx(mKarte[0])) && /Ohne Karte endet dein Test am .* automatisch und dein Zugang wird pausiert\. Es entstehen keine Kosten/.test(tx(mKarte[0])) && /\/api\/karte\?id=/.test(mKarte[0].html),
       "Ohne Karte: 2 Tage vor Ende genau einmal „Karte hinterlegen, sonst endet dein Test am …“ mit Knopf (/api/karte), nicht 4 Tage vorher, keine „läuft einfach weiter“-Mail", mKarte[0]?.subject);
     // Studio-Bereich: Hinweis + Knopf, Karte hinterlegen (Stripe-Checkout „setup“) → Karte am Abo und am Kunden
     const pv = ((await json("/api/portal", {}, a.cookie)).data || {}).studio || {};
@@ -1742,7 +1742,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
 });
 
 // =====================================================================================================
-await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einmal (Webhook trial_will_end + Tagesjob), mit Karte keine, Testende ohne Karte → beendet + Mail, Weitermachen mit Karte", async () => {
+await abschnitt("21b Testwoche ohne Karte (Domenic 25./26.12.2026): Erinnerung einmal (Webhook trial_will_end + Tagesjob), mit Karte keine, Testende ohne Karte → automatisch gesperrt + Mail, Karte hinterlegen → sofort entsperrt", async () => {
   const { CFG } = await import("../netlify/functions/_lib/config.mjs");
   const vorher = CFG.testTage;
   const tx = (m) => String(m?.html || "").replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ");
@@ -1750,6 +1750,7 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
   CFG.testTage = 7;
   delete process.env.TF_JETZT;
   try {
+    const { sendeWebhook } = await import("../netlify/functions/_lib/stripe-sim.mjs");
     // A) Studio ohne Karte
     const EA = "ohne-karte@betrieb.test";
     const a = await anmelden("monatlich", EA, "Ohne Karte Studio");
@@ -1774,34 +1775,72 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
     const mitT = await fetch(linkA.replace(/^https?:\/\/[^/]+/, BASE).replace(/&amp;/g, "&"), { redirect: "manual" });
     check(ohneT.status === 302 && /login\.html/.test(ohneT.headers.get("location")) && /login\.html/.test(falschT.headers.get("location") || "") && mitT.status === 302 && /\/pay\/cs_/.test(mitT.headers.get("location") || ""),
       "/api/karte: ohne bzw. mit falschem Zeichen → Login; mit Link aus der Mail → Stripe-Checkout „setup“", mitT.headers.get("location"));
-    // Testende ohne Karte: Stripe beendet das Abo → Studio „beendet“, Mail „Testwoche beendet“ mit Weiter-Link, Admin-Mail, keine Sperre
-    await mock(`testende/${a1.stripe.subscriptionId}`); await wait(400);
+    // Vorher (Testwoche): Stripe-Konto fertig, Zahlungslink an einen Kunden geschickt, Kunde hat die Kasse schon geöffnet
+    await einrichten(a.id, a.cookie);
+    const zlA = await post("/api/portal/zahlung", { betrag: "200", kunde: "Kim Kunde", email: "kim@kunde.test", beschreibung: "Rose Unterarm" }, a.cookie);
+    const zidA = zlA.data.zahlung?.id;
+    const stA = await post("/api/pay", { z: zidA, inhaltOk: true });
+    const csA = (await sessions()).find((x) => x.metadata?.tattoofinZahlung === zidA);
+    check(zlA.status === 201 && Boolean(stA.data.url) && Boolean(csA), "Vorher (Testwoche): Zahlungslink angelegt, Kunde hat die Kasse geöffnet", `${zlA.status} ${csA?.id}`);
+    // (a) Testende ohne Karte über das Ereignis customer.subscription.deleted → automatisch gesperrt (Abo-Sperre „Test beendet ohne Karte“)
+    await mock(`testende/${a1.stripe.subscriptionId}`); await wait(500);
     const a3 = (await detail(a.id)).studio || {};
-    const mEnde = mailAnMit(EA, /Deine Testwoche ist beendet/);
-    check(a3.status === "beendet" && a3.kuendigung?.testendeOhneKarte === true && a3.kuendigung?.vorherStatus === "einrichtung" && Boolean(a3.vertragsende) && Boolean(a3.stripe?.aboBeendetAm) && !a3.aboSperre
-      && Boolean(mEnde) && /Es entstehen keine Kosten/.test(tx(mEnde)) && /\/api\/karte\?id=/.test(mEnde.html) && /Mit Karte weitermachen/.test(mEnde.html)
-      && mailsAn("admin@betrieb.test").some((m) => /Testwoche ohne Karte beendet/.test(m.subject)) && !mailsAn("admin@betrieb.test").some((m) => /Abo Monatlich von Stripe beendet \(ohne Kündigung/.test(m.subject) && m.html.includes("Ohne Karte Studio")),
-      "customer.subscription.deleted (Testende ohne Karte): Studio „beendet“ wie nach Kündigung, Mail „Testwoche beendet, keine Kosten, mit Karte weitermachen“, Admin-Hinweis, keine Abo-Sperre", `${a3.status} ${a3.kuendigung?.grund}`);
+    const mEnde = mailsAn(EA).filter((m) => /Deine Testwoche ist vorbei: Zugang pausiert/.test(m.subject));
+    check(a3.status === "einrichtung" && a3.aboSperre?.grund === "testende_ohne_karte" && !a3.aboSperre?.ab && a3.aboSperre?.quelle === "webhook" && !a3.kuendigung && Boolean(a3.stripe?.aboBeendetAm) && Boolean(a3.testendeAm),
+      "(a) customer.subscription.deleted (Testende ohne Karte) → sofort gesperrt (Abo-Sperre „testende_ohne_karte“, ohne Frist), Status bleibt, keine Kündigung", JSON.stringify(a3.aboSperre || {}).slice(0, 120));
+    check(mEnde.length === 1 && /Zugang/.test(tx(mEnde[0])) && /pausiert/.test(tx(mEnde[0])) && /keine Kosten/.test(tx(mEnde[0])) && /\/api\/karte\?id=/.test(mEnde[0].html) && /Karte hinterlegen und weitermachen/.test(mEnde[0].html)
+      && mailsAn("admin@betrieb.test").some((m) => /Studio gesperrt: Test beendet ohne Karte/.test(m.subject) && m.html.includes("Ohne Karte Studio"))
+      && !mailsAn("admin@betrieb.test").some((m) => /Abo Monatlich von Stripe beendet \(ohne Kündigung/.test(m.subject) && m.html.includes("Ohne Karte Studio")),
+      "Mail „Zugang pausiert, mit Karte sofort weiter“ mit Knopf „Karte hinterlegen und weitermachen“, Admin-Mail „Studio gesperrt: Test beendet ohne Karte“", mEnde[0]?.subject);
+    check(Boolean(a3.aboSperre?.kassenBeendet) && ((await sessions()).find((x) => x.id === csA?.id) || {}).status === "expired",
+      "Vorher verschickter Zahlungslink: die schon geöffnete Kasse des Kunden wurde beendet (wie bei jeder Abo-Sperre)", a3.aboSperre?.kassenBeendet || "");
+    // Ereignis kommt erneut → keine zweite Mail, keine Admin-Warnung
+    await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "customer.subscription.deleted", (await mockState()).subscriptions[a1.stripe.subscriptionId]); await wait(300);
+    check(mailsAn(EA).filter((m) => /Zugang pausiert/.test(m.subject)).length === 1 && Boolean(((await detail(a.id)).studio || {}).aboSperre), "Ereignis kommt erneut → keine zweite Mail, Sperre bleibt", "");
+    // Tagesjob und Abo-Abgleich lassen die Sperre stehen und melden keinen „Zweifel“
+    const adminVorJob = mailsAn("admin@betrieb.test").length;
+    await domain.taeglicheJobs(new Date(Date.parse(a1.testBis) + 864e5));
+    check(((await detail(a.id)).studio || {}).aboSperre?.grund === "testende_ohne_karte" && !mailsAn("admin@betrieb.test").slice(adminVorJob).some((m) => /Abo-Abgleich: bitte prüfen/.test(m.subject) && m.html.includes("Ohne Karte Studio")),
+      "Tagesjob danach: Sperre bleibt, kein „Abo-Abgleich: bitte prüfen“ für dieses Studio", "");
     const ue = await admin("uebersicht");
     const kA = (ue.studios || []).find((x) => x.id === a.id) || {};
-    check(kA.zahlend === false && kA.status === "beendet", "Admin-Übersicht: beendetes Teststudio zählt nicht als zahlend", JSON.stringify({ zahlend: kA.zahlend, probe: kA.probe, status: kA.status }));
-    // Prüfer-Mangel d (25.12.2026): Admin-Liste zeigt „Test beendet (ohne Karte)“ statt „Probezeit“
-    check(kA.probe === false && kA.statusText === "Test beendet (ohne Karte)" && kA.testBeendetOhneKarte === true && !(ue.kennzahlen?.zahlend?.probe > 0 && false),
-      "Admin-Liste: beendetes Teststudio ohne Karte heißt „Test beendet (ohne Karte)“, nicht „Probezeit“", JSON.stringify({ probe: kA.probe, statusText: kA.statusText }));
+    check(kA.zahlend === false && kA.probe === false && kA.aboGesperrt === true && kA.statusText === "Gesperrt: Test beendet ohne Karte" && kA.testBeendetOhneKarte === true,
+      "Admin-Übersicht: „Gesperrt: Test beendet ohne Karte“, nicht zahlend, keine Probezeit", JSON.stringify({ zahlend: kA.zahlend, probe: kA.probe, statusText: kA.statusText }));
     { const adminJs = await (await fetch(BASE + "/js/admin.js")).text();
-      check(/testBeendetOhneKarte/.test(adminJs) && /s\.probe \? '<span class="pille blau">Probezeit/.test(adminJs), "Admin-App: Detail „Test beendet (ohne Karte)“, Pille „Probezeit“ nur bei probe", ""); }
-    // Studio-Bereich nach dem Testende: Hinweis „Testwoche beendet“ + Knopf → neues Abo (sofort bezahlt), danach wieder aktiv
-    const pA = ((await json("/api/portal", {}, a.cookie)).data || {}).studio || {};
-    check(pA.testwoche?.beendetOhneKarte === true, "Studio-Bereich: testwoche.beendetOhneKarte (Knopf „Mit Karte weitermachen“)", JSON.stringify(pA.testwoche));
-    const w = await post("/api/portal/karte", {}, a.cookie);
+      check(/Gesperrt: Test beendet ohne Karte/.test(adminJs) && /testBeendetOhneKarte/.test(adminJs) && /s\.probe \? '<span class="pille blau">Probezeit/.test(adminJs), "Admin-App: Pille und Detail „Gesperrt: Test beendet ohne Karte“, Pille „Probezeit“ nur bei probe", ""); }
+    // (b) Gesperrtes Studio kann sich anmelden (frischer Login-Link), sieht nur den Sperr-Hinweis, Funktionen antworten mit Sperr-Code
+    const llA = await admin(`studio/${a.id}/login-link`, { body: {} });
+    const uA = new URL(llA.url);
+    const loginA = await fetch(BASE + "/api/auth", { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ token: uA.searchParams.get("token"), next: uA.searchParams.get("next") || "/app.html" }) });
+    const ckA = (loginA.headers.get("set-cookie") || "").split(";")[0];
+    const pA = await json("/api/portal", {}, ckA);
+    check(Boolean(ckA) && pA.status === 403 && pA.data.code === "abo_gesperrt" && pA.data.error === "Deine Testwoche ist vorbei" && pA.data.sperre?.grund === "testende_ohne_karte" && pA.data.sperre?.rechnungUrl === "" && pA.data.monatNetto === 4193 && !pA.data.zahlungen,
+      "(b) Anmelden geht weiter; GET /api/portal → 403 abo_gesperrt „Deine Testwoche ist vorbei“ (Grund, Preis), keine Daten", `${loginA.status} ${pA.status} ${pA.data.error}`);
+    const wegeA = [await post("/api/portal/zahlung", { betrag: "100", kunde: "X" }, ckA), await post("/api/portal/checkliste", { punkt: "theke", erledigt: true }, ckA), await post("/api/portal/stripe-session", {}, ckA)];
+    const kundeA = await post("/api/pay", { z: zidA, inhaltOk: true });
+    const dashA = await post("/api/portal/stripe-dashboard", {}, ckA);
+    check(wegeA.every((x) => x.status === 403 && x.data.code === "abo_gesperrt") && kundeA.status === 409 && kundeA.data.code === "studio_pausiert" && dashA.status === 200,
+      "Gesperrt: Zahlungslink anlegen, Checkliste, Stripe-Bausteine → 403 abo_gesperrt; vorher verschickter Link → Kunde 409 „derzeit nicht möglich“; Stripe-Konto bleibt offen", `${wegeA.map((x) => x.status).join(",")} kunde=${kundeA.status} dash=${dashA.status}`);
+    { const common = fs.readFileSync(path.join(root, "public/js/common.js"), "utf8");
+      check(/Deine Testwoche ist vorbei\. Karte hinterlegen und weitermachen/.test(common) && /data-sperre="' \+ art/.test(common) && /"Karte hinterlegen und weitermachen"/.test(common) && /\/api\/portal\/karte/.test(common),
+        "Sperr-Hinweis im Studio-Bereich: „Deine Testwoche ist vorbei. Karte hinterlegen und weitermachen“ mit Knopf (POST /api/portal/karte)", ""); }
+    // (c) Karte hinterlegen und weitermachen (im gesperrten Zustand erreichbar) → neues Abo, Sperre sofort weg, Funktionen gehen wieder
+    const w = await post("/api/portal/karte", {}, ckA);
     const csW = (await sessions()).filter((x) => x.mode === "subscription" && x.client_reference_id === a.id).at(-1) || {};
     check(w.status === 200 && csW.metadata?.neustart === "1" && !csW.subscription_data?.trial_period_days && !csW.subscription_data?.trial_end && Number(csW.amount_total) === 4990 && !csW.payment_method_collection,
-      "Weitermachen: Stripe-Checkout Abo ohne zweite Testwoche, erste Monatszahlung 49,90 € sofort", JSON.stringify(csW.metadata));
-    await stripeBezahlen(w.data.url, "card"); await wait(400);
+      "(c) Knopf im gesperrten Zustand: Stripe-Checkout neues Abo ohne zweite Testwoche, erste Monatszahlung 49,90 € sofort", `${w.status} ${JSON.stringify(csW.metadata)}`);
+    await stripeBezahlen(w.data.url, "card"); await wait(500);
     const a4 = (await detail(a.id)).studio || {};
     const subNeu = ((await mockState()).sessions[csW.id] || {}).subscription;
-    check(a4.status === "einrichtung" && Boolean(a4.bezahltAm) && Boolean(subNeu) && subNeu !== a1.stripe.subscriptionId && a4.stripe?.subscriptionId === subNeu && !a4.kuendigung && !a4.vertragsende && Boolean(mailAnMit(EA, /Paket Monatlich läuft/))
-      && (a4.kuendigungHistorie || []).some((k) => k.testendeOhneKarte), "Nach dem Weitermachen: Studio wieder in Einrichtung, bezahlt, neues Abo, Mail „Paket Monatlich läuft“, Testende in der Historie", `${a4.status} ${a4.stripe?.subscriptionId}`);
+    check(!a4.aboSperre && a4.status === "einrichtung" && Boolean(a4.bezahltAm) && Boolean(subNeu) && subNeu !== a1.stripe.subscriptionId && a4.stripe?.subscriptionId === subNeu && !a4.kuendigung && Boolean(mailAnMit(EA, /Paket Monatlich läuft/))
+      && (a4.aboSperreHistorie || []).some((x) => x.grund === "testende_ohne_karte" && x.aufgehoben === "neustart_mit_karte") && (a4.testendeHistorie || []).length === 1
+      && mailsAn("admin@betrieb.test").some((m) => /Sperre aufgehoben/.test(m.subject) && m.html.includes("Ohne Karte Studio")),
+      "Nach der Zahlung: Sperre sofort aufgehoben (Historie), neues Abo, bezahlt, Mail „Paket Monatlich läuft“, Admin-Mail", `${a4.status} ${a4.stripe?.subscriptionId} sperre=${Boolean(a4.aboSperre)}`);
+    const pA2 = await json("/api/portal", {}, ckA);
+    const zlA2 = await post("/api/portal/zahlung", { betrag: "150", kunde: "Mo Kunde", beschreibung: "Linie" }, ckA);
+    const kundeA2 = await post("/api/pay", { z: zidA, inhaltOk: true });
+    check(pA2.status === 200 && Boolean(pA2.data.studio) && zlA2.status === 201 && kundeA2.status === 200 && Boolean(kundeA2.data.url),
+      "Danach: Studio-Bereich offen, neuer Zahlungslink geht, der vorher verschickte Link funktioniert wieder (neue Kasse)", `${pA2.status} ${zlA2.status} ${kundeA2.status}`);
 
     // B) Studio mit Karte (wie vor dem 25.12.2026 gestartet): keine Karten-Mail, Erinnerung „läuft einfach weiter“, erste Abbuchung danach
     const EB = "mit-karte@betrieb.test";
@@ -1810,6 +1849,11 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
     const b0 = (await detail(b.id)).studio || {};
     await stripePost(`/subscriptions/${b0.stripe.subscriptionId}`, { default_payment_method: "pm_alt_karte" });
     { const sb = await storeMod0.getStudio(b.id); delete sb.testKarte; await storeMod0.saveStudio(sb); }   // Start vor dem 25.12.: Karte unbekannt
+    // Prüfer-Hinweis (26.12.2026): altes Studio mit Karte wird nicht in die Karten-Kasse geschickt
+    const setupB0 = (await sessions()).filter((x) => x.mode === "setup" && x.client_reference_id === b.id).length;
+    const kB = await post("/api/portal/karte", {}, b.cookie);
+    check(kB.status === 409 && /schon hinterlegt/.test(kB.data.error || "") && (await sessions()).filter((x) => x.mode === "setup" && x.client_reference_id === b.id).length === setupB0 && (await storeMod0.getStudio(b.id)).testKarte === true,
+      "Altes Teststudio mit Karte (Karte unbekannt): POST /api/portal/karte → 409 „schon hinterlegt“, keine Karten-Kasse", `${kB.status} ${kB.data.error}`);
     await mock(`trial-will-end/${b0.stripe.subscriptionId}`); await wait(300);
     const b1 = (await detail(b.id)).studio || {};
     check(!mailAnMit(EB, /Karte hinterlegen/) && !b1.karteErinnertAm && b1.testKarte === true, "trial_will_end MIT Karte → keine Mail, Studio merkt sich die Karte", `karte=${b1.testKarte}`);
@@ -1820,8 +1864,11 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
       "Mit Karte unverändert: kein Hinweis im Studio-Bereich, 2 Tage vorher „Deine Testwoche endet … läuft einfach weiter“", mB[0]?.subject);
     await mock(`testende/${b0.stripe.subscriptionId}`); await wait(400);
     const b2 = (await detail(b.id)).studio || {};
-    check(b2.status === "einrichtung" && Boolean(b2.bezahltAm) && !b2.kuendigung && Boolean(mailAnMit(EB, /Paket Monatlich läuft/)) && !mailAnMit(EB, /Deine Testwoche ist beendet/),
-      "Mit Karte: am Ende erste Abbuchung (invoice.paid), Studio zahlend, keine „Testwoche beendet“-Mail", `${b2.status}`);
+    await domain.taeglicheJobs(new Date(Date.parse(b0.testBis) + 864e5));
+    const b3 = (await detail(b.id)).studio || {};
+    check(b2.status === "einrichtung" && Boolean(b2.bezahltAm) && !b2.kuendigung && !b2.aboSperre && !b3.aboSperre && Boolean(mailAnMit(EB, /Paket Monatlich läuft/)) && !mailAnMit(EB, /Zugang pausiert/)
+      && (await json("/api/portal", {}, b.cookie)).status === 200,
+      "(d) Mit Karte: am Ende erste Abbuchung (invoice.paid), NICHT gesperrt (auch nicht nach dem Tagesjob), keine „Zugang pausiert“-Mail", `${b2.status} sperre=${Boolean(b3.aboSperre)}`);
 
     // C) Rückfall ohne Webhook customer.subscription.deleted: der Tagesjob sieht das beendete Abo und schließt die Testwoche ab
     const EC = "ohne-karte-job@betrieb.test";
@@ -1831,11 +1878,36 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
     await mock(`testende/${c0.stripe.subscriptionId}?ereignis=0`); await wait(200);
     const rC = await domain.taeglicheJobs(new Date(Date.parse(c0.testBis) + 864e5));
     const c1 = (await detail(c.id)).studio || {};
-    check(rC.some((x) => x[0] === "testwoche-ohne-karte-beendet" && x[1] === "Ohne Karte Job") && c1.status === "beendet" && Boolean(mailAnMit(EC, /Deine Testwoche ist beendet/)),
-      "Ohne Ereignis customer.subscription.deleted: Tagesjob nach dem Testende → Studio „beendet“ + Mail", `${c1.status}`);
+    const pC = await json("/api/portal", {}, c.cookie);
+    check(rC.some((x) => x[0] === "testwoche-ohne-karte-gesperrt" && x[1] === "Ohne Karte Job") && c1.aboSperre?.grund === "testende_ohne_karte" && c1.aboSperre?.quelle === "taeglich" && c1.status === "einrichtung"
+      && mailsAn(EC).filter((m) => /Zugang pausiert/.test(m.subject)).length === 1 && pC.status === 403 && pC.data.code === "abo_gesperrt",
+      "(a) Ohne Ereignis customer.subscription.deleted: Tagesjob nach dem Testende → gesperrt + Mail, Studio-Bereich 403", `${c1.status} ${c1.aboSperre?.grund} ${pC.status}`);
+    // Tagesjob nochmal und das verspätete Ereignis → keine zweite Mail
+    await domain.taeglicheJobs(new Date(Date.parse(c0.testBis) + 2 * 864e5));
+    await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "customer.subscription.deleted", (await mockState()).subscriptions[c0.stripe.subscriptionId]); await wait(300);
+    check(mailsAn(EC).filter((m) => /Zugang pausiert/.test(m.subject)).length === 1, "Tagesjob nochmal + verspätetes Stripe-Ereignis → keine zweite Mail", "");
+    // Entsperren auch über invoice.paid des neuen Abos (falls checkout.session.completed fehlt bzw. später kommt)
+    const wC = await post("/api/portal/karte", {}, c.cookie);
+    const csC = (await sessions()).find((x) => x.url === wC.data.url) || (await sessions()).filter((x) => x.mode === "subscription" && x.client_reference_id === c.id).at(-1) || {};
+    const subC = "sub_neu_" + c.id.slice(0, 6);
+    await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "invoice.paid", { id: "in_neustart_" + c.id.slice(0, 6), object: "invoice", customer: c0.stripe.customerId, amount_paid: 4990, status: "paid",
+      parent: { type: "subscription_details", subscription_details: { subscription: subC, metadata: { studioId: c.id, typ: "abo", paket: "monatlich", neustart: "1" } } } }); await wait(300);
+    const c2 = (await detail(c.id)).studio || {};
+    check(wC.status === 200 && csC.metadata?.neustart === "1" && !c2.aboSperre && c2.stripe?.subscriptionId === subC && Boolean(c2.bezahltAm) && (await json("/api/portal", {}, c.cookie)).status === 200,
+      "(c) invoice.paid des neuen Abos (Neustart) kommt vor checkout.session.completed → Sperre sofort weg, neues Abo eingetragen", `${wC.status} sub=${c2.stripe?.subscriptionId} sperre=${Boolean(c2.aboSperre)}`);
+
+    // (e) Demo-Studio wird am Testende nie gesperrt (Ereignis und Tagesjob)
+    const EE = "demo-testende@betrieb.test";
+    const de = await anmelden("monatlich", EE, "Demo Testende Studio");
+    await stripeBezahlen(de.r.data.url, "card"); await wait(400);
+    { const sd = await storeMod0.getStudio(de.id); sd.demo = true; await storeMod0.saveStudio(sd); }
+    const de0 = (await detail(de.id)).studio || {};
+    await mock(`testende/${de0.stripe.subscriptionId}`); await wait(400);
+    await domain.taeglicheJobs(new Date(Date.parse(de0.testBis) + 864e5));
+    const de1 = (await detail(de.id)).studio || {};
+    check(!de1.aboSperre && !mailAnMit(EE, /Zugang pausiert/) && (await json("/api/portal", {}, de.cookie)).status === 200, "(e) Demo-Studio: Testende ohne Karte (Ereignis + Tagesjob) → nie gesperrt, keine Mail", `sperre=${Boolean(de1.aboSperre)}`);
 
     // ---------- Prüfer-Mängel (25.12.2026) ----------
-    const { sendeWebhook } = await import("../netlify/functions/_lib/stripe-sim.mjs");
     const setupSession = async (id) => (await sessions()).filter((x) => x.mode === "setup" && x.client_reference_id === id).at(-1) || null;
     const webhookNochmal = async (cs) => sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "checkout.session.completed", cs);
 
@@ -1869,14 +1941,30 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
       const st = await mockState();
       const kundeG = st.customers[g1.stripe?.customerId] || {};
       const subG = st.subscriptions[g0.stripe.subscriptionId] || {};
-      const pG = ((await json("/api/portal", {}, g.cookie)).data || {}).studio || {};
+      const pG = await json("/api/portal", {}, g.cookie);
       const wtr = await post("/api/portal/karte", {}, g.cookie);
       const csNeu = (await sessions()).filter((x) => x.mode === "subscription" && x.client_reference_id === g.id).at(-1) || {};
-      check(kG.status === 200 && wG === 200 && subG.status === "canceled" && Boolean(kundeG.invoice_settings?.default_payment_method) && g1.status === "beendet" && g1.kuendigung?.testendeOhneKarte === true
-        && !g1.karteHinterlegtAm && Boolean(g1.karteNachTestendeAm) && pG.testwoche?.beendetOhneKarte === true && wtr.status === 200 && csNeu.metadata?.neustart === "1"
-        && mailsAn("admin@betrieb.test").some((m) => /Karte nach dem Ende der Testwoche hinterlegt/.test(m.subject) && m.html.includes(FG)) && mailsAn(EG).filter((m) => /Deine Testwoche ist beendet/.test(m.subject)).length === 1,
-        `Mangel a: Karte nach dem Testende (${mitEreignis ? "Stripe-Meldung schon da" : "Stripe-Meldung fehlt"}) → Webhook 200, Karte als Standard am Kunden, Studio „beendet“, Knopf „Mit Karte weitermachen“ (neues Abo), Admin-Hinweis, 1 Mail`,
-        `webhook=${wG} status=${g1.status} pm=${kundeG.invoice_settings?.default_payment_method} neustart=${csNeu.metadata?.neustart}`);
+      check(kG.status === 200 && wG === 200 && subG.status === "canceled" && Boolean(kundeG.invoice_settings?.default_payment_method) && g1.aboSperre?.grund === "testende_ohne_karte" && !g1.kuendigung
+        && !g1.karteHinterlegtAm && Boolean(g1.karteNachTestendeAm) && pG.status === 403 && pG.data.sperre?.grund === "testende_ohne_karte" && wtr.status === 200 && csNeu.metadata?.neustart === "1"
+        && mailsAn("admin@betrieb.test").some((m) => /Karte nach dem Ende der Testwoche hinterlegt/.test(m.subject) && m.html.includes(FG)) && mailsAn(EG).filter((m) => /Zugang pausiert/.test(m.subject)).length === 1,
+        `Mangel a: Karte nach dem Testende (${mitEreignis ? "Stripe-Meldung schon da" : "Stripe-Meldung fehlt"}) → Webhook 200, Karte als Standard am Kunden, Studio gesperrt, Knopf „Karte hinterlegen und weitermachen“ (neues Abo), Admin-Hinweis, 1 Mail`,
+        `webhook=${wG} sperre=${g1.aboSperre?.grund} pm=${kundeG.invoice_settings?.default_payment_method} neustart=${csNeu.metadata?.neustart}`);
+    }
+
+    // Prüfer-Hinweis (26.12.2026): Karte nach dem Testende, Abo bei Stripe aber NICHT beendet (z. B. past_due) → nicht sperren, Admin-Hinweis mit echtem Status
+    {
+      const EP = "karte-past-due@betrieb.test", FP = "Karte Past Due Studio";
+      const g = await anmelden("monatlich", EP, FP);
+      await stripeBezahlen(g.r.data.url, "card"); await wait(400);
+      const kP = await post("/api/portal/karte", {}, g.cookie);
+      const g0 = (await detail(g.id)).studio || {};
+      await mock(`abo-status/${g0.stripe.subscriptionId}?status=past_due&ereignis=0`);
+      await stripeBezahlen(kP.data.url, "card"); await wait(400);
+      const g1 = (await detail(g.id)).studio || {};
+      const adm = mailsAn("admin@betrieb.test").filter((m) => m.html.includes(FP));
+      check(kP.status === 200 && !g1.aboSperre && g1.status === "einrichtung" && Boolean(g1.karteNachTestendeAm) && adm.some((m) => /Karte hinterlegt, aber Abo läuft nicht/.test(m.subject) && /past_due/.test(m.html))
+        && !adm.some((m) => /Karte nach dem Ende der Testwoche hinterlegt/.test(m.subject)) && !mailAnMit(EP, /Zugang pausiert/),
+        "Karte nach Testende bei Abo „past_due“: nicht gesperrt/beendet, Admin-Hinweis „Karte hinterlegt, aber Abo läuft nicht“ mit echtem Status", `sperre=${Boolean(g1.aboSperre)} ${g1.status}`);
     }
 
     // a) Testwoche abgelaufen, Stripe-Meldung fehlt: keine Kasse „Karte fürs alte Abo“ mehr, sondern Neustart (bzw. kurz warten, solange Stripe das Abo noch führt)
@@ -1891,14 +1979,14 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
       const pH = ((await json("/api/portal", {}, h.cookie)).data || {}).studio || {};
       const k1 = await post("/api/portal/karte", {}, h.cookie);   // Stripe führt das Abo noch als trialing
       await mock(`testende/${h0.stripe.subscriptionId}?ereignis=0`); await wait(200);
-      const k2 = await post("/api/portal/karte", {}, h.cookie);   // Abo bei Stripe beendet → Studio „beendet“, Neustart-Kasse
+      const k2 = await post("/api/portal/karte", {}, h.cookie);   // Abo bei Stripe beendet → Studio gesperrt, Neustart-Kasse
       const h1 = (await detail(h.id)).studio || {};
       const csH = (await sessions()).filter((x) => x.mode === "subscription" && x.client_reference_id === h.id).at(-1) || {};
       const setupNachher = (await sessions()).filter((x) => x.mode === "setup" && x.client_reference_id === h.id).length;
       check(direkt === 409 && pH.testwoche?.beendetOhneKarte === true && k1.status === 409 && /gerade zu Ende gegangen/.test(k1.data?.error || JSON.stringify(k1.data)) && k2.status === 200 && csH.metadata?.neustart === "1"
-        && h1.status === "beendet" && setupNachher === setupVorher,
-        "Mangel a: Testwoche abgelaufen → keine Karten-Kasse fürs alte Abo (409), Studio-Bereich zeigt „Mit Karte weitermachen“; ist das Abo bei Stripe beendet → Studio „beendet“ + Neustart-Kasse",
-        `direkt=${direkt} k1=${k1.status} k2=${k2.status} status=${h1.status} setup=${setupVorher}/${setupNachher}`);
+        && h1.aboSperre?.grund === "testende_ohne_karte" && h1.aboSperre?.quelle === "knopf" && setupNachher === setupVorher,
+        "Mangel a: Testwoche abgelaufen → keine Karten-Kasse fürs alte Abo (409), Studio-Bereich zeigt „Mit Karte weitermachen“; ist das Abo bei Stripe beendet → gesperrt + Neustart-Kasse",
+        `direkt=${direkt} k1=${k1.status} k2=${k2.status} sperre=${h1.aboSperre?.grund} setup=${setupVorher}/${setupNachher}`);
     } finally { delete process.env.TF_JETZT; }
 
     // c) Demo-Studio: POST /api/portal/karte wird abgewiesen (wie /api/karte)

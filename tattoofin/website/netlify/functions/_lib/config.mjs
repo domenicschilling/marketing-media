@@ -257,6 +257,11 @@ export function aboSperrStichtag(seitIso, tage) {
 export const aboSperrLetzterTag = (abIso) => new Date(Date.parse(abIso) - 1000).toISOString();
 // Sperre gesetzt, aber noch in der Ankündigungsfrist?
 export const aboSperreAngekuendigt = (s) => Boolean(s?.aboSperre?.seit && s.aboSperre.ab && Date.parse(s.aboSperre.ab) > jetzt().getTime());
+// Testwoche ohne Karte zu Ende (Entscheidung Domenic 26.12.2026: „wichtig ist dass es automatisch sperrt nach 7 tagen“): Das Studio wird mit
+// der vorhandenen Abo-Sperre gesperrt (Grund TESTENDE_GRUND, sofort, ohne Ankündigungsfrist). Anmelden geht weiter, im Studio-Bereich steht
+// nur der Hinweis mit dem Knopf „Karte hinterlegen und weitermachen“ (neues Abo). Mit dem neuen Abo endet die Sperre sofort (domain.neustartAbschliessen).
+export const TESTENDE_GRUND = "testende_ohne_karte";
+export const testendeGesperrt = (s) => Boolean(s?.aboSperre?.seit && s.aboSperre.grund === TESTENDE_GRUND);
 export const aboGesperrt = (s) => aboPflichtig(s) && Boolean(s.aboSperre?.seit) && !aboSperreAngekuendigt(s) && !s.aboAusnahme && LAUFENDE_STATUS.includes(s.status);
 // Warum ein Studio von der Abo-Sperre nicht betroffen ist (Bestandsliste, Admin)
 export function aboNichtBetroffenGrund(s) {

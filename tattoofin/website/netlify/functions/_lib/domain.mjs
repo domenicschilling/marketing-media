@@ -1,6 +1,6 @@
 // Geschäftslogik: Benachrichtigungen, Zahlungslinks, Kündigung, Monatsabrechnung.
 import crypto from "node:crypto";
-import { CFG, plattformgebuehr, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt } from "./config.mjs";
+import { CFG, plattformgebuehr, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt, TESTENDE_GRUND, testendeGesperrt } from "./config.mjs";
 import { sendMail } from "./mail.mjs";
 import { mails, rahmenB } from "./emails.mjs";
 import { stripe, taxRateId, ensureCustomer, TATTOOFIN_BRANDING } from "./stripe.mjs";
@@ -978,14 +978,15 @@ export async function gratismonatWeiterAbschliessen(s, session) {
 // s.testKarte: true/false = beim Start der Testwoche bzw. beim letzten Blick zu Stripe gesehen, undefined = unbekannt (Start vor dem 25.12.2026)
 export const KARTE_LINK_STUNDEN = 24 * 30;
 export const karteUrl = (s) => `${CFG.siteUrl}/api/karte?id=${s.id}&t=${zweckToken(s.id, "karte", KARTE_LINK_STUNDEN)}`;
-// Läuft gerade eine Testwoche (Paket Monatlich, Web, noch nie bezahlt)?
-export const inTestwoche = (s) => Boolean(s && !istApple(s) && s.paket === "monatlich" && s.testBis && !s.bezahltAm && s.stripe?.subscriptionId && ["einrichtung", "live"].includes(s.status));
+// Läuft gerade eine Testwoche (Paket Monatlich, Web, noch nie bezahlt)? Nach dem Testende ohne Karte (gesperrt) nicht mehr.
+export const inTestwoche = (s) => Boolean(s && !istApple(s) && s.paket === "monatlich" && s.testBis && !s.bezahltAm && s.stripe?.subscriptionId && ["einrichtung", "live"].includes(s.status) && !testendeGesperrt(s));
 // Läuft die Testwoche noch (Ende in der Zukunft)? Nach dem Ende gibt es keine Karte mehr fürs alte Abo, sondern nur noch „Mit Karte weitermachen“.
 export const testLaeuft = (s) => inTestwoche(s) && Date.parse(s.testBis) > jetzt().getTime();
 // Testwoche ohne Karte (nur sicher bekannt: s.testKarte === false). Für Hinweis im Studio-Bereich und Knopf.
 export const testOhneKarte = (s) => inTestwoche(s) && s.testKarte === false && !s.karteHinterlegtAm;
-// Testwoche ohne Karte zu Ende gegangen (Stripe hat das Abo beendet): weitermachen mit neuem Abo möglich
-export const testEndeOhneKarte = (s) => Boolean(s && s.status === "beendet" && s.kuendigung?.testendeOhneKarte && !s.neustartAm);
+// Testwoche ohne Karte zu Ende gegangen (Stripe hat das Abo beendet): Studio gesperrt (Abo-Sperre, Grund TESTENDE_GRUND, seit 26.12.2026),
+// weitermachen mit neuem Abo möglich. Gilt auch, wenn der Admin die Sperre von Hand ausgesetzt hat (aboAusnahme): Weitermachen bleibt der Weg.
+export const testEndeOhneKarte = (s) => testendeGesperrt(s);
 
 // Hat das Abo ein Zahlungsmittel? Abo (default_payment_method/default_source) oder Kunde (invoice_settings.default_payment_method/default_source)
 export async function aboZahlungsmittel(s) {
@@ -1051,12 +1052,20 @@ export async function karteHinterlegtAbschliessen(s, session) {
   await stripe("POST", `/customers/${s.stripe.customerId}`, { invoice_settings: { default_payment_method: pm } });
   const sub = await stripe("GET", "/subscriptions/" + subId);
   if (!["trialing", "active"].includes(sub?.status)) {
-    // Testwoche schon vorbei: Studio (falls noch nicht geschehen) als „Testwoche ohne Karte beendet“ abschließen → Knopf „Mit Karte weitermachen“
-    if (!testEndeOhneKarte(s) && istTestendeOhneKarte(s, sub)) await testendeOhneKarteAbschliessen(s, sub);
+    // Testwoche schon vorbei. Nur wenn Stripe das Abo wirklich beendet hat (canceled/incomplete_expired, wie karteOderWeiterCheckout):
+    // Studio (falls noch nicht geschehen) als „Testwoche ohne Karte beendet“ sperren → Knopf „Karte hinterlegen und weitermachen“ (neues Abo).
+    // Anderer Stand (z. B. past_due, incomplete, paused): nichts beenden, nur Admin-Hinweis mit dem echten Status (Prüfer-Hinweis 26.12.2026).
+    const beendet = ["canceled", "incomplete_expired"].includes(sub?.status);
+    if (beendet && !testEndeOhneKarte(s) && istTestendeOhneKarte(s, sub)) await testendeOhneKarteAbschliessen(s, sub, { quelle: "karte-nach-testende" });
     s.karteNachTestendeAm = now(); await saveStudio(s);
-    await log("karte-nach-testende", { studioId: s.id, subscriptionId: subId, aboStatus: sub?.status || null, studioStatus: s.status });
-    await notifyAdmin("Karte nach dem Ende der Testwoche hinterlegt: Studio muss mit Karte weitermachen (neues Abo)", s, { Abo: subId, Abo_Status: sub?.status || "", Studio_Status: s.status,
-      Was_jetzt: "Karte ist beim Stripe-Kunden als Standard gespeichert. Das alte Abo ist beendet, es wird nichts abgebucht. Das Studio sieht im Studio-Bereich und in der Mail den Knopf „Mit Karte weitermachen“." });
+    await log("karte-nach-testende", { studioId: s.id, subscriptionId: subId, aboStatus: sub?.status || null, studioStatus: s.status, gesperrt: testEndeOhneKarte(s) });
+    if (testEndeOhneKarte(s)) {
+      await notifyAdmin("Karte nach dem Ende der Testwoche hinterlegt: Studio muss mit Karte weitermachen (neues Abo)", s, { Abo: subId, Abo_Status: sub?.status || "", Studio_Status: s.status,
+        Was_jetzt: "Karte ist beim Stripe-Kunden als Standard gespeichert. Das alte Abo ist beendet, es wird nichts abgebucht. Das Studio ist gesperrt und sieht im Studio-Bereich und in der Mail den Knopf „Karte hinterlegen und weitermachen“." });
+    } else {
+      await notifyAdmin("Karte hinterlegt, aber Abo läuft nicht: bitte prüfen", s, { Abo: subId, Abo_Status: sub?.status || "unbekannt", Studio_Status: s.status,
+        Was_jetzt: `Karte ist beim Stripe-Kunden als Standard gespeichert. Das Abo steht bei Stripe auf „${sub?.status || "unbekannt"}“ und wurde NICHT beendet. Bitte in Stripe nachsehen.` });
+    }
     return true;
   }
   await stripe("POST", `/subscriptions/${subId}`, { default_payment_method: pm });
@@ -1073,22 +1082,29 @@ export async function karteHinterlegtAbschliessen(s, session) {
 // Webhook customer.subscription.deleted: Testwoche ohne Karte zu Ende (Stripe hat das Abo am Ende der Testwoche beendet).
 // true = so behandelt (Aufrufer macht dann nichts weiter, keine Abo-Sperre). Status wie nach einer Kündigung zum Ende: „beendet“.
 export function istTestendeOhneKarte(s, sub) {
-  if (!s || !s.testBis || s.bezahltAm || s.kuendigung || ["gekuendigt", "beendet", "erstattet"].includes(s.status)) return false;
+  if (!s || s.demo || istApple(s) || testendeGesperrt(s) || !s.testBis || s.bezahltAm || s.kuendigung || ["gekuendigt", "beendet", "erstattet"].includes(s.status)) return false;
+  if (!sub || sub.id !== s.stripe?.subscriptionId) return false;
   if (sub.default_payment_method || sub.default_source) return false;
   const ende = Number(sub.ended_at || sub.canceled_at) || Math.floor(Date.now() / 1000);
   const trialEnde = Number(sub.trial_end) || Math.floor(Date.parse(s.testBis) / 1000);
   return ende >= trialEnde - 3600;
 }
-export async function testendeOhneKarteAbschliessen(s, sub) {
+// Seit 26.12.2026 (Domenic: „wichtig ist dass es automatisch sperrt nach 7 tagen“): NICHT mehr „beendet“, sondern gesperrt wie bei unbezahltem
+// Abo (abo-sperre.aboSperren, Grund TESTENDE_GRUND, sofort). Status bleibt (einrichtung/live), Anmelden geht weiter, Funktionen sind gesperrt,
+// offene Kassen der Endkunden werden beendet (wie bei jeder Abo-Sperre). Mail „Zugang pausiert, mit Karte sofort weiter“.
+// Auslöser: Webhook customer.subscription.deleted, Tagesjob (falls das Ereignis fehlt), Karte nach dem Testende, Knopf nach dem Testende.
+// Idempotent: schon gesperrt → nichts (keine zweite Mail).
+export async function testendeOhneKarteAbschliessen(s, sub, { quelle = "webhook" } = {}) {
+  if (testendeGesperrt(s)) return false;
   const zum = now();
-  s.kuendigung = { eingegangenAm: zum, zum, grund: "Testwoche ohne Karte beendet", garantie: false, vorherStatus: s.status, testendeOhneKarte: true };
-  s.status = "beendet"; s.vertragsende = zum; s.testKarte = false;
+  s.testKarte = false; s.testendeAm = zum;
   s.stripe.aboBeendetAm = zum;
   await saveStudio(s);
-  await log("abo.testwoche-ohne-karte-beendet", { studioId: s.id, subscriptionId: sub.id });
+  const { aboSperren } = await import("./abo-sperre.mjs");
+  const neu = await aboSperren(s, { grund: TESTENDE_GRUND, quelle, mitStudioMail: false });
+  await log("abo.testwoche-ohne-karte-gesperrt", { studioId: s.id, subscriptionId: sub.id, quelle, neu });
+  if (!neu) return false;
   await notify(s, mails.testwocheOhneKarteBeendet(s, { weiterUrl: karteUrl(s) }));
-  await notifyAdmin("Testwoche ohne Karte beendet (Abo von Stripe beendet, keine Kosten)", s, { Abo: sub.id, Testwoche_bis: (s.testBis || "").slice(0, 10),
-    Was_jetzt: "Studio ist beendet. Es kann jederzeit mit Karte weitermachen (Link in seiner Mail). Stripe-Konto des Studios noch nicht trennen." });
   return true;
 }
 
@@ -1122,23 +1138,28 @@ export async function neustartCheckout(s) {
   await log("neustart-checkout", { studioId: s.id, sessionId: session.id });
   return session.url;
 }
-export async function neustartAbschliessen(s, session) {
+// Abschluss „Karte hinterlegen und weitermachen“: neues Abo eintragen und die Sperre SOFORT aufheben (abo-sperre.aboEntsperren).
+// Auslöser: checkout.session.completed (metadata.neustart) oder invoice.paid des neuen Abos, was zuerst kommt. Idempotent (nur solange gesperrt).
+export async function neustartAbschliessen(s, session, { quelle = "webhook" } = {}) {
   if (!testEndeOhneKarte(s)) { await log("neustart-uebergangen", { studioId: s.id, status: s.status }); return false; }
   const subId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
-  s.kuendigungHistorie = [...(s.kuendigungHistorie || []), { ...s.kuendigung, neustartAm: now() }];
-  s.status = s.kuendigung?.vorherStatus || (s.goLiveAt ? "live" : "einrichtung");
-  s.kuendigung = null; delete s.vertragsende;
-  s.stripe = { ...(s.stripe || {}), subscriptionId: subId || null };
+  if (!subId) { await log("neustart-ohne-abo", { studioId: s.id }); return false; }
+  const altesAbo = s.stripe?.subscriptionId || null;
+  s.testendeHistorie = [...(s.testendeHistorie || []), { testBis: s.testBis || null, testendeAm: s.testendeAm || null, altesAbo, neustartAm: now() }].slice(-5);
+  s.stripe = { ...(s.stripe || {}), subscriptionId: subId };
   delete s.stripe.aboBeendetAm;
   s.bezahltAm = now(); s.neustartAm = now(); s.testKarte = true;
   let rechnungUrl = "";
-  if (session.invoice) {
-    try { const inv = await stripe("GET", "/invoices/" + (typeof session.invoice === "string" ? session.invoice : session.invoice.id)); s.stripe.invoiceId = inv.id; rechnungUrl = inv.hosted_invoice_url || ""; } catch { /* Rechnung optional */ }
+  const invId = typeof session.invoice === "string" ? session.invoice : session.invoice?.id;
+  if (invId) {
+    try { const inv = await stripe("GET", "/invoices/" + invId); s.stripe.invoiceId = inv.id; rechnungUrl = inv.hosted_invoice_url || ""; } catch { /* Rechnung optional */ }
   }
   await saveStudio(s);
+  const { aboEntsperren } = await import("./abo-sperre.mjs");
+  await aboEntsperren(s, "neustart_mit_karte", quelle);
   await notify(s, mails.aboGestartet(s, { betragCent: session.amount_total ?? Math.round((s.monatNetto || CFG.monatNetto) * (100 + CFG.ustProzent) / 100), rechnungUrl }));
-  await notifyAdmin("Nach Testwoche ohne Karte: Paket Monatlich gestartet 🎉", s, { Abo: s.stripe.subscriptionId, Erste_Zahlung: euro(session.amount_total || 0) + " brutto" });
-  await log("neustart", { studioId: s.id, subscriptionId: s.stripe.subscriptionId });
+  await notifyAdmin("Nach Testwoche ohne Karte: Paket Monatlich gestartet, Sperre aufgehoben 🎉", s, { Abo: s.stripe.subscriptionId, Altes_Abo: altesAbo || "–", Erste_Zahlung: euro(session.amount_total || 0) + " brutto" });
+  await log("neustart", { studioId: s.id, subscriptionId: s.stripe.subscriptionId, quelle });
   return true;
 }
 // Karte hinterlegen (Testwoche) bzw. weitermachen (nach der Testwoche ohne Karte): eine Adresse für Mail-Link und Knopf
@@ -1149,7 +1170,7 @@ export async function karteOderWeiterCheckout(s) {
   if (inTestwoche(s) && !testLaeuft(s)) {
     const sub = await stripe("GET", "/subscriptions/" + s.stripe.subscriptionId);
     if (["canceled", "incomplete_expired"].includes(sub.status) && istTestendeOhneKarte(s, sub)) {
-      await testendeOhneKarteAbschliessen(s, sub);
+      await testendeOhneKarteAbschliessen(s, sub, { quelle: "knopf" });
       return neustartCheckout(s);
     }
     throw new HttpError(409, "Deine Testwoche ist gerade zu Ende gegangen. Bitte versuche es in ein paar Minuten noch einmal, dann kannst du mit Karte weitermachen.");
@@ -1240,8 +1261,7 @@ export async function taeglicheJobs(heute = new Date()) {
       try {
         const sub = await stripe("GET", "/subscriptions/" + s.stripe.subscriptionId);
         if (["canceled", "incomplete_expired"].includes(sub.status) && istTestendeOhneKarte(s, sub)) {
-          await testendeOhneKarteAbschliessen(s, sub);
-          out.push(["testwoche-ohne-karte-beendet", s.firma]);
+          if (await testendeOhneKarteAbschliessen(s, sub, { quelle: "taeglich" })) out.push(["testwoche-ohne-karte-gesperrt", s.firma]);
         }
       } catch (e) { out.push(["testwoche-ende-pruefen-fehler", s.firma, e.message]); }
     }

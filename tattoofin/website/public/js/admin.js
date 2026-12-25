@@ -95,7 +95,7 @@
       if (st.erstattetCent) mehr.push(["Erstattungen im " + monat, mz(st.erstattungen, "Erstattung", "Erstattungen") + " · " + euro(st.erstattetCent)]);
       if (st.unvollstaendig) mehr.push(["Hinweis", "Stripe hatte mehr Rechnungen, als wir abfragen. Die Summe kann höher sein."]);
     }
-    if (k.aboGesperrt) mehr.push(["Gesperrt (Abo nicht bezahlt)", k.aboGesperrt]);
+    if (k.aboGesperrt) mehr.push(["Gesperrt (Abo nicht bezahlt oder Test ohne Karte)", k.aboGesperrt]);
     mehr.push(["Web-Abos laut Vertrag", mz(ein.webAbos, "Abo", "Abos") + " · " + euro(ein.aboVertragNettoCent) + " netto/Monat"]);
     if (ein.apple.abos) mehr.push(["Apple-Abos", ein.apple.preise.map(function (p) { return p.anzahl + "× " + p.preis; }).join(", ") + " (zahlt Apple aus)"]);
     $("mehrzahlen").innerHTML = "<summary>Mehr Zahlen</summary><dl class=\"liste\">" + mehr.map(function (r) { return "<dt>" + e(r[0]) + "</dt><dd>" + e(String(r[1])) + "</dd>"; }).join("") + "</dl>";
@@ -170,7 +170,7 @@
       '<div class="fuss"><span class="pille ' + (s.stripeFrei ? "gruen" : "gelb") + '">Stripe ' + (s.stripeFrei ? "frei ✓" : e(s.stripe)) + "</span>" +
       (s.paket && s.paket.abrechnung === "apple" ? '<span class="pille blau">Apple</span>' : "") +
       preisPille(s.paket) + (s.gratismonat && !s.gratismonat.weiterAm ? '<span class="pille ' + (s.gratismonat.abgelaufen ? "rot" : "blau") + '">' + (s.gratismonat.abgelaufen ? "Gratismonat vorbei, verkauft nichts" : "Gratis bis " + e(s.gratismonat.bisTag.split("-").reverse().join("."))) + "</span>" : s.probe ? '<span class="pille blau">Probezeit</span>' : "") +
-      (s.aboGesperrt ? '<span class="pille rot">Gesperrt: Abo nicht bezahlt</span>' : s.aboSperre && s.aboSperre.ab && !s.aboAusnahme ? '<span class="pille gelb">Sperre angekündigt ab ' + e(TF.datum(s.aboSperre.ab)) + "</span>" : s.aboAusnahme ? '<span class="pille gelb">Von Hand freigeschaltet</span>' : "") +
+      (s.aboGesperrt ? '<span class="pille rot">' + (s.aboSperre && s.aboSperre.grund === "testende_ohne_karte" ? "Gesperrt: Test beendet ohne Karte" : "Gesperrt: Abo nicht bezahlt") + '</span>' : s.aboSperre && s.aboSperre.ab && !s.aboAusnahme ? '<span class="pille gelb">Sperre angekündigt ab ' + e(TF.datum(s.aboSperre.ab)) + "</span>" : s.aboAusnahme ? '<span class="pille gelb">Von Hand freigeschaltet</span>' : "") +
       (s.test ? '<span class="pille grau">Test (Sandbox)</span>' : "") + "</div></a>";
   }
   $("filter").addEventListener("click", function (ev) { var b = ev.target.closest("button[data-f]"); if (!b) return; filter = b.dataset.f; liste(); });
@@ -263,10 +263,10 @@
     if (k.provision) zeilen.push(["Provision", k.provision.prozent + " % · gesamt " + euro(k.provision.nettoCent) + " netto"], ["Nach Stripe-Gebühren", euro(k.provision.nachGebuehrenCent)]);
     if (k.recht) zeilen.push(["Rechtstexte", "Fassung " + k.recht.version + (k.recht.am ? " vom " + TF.datum(k.recht.am) : "") + (k.recht.aktuell ? " (aktuell)" : " (alt)")]);
     if (k.extras && k.extras.length) zeilen.push(["Extras", k.extras.join(", ")]);
-    if (k.testBeendetOhneKarte) zeilen.push(["Testwoche", "Test beendet (ohne Karte)" + (k.testBis ? " am " + TF.datum(k.testBis) : "") + ", keine Kosten. Weitermachen nur mit Karte (neues Abo)."]);
+    if (k.testBeendetOhneKarte) zeilen.push(["Testwoche", "Gesperrt: Test beendet ohne Karte" + (k.testBis ? " (Ende " + TF.datum(k.testBis) + ")" : "") + ", keine Kosten. Sperre endet sofort, wenn das Studio mit Karte weitermacht (neues Abo)."]);
     if (k.probe) zeilen.push(["Probezeit", k.testBis ? "Testwoche bis " + TF.datum(k.testBis) + ", erste Abbuchung danach (nur wenn eine Karte hinterlegt ist, sonst endet sie von selbst)" : "Apple-Abo in der kostenlosen Probezeit, noch nicht bezahlt"]);
     if (k.herkunft) zeilen.push(["Herkunft", k.herkunft]);
-    var GRUND = { zahlung_fehlgeschlagen: "Abo-Zahlung fehlgeschlagen", abo_unbezahlt: "Abo unbezahlt", abo_beendet: "Abo unbezahlt beendet" };
+    var GRUND = { zahlung_fehlgeschlagen: "Abo-Zahlung fehlgeschlagen", abo_unbezahlt: "Abo unbezahlt", abo_beendet: "Abo unbezahlt beendet", testende_ohne_karte: "Test beendet ohne Karte" };
     if (s.aboSperre) zeilen.push(["Abo-Sperre", (s.aboAusnahme ? "wirkt nicht (von Hand freigeschaltet) · " : s.aboSperre.ab && Date.parse(s.aboSperre.ab) > Date.now() ? "ANGEKÜNDIGT, gilt ab " + zeit(s.aboSperre.ab) + " · " : "GESPERRT · ") + "seit " + zeit(s.aboSperre.seit) + " · " + (GRUND[s.aboSperre.grund] || s.aboSperre.grund)]);
     if (s.aboAusnahme) zeilen.push(["Freischaltung", "von Hand am " + TF.datum(s.aboAusnahme.am) + (s.aboAusnahme.grund ? " · " + s.aboAusnahme.grund : "")]);
     if (s.apple) zeilen.push(["Apple-Abo", (s.apple.status || "–") + " · bis " + TF.datum(s.apple.laeuftBis) + (s.sandbox ? " · Sandbox/Test" : "")]);

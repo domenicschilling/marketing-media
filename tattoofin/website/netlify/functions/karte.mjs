@@ -19,7 +19,8 @@ export default handler(async (req) => {
   if (mitSitzung && webRolle(sitzung) !== "inhaber" && !zweckOk(token, "karte", s.id)) return redirect("/app.html#start");
   if (!(mitSitzung || (s && zweckOk(token, "karte", s.id)))) return redirect("/login.html");
   // In der Testwoche auch dann, wenn die Karte beim Start unbekannt war (s.testKarte undefined): Stripe-Checkout „setup“ schadet nicht
-  if (s.demo || s.karteHinterlegtAm || !(testOhneKarte(s) || testEndeOhneKarte(s) || (inTestwoche(s) && s.testKarte !== true))) return redirect("/app.html#start");
+  // Nach dem Testende ohne Karte (gesperrt, 26.12.2026) immer „Karte hinterlegen und weitermachen“ (neues Abo)
+  if (s.demo || (!testEndeOhneKarte(s) && (s.karteHinterlegtAm || !(testOhneKarte(s) || (inTestwoche(s) && s.testKarte !== true))))) return redirect("/app.html#start");
   try {
     return redirect(await karteOderWeiterCheckout(s));
   } catch (e) {

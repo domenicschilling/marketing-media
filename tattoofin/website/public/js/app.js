@@ -24,6 +24,7 @@
       $("laden").innerHTML = "<p>" + e(err.message) + "</p>"; return;
     }
     $("laden").classList.add("hidden"); $("app").setAttribute("aria-busy", "false");
+    if ($("tabbar")) $("tabbar").classList.remove("hidden");
     rolleSetzen();
     if (D.adminAnsicht && !document.getElementById("admin-ansicht")) {
       document.body.insertAdjacentHTML("afterbegin", '<div id="admin-ansicht" role="status" style="position:sticky;top:0;z-index:200;background:#a8231a;color:#fff;font:700 14px/1.4 system-ui,sans-serif;padding:8px 12px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap"><span>Admin-Ansicht: ' + e(D.studio.firma) + ' · nur lesen' + (D.adminAnsicht.aboSperre ? ' · GESPERRT: Abo nicht bezahlt seit ' + e(TF.datum(D.adminAnsicht.aboSperre.seit)) : "") + '</span><a href="/api/admin-ansicht/ende" style="color:#fff;background:rgba(0,0,0,.25);padding:4px 10px;border-radius:99px;text-decoration:none">Zurück zum Admin</a></div>');
@@ -132,9 +133,19 @@
     try { D = await TF.api("/api/portal"); geladenAm = Date.now(); rolleSetzen(); kopf(); } catch (err) { if (err.status === 401) location.href = "/login.html?app=1"; else if (err.code === "abo_gesperrt") gesperrt(err.data); }
   }
   // Abo nicht bezahlt: Dashboard ausblenden, nur Hinweis (TF.sperrBox) zeigen
+  var freischaltVersuche = 0;
   function gesperrt(d) {
-    D = null; $("app").classList.add("hidden"); $("app").setAttribute("aria-busy", "false");
+    // #laden liegt IN #app: #app sichtbar lassen und nur die Bereiche und die Leiste unten ausblenden (vorher blieb die Seite leer, 26.12.2026)
+    D = null; $("app").classList.remove("hidden"); $("app").setAttribute("aria-busy", "false");
+    document.querySelectorAll("#app [data-view]").forEach(function (v) { v.classList.add("hidden"); });
+    var tb = $("tabbar"); if (tb) tb.classList.add("hidden");
     var l = $("laden"); l.classList.remove("hidden"); l.innerHTML = TF.sperrBox(d); TF.sperrKnoepfe(l);
+    // Gerade mit Karte weitergemacht (Rückkehr von Stripe, ?weiter=1): Stripes Meldung kann ein paar Sekunden brauchen → kurz neu laden
+    if (/[?&]weiter=1/.test(location.search) && d && d.sperre && d.sperre.grund === "testende_ohne_karte" && freischaltVersuche < 10) {
+      freischaltVersuche++;
+      var m = l.querySelector('[data-sperre="meldung"]'); if (m) m.textContent = "Danke! Deine Zahlung ist bei Stripe. Wir schalten dich gerade frei …";
+      setTimeout(laden, 2000);
+    }
   }
   document.addEventListener("visibilitychange", function () { if (!document.hidden && D) frisch(10000).then(route); });
 
