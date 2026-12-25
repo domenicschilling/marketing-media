@@ -1914,7 +1914,7 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
 
     // e) Hinweis unter dem Knopf auf /start.html: auf 320–430 px ganz zu sehen (nicht abgeschnitten, höchstens 2 Zeilen, ganz im Bild, wenn der Knopf im Bild ist)
     const fehlerE = [];
-    for (const [w, hh] of [[320, 460], [320, 568], [375, 548], [375, 667], [390, 664], [390, 844], [412, 839], [414, 896], [430, 739], [430, 932]]) {
+    for (const [w, hh] of [[320, 460], [320, 568], [375, 548], [375, 667], [390, 664], [390, 844], [412, 839], [414, 896], [430, 739], [430, 932], [1280, 720], [1366, 768]]) {
       const cx = await browser.newContext({ viewport: { width: w, height: hh }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
       const pe = await cx.newPage();
       await pe.goto(BASE + "/start.html", { waitUntil: "networkidle" }); await wait(150);
@@ -1924,7 +1924,7 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
       if (!ok) fehlerE.push(`${w}×${hh}: ${m.zeilen} Zeilen, unten ${Math.round(m.unten)}/${m.vh}, Knopf ${Math.round(m.knopfUnten)}`);
       await cx.close();
     }
-    check(!fehlerE.length, "Mangel e: Hinweis „🔒 Heute 0 €, keine Karte nötig. Karte erst, wenn du weitermachen willst.“ auf 320–430 px ganz sichtbar (≤ 2 Zeilen, nichts abgeschnitten, mit dem Knopf im Bild)", fehlerE.join("; "));
+    check(!fehlerE.length, "Mangel e: Hinweis „🔒 Heute 0 €, keine Karte nötig. Karte erst, wenn du weitermachen willst.“ auf 320–430 px (und Laptops 1280×720, 1366×768) ganz sichtbar (≤ 2 Zeilen, nichts abgeschnitten, mit dem Knopf im Bild)", fehlerE.join("; "));
   } finally {
     CFG.testTage = vorher;
     process.env.TF_JETZT = BASIS_ZEIT;

@@ -373,6 +373,10 @@ details .raten-fn{margin-top:-6px;margin-bottom:12px}
   .anm-knopf .k2{display:inline;width:auto}.anm-knopf .k-sep{display:inline}}
 /* Hinweis unter dem Knopf am Handy etwas dichter (25.12.2026: auf 320–430 px ganz im ersten Bildschirm, wenn der Knopf dort steht) */
 @media (max-width:480px){.anm-sicher{margin-top:6px;line-height:1.35}}
+/* Breitere Fenster: Hinweis in einer Zeile; niedrige Laptops (bis 820 px Höhe): Formular dichter, damit Knopf und Hinweis im ersten Bildschirm stehen */
+@media (min-width:481px){.anm-sicher .anm-br{display:none}}
+@media (min-width:481px) and (max-height:820px){.anm.sec.tight{padding-top:8px}.anm-h1{font-size:38px;margin-bottom:4px}.anm-preis{margin-bottom:10px}
+  .anm-form .field{margin-bottom:8px}.anm-form .lab{margin-bottom:4px}.anm-zustimmung{margin:4px 0 10px}.anm-sicher{margin-top:6px}}
 /* /start ohne Häkchen (28.11.2026, Domenic 27.11.: Zustimmung per Klick auf den Knopf): Satz direkt über dem Knopf */
 /* Einladung mit Gratismonat (03.12.2026): Sondervereinbarung direkt über dem Zustimmungssatz */
 .anm-sonder{margin:6px 0 8px;padding:8px 11px;border:1px solid #e0b84b;background:#fff8e1;border-radius:10px;font-size:14px;line-height:1.45;color:var(--ink)}
