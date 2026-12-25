@@ -1,0 +1,11 @@
+FEHL f-wand-entruempel: 83 %, brutto 0 | 1. Zeile 5747 ms, fertig 7593 ms | Rückfragen: Wie groß ist die zu streichende Wandfläche in m²? / Was soll die Wand-Streicharbeit kosten (Preis je m² oder pauschal)? / Was soll die Entrümpelung der Wohnung kosten? | wand Menge 0: 1; wand Einheit m²: pauschal
+OK   f-bad-fliesen: 100 %, brutto 0 | 1. Zeile 3684 ms, fertig 5210 ms | Rückfragen: Wie viele Quadratmeter Wandfläche sind zu fliesen? / Wie viele Quadratmeter Bodenfläche sind zu fliesen? / Welchen Preis je m² setzen Sie fuer Wand und Boden an?
+FEHL f-laminat: 87 %, brutto 0 | 1. Zeile 3563 ms, fertig 5126 ms | Rückfragen: Wie viele Quadratmeter hat das Wohnzimmer? / Wie viele laufende Meter Sockelleisten werden entfernt? / Welche Preise gelten für Verlegung und Demontage? | laminat Menge 0: 1; sockel Menge 0: 1
+FEHL f-zaun: 83 %, brutto 0 | 1. Zeile 3795 ms, fertig 5432 ms | Rückfragen: Wie viele laufende Meter Zaun sind es? / Welchen Preis je Meter für den neuen Zaun? / Was kostet Abbau und Entsorgung des alten Zauns? | zaun.*(setz|neu|montage)|neu.*zaun Menge 0: 1; zaun.*(setz|neu|montage)|neu.*zaun Einheit lfm: pauschal
+FEHL f-fenster-buero: 89 %, brutto 0 | 1. Zeile 3912 ms, fertig 4824 ms | Rückfragen: Wie viele Fenster oder wie viele Quadratmeter Fensterfläche sind es? / Was soll die Fensterreinigung kosten? | fenster Menge 0: 1
+FEHL f-katalog-flur: 82 %, brutto 14.28 | 1. Zeile 3131 ms, fertig 3798 ms | Rückfragen: Wie viele Quadratmeter Wandfläche hat der Flur? | wänd|wand Menge 0: 1; Netto 0: 12
+OK   f-umzug: 100 %, brutto 0 | 1. Zeile 3215 ms, fertig 3993 ms | Rückfragen: Wie viele Helfer und wie viele Stunden sollen angesetzt werden? / Welcher Preis gilt für den Umzug?
+FEHL f-alles-da: 71 %, brutto 642.6 | 1. Zeile 3152 ms, fertig 3993 ms | Zeile fehlt: wand; Menge/Preis nicht prüfbar: wand; 1 Zeile(n) zu viel: Wände streichen
+
+Betrag: richtig 7, sichtbar offen 1, STILL FALSCH 0 | Fälle mit Rückfrage: 7, davon unnötig (Betrag richtig): 6 (f-wand-entruempel, f-bad-fliesen, f-laminat, f-zaun, f-fenster-buero, f-umzug)
+Modell: claude-sonnet-5-5

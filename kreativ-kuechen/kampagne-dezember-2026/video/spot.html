@@ -1,0 +1,114 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>KK Rabatt-Theater Spot</title>
+<!-- FS Kreativ Küchen · DS2 V6 Parodie „Rabatt-Theater“ · 1080×1920 · 26 s · ohne Stimme (Musik + Geräusche + Text)
+     Steuerung: window.seek(ms) setzt den Zustand für genau diesen Zeitpunkt (render.mjs macht daraus Bilder). -->
+<style>
+@font-face{font-family:"Fraunces";font-weight:100 900;src:url(../material/fraunces-normal-var.woff2) format("woff2")}
+@font-face{font-family:"Fraunces";font-style:italic;font-weight:100 900;src:url(../material/fraunces-italic-var.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-weight:100 900;src:url(../material/inter-var.woff2) format("woff2")}
+@font-face{font-family:"Archivo";font-weight:100 900;font-stretch:62% 125%;src:url(../material/archivo-wdth-var.woff2) format("woff2")}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000}
+#st{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Inter,sans-serif;color:#fff}
+.lay{position:absolute;inset:0;opacity:0}
+/* Teil 1: Teleshopping */
+#tv{background:#ffd400}
+#strahlen{position:absolute;left:50%;top:44%;width:3200px;height:3200px;margin:-1600px 0 0 -1600px;background:repeating-conic-gradient(#ff2a1f 0 10deg,#ffd400 10deg 20deg)}
+#tvband{position:absolute;left:-20px;right:-20px;top:300px;background:#111;color:#ffd400;font:900 64px/1 Archivo;font-stretch:80%;text-transform:uppercase;text-align:center;padding:22px 0;transform:rotate(-3deg)}
+#prozent{position:absolute;left:0;right:0;top:560px;text-align:center;font:900 320px/1 Archivo;font-stretch:72%;color:#fff;-webkit-text-stroke:16px #111;paint-order:stroke fill;text-shadow:0 22px 0 #111;letter-spacing:-.03em}
+#nurheute{position:absolute;left:120px;top:1040px;background:#111;color:#fff;font:900 70px/1 Archivo;font-stretch:80%;padding:20px 34px;transform:rotate(-6deg);text-transform:uppercase}
+#mega{position:absolute;right:90px;top:1120px;width:260px;height:260px;border-radius:50%;background:#ff2a1f;color:#fff;display:grid;place-items:center;text-align:center;font:900 58px/.95 Archivo;font-stretch:80%;transform:rotate(12deg);border:10px solid #fff;text-transform:uppercase}
+#bsp{position:absolute;left:70px;top:1190px;font:700 28px/1 Inter;color:#111;background:rgba(255,255,255,.85);padding:8px 12px;border-radius:8px;transform:none}
+/* Teil 2: Etikett dreht sich */
+#dreh{background:#1b1c1e}
+#etikett{position:absolute;left:110px;top:520px;width:860px;height:560px;perspective:1800px}
+.seite{position:absolute;inset:0;border-radius:44px;display:grid;place-items:center;backface-visibility:hidden;box-shadow:0 24px 0 rgba(0,0,0,.45)}
+#vorne{background:#ff2a1f;font:900 300px/1 Archivo;font-stretch:72%;color:#fff}
+#hinten{background:#f6f3ee;color:#151617;transform:rotateY(180deg);text-align:center;padding:50px;font:800 84px/1.05 Fraunces;font-variation-settings:"opsz" 144}
+#hinten em{font-style:italic;color:#c0392b}
+.loch{position:absolute;left:36px;top:50%;width:46px;height:46px;margin-top:-23px;border-radius:50%;background:#1b1c1e}
+#karte{position:absolute;inset:0;transform-style:preserve-3d}
+#frage2{position:absolute;left:80px;right:80px;top:300px;font:800 64px/1.1 Inter;color:#ffd400;text-align:center}
+#logo1{position:absolute;right:70px;top:1150px;height:64px;opacity:.9}
+#glitch{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 3px,transparent 3px 6px);mix-blend-mode:screen}
+#fehler{position:absolute;left:50%;top:780px;width:280px;height:280px;margin-left:-140px;border-radius:50%;background:#e3342b;color:#fff;display:grid;place-items:center;font:900 200px/1 Inter;box-shadow:0 16px 0 rgba(0,0,0,.45)}
+/* Teil 3: Ruhe */
+#ruhe{background:#000}
+#bg{position:absolute;inset:0;width:1080px;height:1920px;object-fit:cover}
+#schleier{position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,15,16,.7) 0%,rgba(15,15,16,.15) 24%,rgba(15,15,16,.25) 38%,rgba(15,15,16,.8) 50%,rgba(15,15,16,.9) 68%,rgba(15,15,16,.75) 100%)}
+#logo2{position:absolute;left:80px;top:290px;height:78px}
+#viz{position:absolute;right:70px;top:300px;font:600 24px/1 Inter;background:rgba(0,0,0,.55);padding:8px 12px;border-radius:8px}
+.txt{position:absolute;left:80px;right:80px;top:960px;font:800 118px/1.0 Fraunces;font-variation-settings:"opsz" 144;letter-spacing:-.02em;text-shadow:0 6px 28px rgba(0,0,0,.55);opacity:0}
+.txt em{font-style:italic;color:#f2b544;font-weight:700}
+.txt small{display:block;font:800 46px/1.1 Inter;color:#f2b544;letter-spacing:0;margin-bottom:24px;text-shadow:0 3px 14px rgba(0,0,0,.6)}
+#t3{font-size:96px}
+#t3 .st{color:#f2b544;letter-spacing:.04em}
+#t3 .klein{display:block;font:600 30px/1.3 Inter;color:rgba(255,255,255,.85);margin-top:22px}
+/* Teil 4: Schlusskarte */
+#ende{background:rgba(21,22,23,.86)}
+#ende img{position:absolute;left:80px;top:320px;height:96px}
+#ende .h{position:absolute;left:80px;right:80px;top:470px;font:800 112px/1.0 Fraunces;font-variation-settings:"opsz" 144;letter-spacing:-.02em}
+#ende .h em{font-style:italic;color:#f2b544;font-weight:700}
+#ende .unter{position:absolute;left:80px;right:80px;top:850px;font:600 42px/1.3 Inter;color:#e9e3da}
+#knopf{position:absolute;left:80px;right:80px;top:1040px;background:#f2b544;color:#151617;border-radius:26px;padding:34px 40px;display:flex;justify-content:space-between;font:800 54px/1 Inter;box-shadow:0 12px 0 rgba(0,0,0,.4)}
+#ende .ort{position:absolute;left:80px;right:80px;top:1180px;font:500 30px/1.3 Inter;color:rgba(255,255,255,.75)}
+</style></head><body>
+<div id="st">
+  <div class="lay" id="tv"><div id="strahlen"></div><div id="tvband">Küchen-Mega-Rabatt!!!</div><div id="prozent">−50 %</div><div id="nurheute">Nur heute!</div><div id="mega">Mega<br>Deal</div><div id="bsp">Beispiel · kein echtes Angebot</div></div>
+  <div class="lay" id="dreh"><p id="frage2">Neue Küche geplant?</p><div id="etikett"><div id="karte"><div class="seite" id="vorne"><span class="loch"></span>−70 %</div><div class="seite" id="hinten">Rabatt auf <em>welchen</em> Preis denn?</div></div></div><img id="logo1" src="../material/logo-weiss.png" alt=""><div id="fehler">✕</div><div id="glitch"></div></div>
+  <div class="lay" id="ruhe"><img id="bg" alt=""><div id="schleier"></div><img id="logo2" src="../material/logo-weiss.png" alt=""><span id="viz">Visualisierung</span>
+    <div class="txt" id="t1"><small>Bei FS Kreativ Küchen:</small>Ein Preis.<br><em>Von Anfang an.</em></div>
+    <div class="txt" id="t2">Ohne Listen&shy;preis zum <em>Durch&shy;streichen.</em></div>
+    <div class="txt" id="t3"><span class="st">★★★★★</span><br>5,0 bei Google<span class="klein">67 Bewertungen · Stand November 2026</span></div>
+  </div>
+  <div class="lay" id="ende"><img src="../material/logo-weiss.png" alt=""><div class="h">Kostenlose<br>3D-Planung<br><em>mit Festpreis.</em></div><p class="unter">Persönlich vom Inhaber.<br>Danach Fronten anfassen im Studio.</p><div id="knopf"><span>Jetzt Planung anfragen</span><span>→</span></div><p class="ort">Oberhaid bei Bamberg · ca. 1 Minute</p></div>
+</div>
+<script>
+const DAUER = 26.0;
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ein = (t, a, d = 0.25) => clamp((t - a) / d);
+const ease = (x) => 1 - Math.pow(1 - x, 3);
+const PROZ = [[0, "−50 %"], [0.7, "−60 %"], [1.4, "−65 %"], [2.1, "−70 %"], [2.8, "−75 %"], [3.4, "−80 %"]];
+let ladeVersprechen = Promise.resolve();
+function bild(n) { return "frames/hero/" + String(n).padStart(4, "0") + ".jpg"; }
+window.load = () => ({ dauer: DAUER, cover: 0.3 });
+window.seek = async (ms) => {
+  const t = ms / 1000;
+  // Ebenen
+  const tv = t < 4.2, dr = t >= 4.2 && t < 8.0, ru = t >= 8.4, en = t >= 21.0;
+  $("tv").style.opacity = tv ? 1 : 0;
+  $("dreh").style.opacity = dr ? 1 : 0;
+  $("ruhe").style.opacity = ru ? ein(t, 8.4, 0.5) : 0;
+  $("ende").style.opacity = en ? ein(t, 21.0, 0.4) : 0;
+  // Teil 1: Teleshopping
+  if (tv) {
+    $("strahlen").style.transform = `rotate(${t * 40}deg)`;
+    let p = PROZ[0]; for (const x of PROZ) if (t >= x[0]) p = x; $("prozent").textContent = p[1];
+    const k = t - p[0]; const s = 1 + 0.35 * Math.exp(-k * 9) * Math.cos(k * 30);
+    $("prozent").style.transform = `scale(${s}) rotate(${Math.sin(t * 7) * 3}deg)`;
+    $("nurheute").style.opacity = (Math.floor(t * 4) % 2) ? 1 : 0.15;
+    $("mega").style.transform = `rotate(${12 + Math.sin(t * 9) * 8}deg) scale(${1 + 0.08 * Math.sin(t * 14)})`;
+    $("tvband").style.transform = `rotate(-3deg) translateX(${Math.sin(t * 5) * 14}px)`;
+  }
+  // Teil 2: Etikett dreht sich (4,2 s) → Frage (5,0–7,6 s) → Fehler (7,4–8,0 s)
+  if (dr) {
+    const d = ease(clamp((t - 4.6) / 0.6));
+    $("karte").style.transform = `rotateY(${d * 180}deg) rotate(${-4 + Math.sin(t * 3) * 1.5}deg)`;
+    $("frage2").style.opacity = ein(t, 4.3, 0.2);
+    const f = ein(t, 7.4, 0.08);
+    $("fehler").style.opacity = f; $("fehler").style.transform = `scale(${0.6 + 0.4 * f})`;
+    $("glitch").style.opacity = t >= 7.4 ? 1 : 0;
+    $("st").style.filter = t >= 7.4 ? `grayscale(${ein(t, 7.4, 0.3)}) contrast(1.2)` : "none";
+    $("etikett").style.transform = t >= 7.4 ? `translateX(${(Math.floor(t * 60) % 3 - 1) * 14}px)` : "none";
+  } else { $("st").style.filter = "none"; }
+  // Teil 3: Ruhe – Küchenfahrt (Hin und zurück, damit es nicht springt)
+  if (ru) {
+    const fr = Math.floor((t - 8.4) * 30) % 954; const n = fr < 477 ? fr + 1 : 954 - fr;
+    const src = bild(Math.max(1, Math.min(478, n)));
+    if (!$("bg").src.endsWith(src)) { $("bg").src = src; await $("bg").decode().catch(() => {}); }
+    const tx = (id, a, b) => { const o = Math.min(ein(t, a, 0.45), 1 - ein(t, b - 0.35, 0.35)); $(id).style.opacity = o; $(id).style.transform = `translateY(${(1 - ease(ein(t, a, 0.5))) * 40}px)`; };
+    tx("t1", 8.7, 13.0); tx("t2", 13.0, 17.2); tx("t3", 17.2, 21.0);
+  }
+  if (en) $("knopf").style.transform = `scale(${1 + 0.03 * Math.sin((t - 21) * 5)})`;
+};
+</script></body></html>
