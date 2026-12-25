@@ -81,7 +81,9 @@ export const CFG = {
   // 2026-12g (Entscheidung Domenic 30.11.2026, gilt ab dem Deploy): § 5 Abs. 3 Sofort-Sperre bei unbezahltem Abo (statt 7 Tage Ankündigung),
   // Information in Textform, Sperre endet von selbst nach Zahlungseingang. Bestandsstudios behalten ihre Fassung (s.vertrag.version) und damit
   // die 7 Tage (aboSperrFristTage). Archiv /vertrag-2026-12f.html. Neue Fassungen auch in VERTRAG_FASSUNGEN eintragen.
-  vertragVersion: "2026-12g",
+  // 2026-12h (Entscheidung Domenic 25.12.2026, wartet auf sein OK, gilt ab dem Deploy): nur § 5 Abs. 5 Testzeitraum ohne Zahlungsmittel;
+  // weitermachen nur mit Zahlungsmittel vor Ablauf, sonst endet der Vertrag ohne Kosten. Archiv /vertrag-2026-12g.html
+  vertragVersion: "2026-12h",
   // Blatt „Deine rechtliche Lage“ und Leistungsbestätigung: Version bei inhaltlichen Änderungen hochzählen (wird mit der Zustimmung gespeichert)
   // rechtVersion bleibt bewusst 2026-12: Mit dem Aufsteller wurde nur ein Beispiel aus der Aufzählung „Das gilt auch für …“ gestrichen
   // (jetzt „alles, was du ausdruckst“), die Klarna-Pflicht selbst ist unverändert. Keine inhaltliche Änderung, keine neue Bestätigung nötig.
@@ -228,7 +230,7 @@ export function aboPflichtig(s) {
 // Admin-Sperren gelten immer sofort.
 export const ABO_SPERRFRIST_STANDARD = 7;
 // Alle Vertragsfassungen in zeitlicher Reihenfolge (nicht per Text vergleichen). Neue Fassung hier anhängen (Test in dev/betrieb.mjs prüft das).
-export const VERTRAG_FASSUNGEN = ["2026-10b", "2026-10c", "2026-10d", "2026-11", "2026-12", "2026-12b", "2026-12c", "2026-12d", "2026-12e", "2026-12f", "2026-12g"];
+export const VERTRAG_FASSUNGEN = ["2026-10b", "2026-10c", "2026-10d", "2026-11", "2026-12", "2026-12b", "2026-12c", "2026-12d", "2026-12e", "2026-12f", "2026-12g", "2026-12h"];
 export const VERTRAG_SOFORT_SPERRE_AB = "2026-12g";
 // Gilt für die Fassung v mindestens die Fassung ab? Unbekannte oder fehlende Fassung → false.
 export function vertragMindestens(v, ab) {
