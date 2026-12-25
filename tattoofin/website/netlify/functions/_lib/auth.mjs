@@ -159,7 +159,7 @@ export function webRolle(s) {
 // Bereiche, die im Browser nur der Inhaber nutzen darf: NUR_INHABER der App (portal.mjs) plus die Bereiche, die die App gar nicht hat
 // (NUR_WEB: Stripe-Bausteine = Auszahlungskonto, Tattoofin-Rechnungen, Paketwechsel, Erstattungen, Extras, Weiter nach dem Gratismonat).
 export const WEB_NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "recht", "fragebogen", "adresse",
-  "stripe-session", "rechnungen", "umstellung", "erstattung", "extra", "weiter"];
+  "stripe-session", "rechnungen", "umstellung", "erstattung", "extra", "weiter", "karte"];
 // Antwort für das Team ("nur_inhaber") bzw. eine unklare ältere Sitzung ("neu_einloggen"); null = erlaubt
 export function inhaberSperre(s) {
   const r = webRolle(s);

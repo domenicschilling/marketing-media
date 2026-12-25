@@ -1543,10 +1543,13 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     const cs = (await sessions()).find((x) => x.client_reference_id === a.id) || {};
     const sd = cs.subscription_data || {};
     check(a.r.status === 200 && cs.mode === "subscription" && Number(sd.trial_period_days) === 7 && sd.trial_settings?.end_behavior?.missing_payment_method === "cancel"
-      && cs.payment_method_collection === "always" && Number(cs.amount_total) === 0 && Number(cs.line_items?.[0]?.price_data?.unit_amount) === 4193 && sd.metadata?.testTage === "7",
-      "Kasse: Abo 41,93 € netto mit 7 Tagen Testwoche, Karte ist Pflicht (payment_method_collection always), heute 0 €, ohne Zahlungsmittel am Ende → Abo endet", JSON.stringify(sd).slice(0, 120));
-    check(/^Heute zahlst du nichts: 7 Tage testen\. Danach 49,90 € im Monat inkl\. MwSt\., außer du kündigst vorher im Studio-Bereich\./.test(cs.custom_text?.submit?.message || ""),
-      "Kasse: Hinweis über dem Knopf „Heute zahlst du nichts … Danach 49,90 € im Monat … außer du kündigst vorher“", cs.custom_text?.submit?.message);
+      && cs.payment_method_collection === "if_required" && Number(cs.amount_total) === 0 && Number(cs.line_items?.[0]?.price_data?.unit_amount) === 4193 && sd.metadata?.testTage === "7",
+      "Kasse: Abo 41,93 € netto mit 7 Tagen Testwoche OHNE Karte (payment_method_collection if_required, 25.12.2026), heute 0 €, ohne Zahlungsmittel am Ende → Abo endet", JSON.stringify(sd).slice(0, 120));
+    check(/^Heute 0 €, keine Karte nötig: 7 Tage testen\. .*49,90 € im Monat inkl\. MwSt\., monatlich kündbar\. Ohne Karte endet der Test automatisch, es entstehen keine Kosten\.$/.test(cs.custom_text?.submit?.message || "")
+      && !/hinterlegst du deine Karte sicher|außer du kündigst vorher/.test(cs.custom_text?.submit?.message || ""),
+      "Kasse: Hinweis über dem Knopf „Heute 0 €, keine Karte nötig … Ohne Karte endet der Test automatisch, es entstehen keine Kosten“", cs.custom_text?.submit?.message);
+    { const idem = Object.entries((await mockState()).idem || {}).filter(([k, v]) => k.startsWith("cs-abo-" + a.id) && v?.id === cs.id).map(([k]) => k);
+      check(idem.length === 1 && /-t7-ok$/.test(idem[0]), "Kasse: neuer Idempotenz-Schlüssel (…-t7-ok), alte Sitzungen mit Kartenpflicht werden nicht wiederverwendet", idem[0]); }
     const s0 = (await detail(a.id)).studio || {};
     check(s0.testTage === 7 && s0.vertrag?.testTage === 7 && s0.vertrag?.version === "2026-12g" && s0.quelle?.content === "d2-sieger", "Studio speichert Testwoche (7) im Vertrag 2026-12g und die Herkunft (UTM)", `${s0.testTage}/${s0.vertrag?.version}/${JSON.stringify(s0.quelle)}`);
 
@@ -1554,10 +1557,10 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     await wait(400);
     const s1 = (await detail(a.id)).studio || {};
     const dauer = Date.parse(s1.testBis || "") - Date.now();
-    check(s1.status === "einrichtung" && Boolean(s1.testBis) && !s1.bezahltAm && dauer > 6.9 * 864e5 && dauer <= 7 * 864e5, "Nach Karte hinterlegen: Studio in Einrichtung, Testwoche bis in 7 Tagen, noch nicht als bezahlt markiert", `${s1.status} ${s1.testBis} bezahlt=${s1.bezahltAm || "-"}`);
+    check(s1.status === "einrichtung" && Boolean(s1.testBis) && !s1.bezahltAm && dauer > 6.9 * 864e5 && dauer <= 7 * 864e5 && s1.testKarte === false, "Nach der Kasse (ohne Karte): Studio in Einrichtung, Testwoche bis in 7 Tagen, noch nicht als bezahlt markiert, testKarte = false", `${s1.status} ${s1.testBis} bezahlt=${s1.bezahltAm || "-"} karte=${s1.testKarte}`);
     const mStart = mailAnMit(EM, /Deine Testwoche läuft bis/);
-    check(Boolean(mStart) && /Bis dahin zahlst du nichts/.test(tx(mStart)) && /49,90 € im Monat inkl\. MwSt\. \(41,93 € netto\)/.test(tx(mStart)) && /Kündige vor dem .* Dann zahlst du nichts/.test(tx(mStart))
-      && !mailAnMit(EM, /Paket Monatlich läuft/) && Boolean(mailAnMit(EM, /Willkommen/)), "Mails: Willkommen + „Deine Testwoche läuft bis …“ (0 € heute, Preis danach, Kündigen-Weg), KEINE „erste Monatszahlung ist da“-Mail", mStart?.subject);
+    check(Boolean(mStart) && /Bis dahin zahlst du nichts/.test(tx(mStart)) && /49,90 € im Monat inkl\. MwSt\. \(41,93 € netto\)/.test(tx(mStart)) && /Ohne Karte endet dein Test am .* automatisch\. Es entstehen keine Kosten\./.test(tx(mStart))
+      && !/abgebucht von deiner hinterlegten Karte/.test(tx(mStart)) && !mailAnMit(EM, /Paket Monatlich läuft/) && Boolean(mailAnMit(EM, /Willkommen/)), "Mails: Willkommen + „Deine Testwoche läuft bis …“ (0 € heute, Karte erst vor dem Ende, ohne Karte keine Kosten), KEINE „erste Monatszahlung ist da“-Mail", mStart?.subject);
     check(mailsAn("admin@betrieb.test").some((m) => /Neue Testwoche gestartet/.test(m.subject) && /d2-sieger/.test(m.html)), "Admin-Mail „Neue Testwoche gestartet“ mit Herkunft der Anmeldung", "");
     const dk = (await json(`/api/signup?id=${a.id}`, {}, a.cookie)).data || {};
     check(dk.testBis === s1.testBis && dk.status === "einrichtung", "Danke-Seite bekommt das Ende der Testwoche (für Text und Messung StartTrial statt Purchase)", dk.testBis);
@@ -1573,8 +1576,28 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     const r1 = await domain.taeglicheJobs(vorEnde);
     const r2 = await domain.taeglicheJobs(vorEnde);
     const mEnde = mailsAn(EM).filter((m) => /Deine Testwoche endet am/.test(m.subject));
-    check(!r0.some((x) => x[0] === "testwoche-endet-bald" && x[1] === "Testwoche Studio") && r1.some((x) => x[0] === "testwoche-endet-bald" && x[1] === "Testwoche Studio") && !r2.some((x) => x[1] === "Testwoche Studio" && x[0] === "testwoche-endet-bald") && mEnde.length === 1
-      && /Wenn du nichts tust, läuft Tattoofin einfach weiter/.test(tx(mEnde[0])) && /49,90 €/.test(tx(mEnde[0])) && /Kündige vor dem/.test(tx(mEnde[0])), "Erinnerung 2 Tage vor Ende der Testwoche (nicht 4 Tage vorher), genau einmal, mit Preis und Kündigen-Weg", mEnde[0]?.subject);
+    const mKarte = mailsAn(EM).filter((m) => /Karte hinterlegen, sonst endet dein Test am/.test(m.subject));
+    check(!r0.some((x) => /^testwoche-(endet-bald|karte-fehlt)$/.test(x[0]) && x[1] === "Testwoche Studio") && r1.some((x) => x[0] === "testwoche-karte-fehlt" && x[1] === "Testwoche Studio") && !r2.some((x) => x[1] === "Testwoche Studio" && /^testwoche-/.test(x[0])) && mKarte.length === 1 && mEnde.length === 0
+      && /Willst du mit Tattoofin weitermachen\? Dann hinterlege jetzt deine Karte/.test(tx(mKarte[0])) && /49,90 €/.test(tx(mKarte[0])) && /Ohne Karte endet dein Test am .* automatisch\. Es entstehen keine Kosten/.test(tx(mKarte[0])) && /\/api\/karte\?id=/.test(mKarte[0].html),
+      "Ohne Karte: 2 Tage vor Ende genau einmal „Karte hinterlegen, sonst endet dein Test am …“ mit Knopf (/api/karte), nicht 4 Tage vorher, keine „läuft einfach weiter“-Mail", mKarte[0]?.subject);
+    // Studio-Bereich: Hinweis + Knopf, Karte hinterlegen (Stripe-Checkout „setup“) → Karte am Abo und am Kunden
+    const pv = ((await json("/api/portal", {}, a.cookie)).data || {}).studio || {};
+    check(pv.testwoche?.karteFehlt === true && pv.testwoche?.bis === s1.testBis, "Studio-Bereich: testwoche.karteFehlt = true (Hinweis + Knopf „Karte hinterlegen“)", JSON.stringify(pv.testwoche));
+    const kk = await post("/api/portal/karte", {}, a.cookie);
+    const csK = (await sessions()).find((x) => x.mode === "setup" && x.client_reference_id === a.id) || {};
+    check(kk.status === 200 && csK.customer === s1.stripe.customerId && csK.metadata?.typ === "karte" && csK.setup_intent_data?.metadata?.subscriptionId === s1.stripe.subscriptionId && [].concat(csK.payment_method_types).join() === "card"
+      && /Heute wird nichts abgebucht/.test(csK.custom_text?.submit?.message || ""), "Knopf „Karte hinterlegen“: Stripe-Checkout im Modus setup, gleicher Kunde, Metadaten mit Abo, nur Karte (inkl. Apple/Google Pay), „Heute wird nichts abgebucht“", JSON.stringify(csK.metadata));
+    await stripeBezahlen(kk.data.url, "card");
+    await wait(300);
+    const stK = await mockState(), subK = stK.subscriptions[s1.stripe.subscriptionId] || {}, kuK = stK.customers[s1.stripe.customerId] || {};
+    const sK = (await detail(a.id)).studio || {};
+    const mHint = mailAnMit(EM, /Deine Karte ist hinterlegt/);
+    check(Boolean(subK.default_payment_method) && kuK.invoice_settings?.default_payment_method === subK.default_payment_method && sK.testKarte === true && Boolean(sK.karteHinterlegtAm) && Boolean(mHint)
+      && mailsAn("admin@betrieb.test").some((m) => /Karte hinterlegt: Testwoche geht in Paket Monatlich über/.test(m.subject)),
+      "Karte hinterlegt (Webhook checkout.session.completed mode=setup): Karte ist default_payment_method am Abo und am Kunden, Studio merkt sich die Karte, Mail „Deine Karte ist hinterlegt“ + Admin-Mail", subK.default_payment_method);
+    const pv2 = ((await json("/api/portal", {}, a.cookie)).data || {}).studio || {};
+    const karteNochmal = await post("/api/portal/karte", {}, a.cookie);
+    check(pv2.testwoche?.karteFehlt === false && pv2.testwoche?.karteHinterlegt === true && karteNochmal.status === 409, "Danach kein Hinweis „Karte fehlt“ mehr, zweiter Karten-Checkout abgelehnt (409)", JSON.stringify(pv2.testwoche));
 
     // Erste Abbuchung nach der Testwoche (Stripe: invoice.paid mit Betrag > 0)
     const w = await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "invoice.paid", { id: "in_testwoche_1", customer: s1.stripe.customerId, subscription: s1.stripe.subscriptionId, amount_paid: 4990, number: "TEST-TW1", hosted_invoice_url: "https://example.test/rechnung", billing_reason: "subscription_cycle", metadata: {} });
@@ -1608,8 +1631,8 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     // Mails in einfacher Sprache: Nachfass-Mail nennt die Testwoche, „heute“ bei gleicher Anmeldung am selben Tag
     const nf = M.anmeldungNachfassen({ inhaber: "eva", firma: "x", createdAt: "2026-11-17T09:00:00Z" }, { resumeUrl: "https://x", jetzt: new Date("2026-11-17T11:00:00Z") });
     const nf2 = M.anmeldungNachfassen({ inhaber: "eva", firma: "x", createdAt: "2026-11-14T09:00:00Z" }, { resumeUrl: "https://x", jetzt: new Date("2026-11-17T11:00:00Z") });
-    check(/danke für deine Anmeldung heute\./.test(nf.text) && /danke für deine Anmeldung am 14\.11\.2026\./.test(nf2.text) && /Du kannst Tattoofin 1 Woche testen\. Erst danach kostet es 49,90 € im Monat inkl\. MwSt\./.test(nf.text) && /Kündigst du in der Testwoche, zahlst du nichts/.test(nf.text),
-      "Nachfass-Mail: „heute“ bzw. Datum, Hinweis „1 Woche testen, erst danach 49,90 €“", nf.text.split("\n").slice(2, 4).join(" "));
+    check(/danke für deine Anmeldung heute\./.test(nf.text) && /danke für deine Anmeldung am 14\.11\.2026\./.test(nf2.text) && /Du kannst Tattoofin 1 Woche testen\. Heute 0 €, keine Karte nötig\. Willst du danach weitermachen, kostet es 49,90 € im Monat inkl\. MwSt\./.test(nf.text) && /Ohne Karte endet der Test automatisch, es entstehen keine Kosten/.test(nf.text),
+      "Nachfass-Mail: „heute“ bzw. Datum, Hinweis „1 Woche testen, keine Karte nötig, danach 49,90 €“", nf.text.split("\n").slice(2, 4).join(" "));
 
     // Automatisches Nachfassen (stündlich): ca. 2 Stunden nach dem Abbruch, nur tagsüber, nie an Tests, höchstens einmal
     const NF = "nachfass-auto@studio-beispiel.de";
@@ -1656,7 +1679,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
       const nochmal = await domain.geplanteInfoMails(new Date("2026-11-18T12:00:00Z"));
       const mi = mailsAn(EI).filter((m) => /Neu bei Tattoofin: 1 Woche testen/.test(m.subject));
       const again = await admin(`studio/${i1.id}/testwoche-info`, { body: { senden: true } });
-      check(vor.gesendet === false && !vor.geplant && /Du kannst Tattoofin jetzt 1 Woche testen/.test(vor.text) && /Abgebucht wird erst nach 7 Tagen/.test(vor.text) && /start\.html\?resume=/.test(vor.html)
+      check(vor.gesendet === false && !vor.geplant && /Du kannst Tattoofin jetzt 1 Woche testen/.test(vor.text) && /Heute 0 €, keine Karte nötig\./.test(vor.text) && !/Du hinterlegst nur deine Karte/.test(vor.text) && /start\.html\?resume=/.test(vor.html)
         && plan.geplant === "2026-11-18T11:00:00.000Z" && !frueh.some((x) => x[1] === "Info Studio") && punkt.some((x) => x[0] === "testwoche-info" && x[1] === "Info Studio")
         && !nochmal.some((x) => x[1] === "Info Studio") && mi.length === 1 && again._status === 409,
         "Testwochen-Info: Vorschau, geplant für 12:00 Uhr, vorher nichts, um 12 Uhr genau eine Mail (Fortsetzen-Link), danach gesperrt", `${plan.geplant} · ${mi.length} Mail(s)`);
@@ -1673,8 +1696,8 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     await pg.goto(BASE + "/start.html", { waitUntil: "networkidle" }); await wait(300);
     const st = await pg.evaluate(() => ({ h1: document.querySelector("h1").textContent.trim(), preis: document.getElementById("anm-preis").textContent.replace(/\s+/g, " ").trim(), knopf: document.getElementById("submit").textContent.replace(/\s+/g, " ").trim(), sicher: document.getElementById("anm-sicher").textContent, unten: document.getElementById("submit").getBoundingClientRect().bottom, quer: document.documentElement.scrollWidth > innerWidth }));
     check(st.h1 === "1 Woche testen." && /^Heute 0 €\. Danach 49,90 € im Monat · inkl\. MwSt\. · monatlich kündbar/.test(st.preis.replace(/ /g, " ")) && st.knopf.replace(/ /g, " ") === "1 Woche testen · heute 0 €"
-      && /Karte sicher bei Stripe hinterlegen\. Kündigst du in der Testwoche, zahlst du nichts\./.test(st.sicher) && st.unten <= 844 && !st.quer,
-      "/start (390×844): „1 Woche testen.“, „Heute 0 €. Danach 49,90 € im Monat“, Knopf „1 Woche testen · heute 0 €“ im ersten Bildschirm, Karte-Hinweis, kein Querscrollen", JSON.stringify(st).slice(0, 160));
+      && /Heute 0 €, keine Karte nötig\. Die Karte hinterlegst du erst, wenn du weitermachen willst\./.test(st.sicher.replace(/\u00a0/g, " ")) && st.unten <= 844 && !st.quer,
+      "/start (390×844): „1 Woche testen.“, „Heute 0 €. Danach 49,90 € im Monat“, Knopf „1 Woche testen · heute 0 €“ im ersten Bildschirm, Hinweis „keine Karte nötig“, kein Querscrollen", JSON.stringify(st).slice(0, 160));
     await pg.goto(BASE + "/", { waitUntil: "networkidle" }); await wait(300);
     const lp = await pg.evaluate(() => ({ knopf: document.querySelector(".auftakt-knopf .knopf")?.textContent.trim(), zeile: document.querySelector(".auftakt-fuss .preiszeile")?.textContent.replace(/ /g, " "), unten: document.querySelector(".auftakt-knopf .knopf")?.getBoundingClientRect().bottom }));
     check(lp.knopf === "1 Woche testen" && /Danach 49,90 € im Monat · monatlich kündbar/.test(lp.zeile || "") && lp.unten <= 844, "Startseite: Hero-Knopf „1 Woche testen“, darunter „Danach 49,90 € im Monat · monatlich kündbar“, im ersten Bildschirm", JSON.stringify(lp));
@@ -1701,6 +1724,99 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     const o = await anmelden("monatlich", "ohne-testwoche@betrieb.test", "Ohne Testwoche");
     const cso = (await sessions()).find((x) => x.client_reference_id === o.id) || {};
     check(cso.subscription_data?.trial_period_days === undefined && Number(cso.amount_total) === 4990 && !(o.s || {}).testTage, "Schalter TESTWOCHE_TAGE=0: Kasse ohne Testwoche, 49,90 € sofort", String(cso.amount_total));
+  } finally {
+    CFG.testTage = vorher;
+    process.env.TF_JETZT = BASIS_ZEIT;
+  }
+});
+
+// =====================================================================================================
+await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einmal (Webhook trial_will_end + Tagesjob), mit Karte keine, Testende ohne Karte → beendet + Mail, Weitermachen mit Karte", async () => {
+  const { CFG } = await import("../netlify/functions/_lib/config.mjs");
+  const vorher = CFG.testTage;
+  const tx = (m) => String(m?.html || "").replace(/<br\s*\/?>/g, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/[ \t]+/g, " ");
+  const stripePost = (pfad, felder) => fetch(STRIPE + "/v1" + pfad, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(felder) }).then((r) => r.json());
+  CFG.testTage = 7;
+  delete process.env.TF_JETZT;
+  try {
+    // A) Studio ohne Karte
+    const EA = "ohne-karte@betrieb.test";
+    const a = await anmelden("monatlich", EA, "Ohne Karte Studio");
+    await stripeBezahlen(a.r.data.url, "card");
+    await wait(400);
+    const a1 = (await detail(a.id)).studio || {};
+    const subA = (await mockState()).subscriptions[a1.stripe?.subscriptionId] || {};
+    check(a1.testKarte === false && !subA.default_payment_method && subA.status === "trialing", "Kasse mit payment_method_collection if_required: Abo „trialing“ ohne Zahlungsmittel, Studio testKarte = false", `${subA.status} ${subA.default_payment_method}`);
+    // Webhook trial_will_end (3 Tage vorher): Mail genau einmal, auch bei Wiederholung
+    await mock(`trial-will-end/${a1.stripe.subscriptionId}`); await wait(300);
+    await mock(`trial-will-end/${a1.stripe.subscriptionId}`); await wait(300);
+    const rA = await domain.taeglicheJobs(new Date(Date.parse(a1.testBis) - 2 * 864e5));
+    const mA = mailsAn(EA).filter((m) => /Karte hinterlegen, sonst endet dein Test am/.test(m.subject));
+    const a2 = (await detail(a.id)).studio || {};
+    check(mA.length === 1 && Boolean(a2.karteErinnertAm) && !rA.some((x) => x[1] === "Ohne Karte Studio" && /^testwoche-/.test(x[0])) && !mailAnMit(EA, /Deine Testwoche endet am/),
+      "trial_will_end ohne Karte → Mail „Karte hinterlegen, sonst endet dein Test“ genau einmal (2. Ereignis und Tagesjob senden nichts mehr)", `${mA.length} Mails`);
+    const linkA = ((/href="([^"]*\/api\/karte\?id=[^"]+)"/.exec(mA[0]?.html || "") || [])[1] || "").replace(/&amp;/g, "&");
+    check(linkA.includes("id=" + a.id) && /[?&]t=/.test(linkA), "Mail-Knopf „Karte hinterlegen“: signierter Link /api/karte?id=…&t=…", linkA.slice(0, 60));
+    // Sicherheit: ohne bzw. mit falschem Zeichen → Login-Seite
+    const ohneT = await fetch(`${BASE}/api/karte?id=${a.id}`, { redirect: "manual" });
+    const falschT = await fetch(`${BASE}/api/karte?id=${a.id}&t=abc`, { redirect: "manual" });
+    const mitT = await fetch(linkA.replace(/^https?:\/\/[^/]+/, BASE).replace(/&amp;/g, "&"), { redirect: "manual" });
+    check(ohneT.status === 302 && /login\.html/.test(ohneT.headers.get("location")) && /login\.html/.test(falschT.headers.get("location") || "") && mitT.status === 302 && /\/pay\/cs_/.test(mitT.headers.get("location") || ""),
+      "/api/karte: ohne bzw. mit falschem Zeichen → Login; mit Link aus der Mail → Stripe-Checkout „setup“", mitT.headers.get("location"));
+    // Testende ohne Karte: Stripe beendet das Abo → Studio „beendet“, Mail „Testwoche beendet“ mit Weiter-Link, Admin-Mail, keine Sperre
+    await mock(`testende/${a1.stripe.subscriptionId}`); await wait(400);
+    const a3 = (await detail(a.id)).studio || {};
+    const mEnde = mailAnMit(EA, /Deine Testwoche ist beendet/);
+    check(a3.status === "beendet" && a3.kuendigung?.testendeOhneKarte === true && a3.kuendigung?.vorherStatus === "einrichtung" && Boolean(a3.vertragsende) && Boolean(a3.stripe?.aboBeendetAm) && !a3.aboSperre
+      && Boolean(mEnde) && /Es entstehen keine Kosten/.test(tx(mEnde)) && /\/api\/karte\?id=/.test(mEnde.html) && /Mit Karte weitermachen/.test(mEnde.html)
+      && mailsAn("admin@betrieb.test").some((m) => /Testwoche ohne Karte beendet/.test(m.subject)) && !mailsAn("admin@betrieb.test").some((m) => /Abo Monatlich von Stripe beendet \(ohne Kündigung/.test(m.subject) && m.html.includes("Ohne Karte Studio")),
+      "customer.subscription.deleted (Testende ohne Karte): Studio „beendet“ wie nach Kündigung, Mail „Testwoche beendet, keine Kosten, mit Karte weitermachen“, Admin-Hinweis, keine Abo-Sperre", `${a3.status} ${a3.kuendigung?.grund}`);
+    const ue = await admin("uebersicht");
+    const kA = (ue.studios || []).find((x) => x.id === a.id) || {};
+    check(kA.zahlend === false && kA.status === "beendet", "Admin-Übersicht: beendetes Teststudio zählt nicht als zahlend", JSON.stringify({ zahlend: kA.zahlend, probe: kA.probe, status: kA.status }));
+    // Studio-Bereich nach dem Testende: Hinweis „Testwoche beendet“ + Knopf → neues Abo (sofort bezahlt), danach wieder aktiv
+    const pA = ((await json("/api/portal", {}, a.cookie)).data || {}).studio || {};
+    check(pA.testwoche?.beendetOhneKarte === true, "Studio-Bereich: testwoche.beendetOhneKarte (Knopf „Mit Karte weitermachen“)", JSON.stringify(pA.testwoche));
+    const w = await post("/api/portal/karte", {}, a.cookie);
+    const csW = (await sessions()).filter((x) => x.mode === "subscription" && x.client_reference_id === a.id).at(-1) || {};
+    check(w.status === 200 && csW.metadata?.neustart === "1" && !csW.subscription_data?.trial_period_days && !csW.subscription_data?.trial_end && Number(csW.amount_total) === 4990 && !csW.payment_method_collection,
+      "Weitermachen: Stripe-Checkout Abo ohne zweite Testwoche, erste Monatszahlung 49,90 € sofort", JSON.stringify(csW.metadata));
+    await stripeBezahlen(w.data.url, "card"); await wait(400);
+    const a4 = (await detail(a.id)).studio || {};
+    const subNeu = ((await mockState()).sessions[csW.id] || {}).subscription;
+    check(a4.status === "einrichtung" && Boolean(a4.bezahltAm) && Boolean(subNeu) && subNeu !== a1.stripe.subscriptionId && a4.stripe?.subscriptionId === subNeu && !a4.kuendigung && !a4.vertragsende && Boolean(mailAnMit(EA, /Paket Monatlich läuft/))
+      && (a4.kuendigungHistorie || []).some((k) => k.testendeOhneKarte), "Nach dem Weitermachen: Studio wieder in Einrichtung, bezahlt, neues Abo, Mail „Paket Monatlich läuft“, Testende in der Historie", `${a4.status} ${a4.stripe?.subscriptionId}`);
+
+    // B) Studio mit Karte (wie vor dem 25.12.2026 gestartet): keine Karten-Mail, Erinnerung „läuft einfach weiter“, erste Abbuchung danach
+    const EB = "mit-karte@betrieb.test";
+    const b = await anmelden("monatlich", EB, "Mit Karte Studio");
+    await stripeBezahlen(b.r.data.url, "card"); await wait(400);
+    const b0 = (await detail(b.id)).studio || {};
+    await stripePost(`/subscriptions/${b0.stripe.subscriptionId}`, { default_payment_method: "pm_alt_karte" });
+    { const sb = await storeMod0.getStudio(b.id); delete sb.testKarte; await storeMod0.saveStudio(sb); }   // Start vor dem 25.12.: Karte unbekannt
+    await mock(`trial-will-end/${b0.stripe.subscriptionId}`); await wait(300);
+    const b1 = (await detail(b.id)).studio || {};
+    check(!mailAnMit(EB, /Karte hinterlegen/) && !b1.karteErinnertAm && b1.testKarte === true, "trial_will_end MIT Karte → keine Mail, Studio merkt sich die Karte", `karte=${b1.testKarte}`);
+    const pB = ((await json("/api/portal", {}, b.cookie)).data || {}).studio || {};
+    const rB = await domain.taeglicheJobs(new Date(Date.parse(b0.testBis) - 2 * 864e5));
+    const mB = mailsAn(EB).filter((m) => /Deine Testwoche endet am/.test(m.subject));
+    check(pB.testwoche?.karteFehlt === false && rB.some((x) => x[0] === "testwoche-endet-bald" && x[1] === "Mit Karte Studio") && mB.length === 1 && /Wenn du nichts tust, läuft Tattoofin einfach weiter/.test(tx(mB[0])),
+      "Mit Karte unverändert: kein Hinweis im Studio-Bereich, 2 Tage vorher „Deine Testwoche endet … läuft einfach weiter“", mB[0]?.subject);
+    await mock(`testende/${b0.stripe.subscriptionId}`); await wait(400);
+    const b2 = (await detail(b.id)).studio || {};
+    check(b2.status === "einrichtung" && Boolean(b2.bezahltAm) && !b2.kuendigung && Boolean(mailAnMit(EB, /Paket Monatlich läuft/)) && !mailAnMit(EB, /Deine Testwoche ist beendet/),
+      "Mit Karte: am Ende erste Abbuchung (invoice.paid), Studio zahlend, keine „Testwoche beendet“-Mail", `${b2.status}`);
+
+    // C) Rückfall ohne Webhook customer.subscription.deleted: der Tagesjob sieht das beendete Abo und schließt die Testwoche ab
+    const EC = "ohne-karte-job@betrieb.test";
+    const c = await anmelden("monatlich", EC, "Ohne Karte Job");
+    await stripeBezahlen(c.r.data.url, "card"); await wait(400);
+    const c0 = (await detail(c.id)).studio || {};
+    await mock(`testende/${c0.stripe.subscriptionId}?ereignis=0`); await wait(200);
+    const rC = await domain.taeglicheJobs(new Date(Date.parse(c0.testBis) + 864e5));
+    const c1 = (await detail(c.id)).studio || {};
+    check(rC.some((x) => x[0] === "testwoche-ohne-karte-beendet" && x[1] === "Ohne Karte Job") && c1.status === "beendet" && Boolean(mailAnMit(EC, /Deine Testwoche ist beendet/)),
+      "Ohne Ereignis customer.subscription.deleted: Tagesjob nach dem Testende → Studio „beendet“ + Mail", `${c1.status}`);
   } finally {
     CFG.testTage = vorher;
     process.env.TF_JETZT = BASIS_ZEIT;

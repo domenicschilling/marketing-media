@@ -224,13 +224,16 @@ export const mails = {
       p("Kündigen kannst du jederzeit zum Ende des laufenden Monats, mit einem Klick im Studio-Portal."),
   }),
 
-  // Testwoche gestartet (Paket Monatlich, 17.11.2026): Karte hinterlegt, heute 0 €, erste Abbuchung am Ende der Testwoche
-  testwocheGestartet: (s, { testBis }) => mk(`Deine Testwoche läuft bis ${datum(testBis)}`, {
-    preheader: "Heute zahlst du nichts. Richte jetzt dein Auszahlungskonto ein.",
+  // Testwoche gestartet (Paket Monatlich, 17.11.2026): heute 0 €. Seit 25.12.2026 ohne Karte (ohneKarte): Karte erst vor dem Ende, sonst endet
+  // der Test automatisch. Mit Karte (Start vor dem 25.12.2026): erste Abbuchung am Ende der Testwoche.
+  testwocheGestartet: (s, { testBis, ohneKarte = false }) => mk(`Deine Testwoche läuft bis ${datum(testBis)}`, {
+    preheader: ohneKarte ? "Heute 0 €, keine Karte nötig. Richte jetzt dein Auszahlungskonto ein." : "Heute zahlst du nichts. Richte jetzt dein Auszahlungskonto ein.",
     title: "Deine Testwoche läuft ✅",
     body: hallo(s) + p(`schön, dass du Tattoofin testest! Deine Testwoche läuft bis <b>${datum(testBis)}</b>. Bis dahin zahlst du nichts.`) +
       p("Am besten richtest du jetzt gleich dein Auszahlungskonto bei Stripe ein. Dann kannst du in der Testwoche schon echte Anzahlungen per Link annehmen.") +
-      box(`<b>Nach der Testwoche:</b><br>${monatPreisText(s.monatNetto || CFG.monatNetto)}, abgebucht von deiner hinterlegten Karte. Ohne Provision, monatlich kündbar.<br>Wenn es nicht passt: Kündige vor dem ${datum(testBis)} mit einem Klick im Studio-Bereich. Dann zahlst du nichts.`) +
+      (ohneKarte
+        ? box(`<b>Nach der Testwoche:</b><br>Willst du weitermachen, hinterlegst du vor dem ${datum(testBis)} deine Karte, mit einem Klick im Studio-Bereich. Dann kostet Tattoofin ${monatPreisText(s.monatNetto || CFG.monatNetto)}. Ohne Provision, monatlich kündbar.<br>Ohne Karte endet dein Test am ${datum(testBis)} automatisch. Es entstehen keine Kosten.`)
+        : box(`<b>Nach der Testwoche:</b><br>${monatPreisText(s.monatNetto || CFG.monatNetto)}, abgebucht von deiner hinterlegten Karte. Ohne Provision, monatlich kündbar.<br>Wenn es nicht passt: Kündige vor dem ${datum(testBis)} mit einem Klick im Studio-Bereich. Dann zahlst du nichts.`)) +
       p("Zwei Tage vor dem Ende erinnern wir dich noch einmal per E-Mail.") +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
     cta: "Zum Studio-Bereich", ctaUrl: `${CFG.siteUrl}/app.html`,
@@ -246,6 +249,39 @@ export const mails = {
       p(`Fragen oder hakt etwas beim Einrichten? Schreib uns per WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a>. Wir helfen dir gern.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
     cta: "Zum Studio-Bereich", ctaUrl: `${CFG.siteUrl}/portal.html#vertrag`,
+  }),
+
+  // Testwoche ohne Karte (25.12.2026): Erinnerung vor dem Ende (einmal je Studio, Webhook trial_will_end oder täglicher Job)
+  testwocheKarteFehlt: (s, { testBis, karteUrl }) => mk(`Karte hinterlegen, sonst endet dein Test am ${datum(testBis)}`, {
+    preheader: `Willst du weitermachen? Hinterlege vor dem ${datum(testBis)} deine Karte. Sonst endet der Test ohne Kosten.`,
+    title: "Deine Testwoche endet bald",
+    body: hallo(s) + p(`deine Testwoche endet am <b>${datum(testBis)}</b>.`) +
+      p(`Willst du mit Tattoofin weitermachen? Dann hinterlege jetzt deine Karte. Abgebucht wird erst am ${datum(testBis)}: ${monatPreisText(s.monatNetto || CFG.monatNetto)}. Ohne Provision, monatlich kündbar.`) +
+      box(`<b>Ohne Karte</b> endet dein Test am ${datum(testBis)} automatisch. Es entstehen keine Kosten, du musst nichts kündigen.`) +
+      p(`Fragen oder hakt etwas beim Einrichten? Schreib uns per WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a>. Wir helfen dir gern.`) +
+      p("Viele Grüße<br>Dein Tattoofin-Team"),
+    cta: "Karte hinterlegen", ctaUrl: karteUrl,
+  }),
+
+  // Karte in der Testwoche hinterlegt (25.12.2026)
+  karteHinterlegt: (s, { testBis }) => mk("Deine Karte ist hinterlegt", {
+    preheader: `Tattoofin läuft nach deiner Testwoche weiter. Erste Abbuchung am ${datum(testBis)}.`,
+    title: "Karte hinterlegt ✅",
+    body: hallo(s) + p(`danke! Deine Karte ist hinterlegt. Deine Testwoche läuft weiter bis <b>${datum(testBis)}</b>.`) +
+      p(`Danach geht es mit Paket Monatlich weiter: ${monatPreisText(s.monatNetto || CFG.monatNetto)}, die erste Abbuchung am ${datum(testBis)}. Ohne Provision, monatlich kündbar im Studio-Bereich.`) +
+      p("Viele Grüße<br>Dein Tattoofin-Team"),
+    cta: "Zum Studio-Bereich", ctaUrl: `${CFG.siteUrl}/app.html`,
+  }),
+
+  // Testwoche ohne Karte zu Ende (25.12.2026): Stripe hat das Abo beendet, keine Kosten. Weitermachen geht jederzeit mit Karte.
+  testwocheOhneKarteBeendet: (s, { weiterUrl }) => mk("Deine Testwoche ist beendet", {
+    preheader: "Es entstehen keine Kosten. Du kannst jederzeit mit Karte weitermachen.",
+    title: "Deine Testwoche ist beendet",
+    body: hallo(s) + p("deine Testwoche bei Tattoofin ist vorbei. Weil keine Karte hinterlegt war, endet sie automatisch. Es entstehen keine Kosten.") +
+      p(`Du kannst jederzeit mit Karte weitermachen: ${monatPreisText(s.monatNetto || CFG.monatNetto)}, die erste Monatszahlung gleich beim Weitermachen. Ohne Provision, monatlich kündbar.`) +
+      p(`Fragen? Schreib uns per WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a>.`) +
+      p("Viele Grüße<br>Dein Tattoofin-Team"),
+    cta: "Mit Karte weitermachen", ctaUrl: weiterUrl,
   }),
 
   rechnungVersendet: (s, { betragCent, rechnungUrl, faellig }) => mk("Deine Rechnung für das Tattoofin Setup", {
@@ -676,7 +712,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
       p("War etwas unklar oder hat nicht geklappt? Sag einfach Bescheid. Wir helfen dir gern, auch beim Einrichten.") +
       box(`<b>Fragen?</b><br>WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a><br>oder einfach auf diese Mail antworten.`) +
       p(CFG.testTage > 0
-        ? `<b>Gut zu wissen:</b><br>Du kannst Tattoofin ${testDauer(CFG.testTage)} testen. Erst danach kostet es ${monatPreisText(CFG.monatNetto)}.<br>Kündigst du in der Testwoche, zahlst du nichts. Ohne Provision, monatlich kündbar.`
+        ? `<b>Gut zu wissen:</b><br>Du kannst Tattoofin ${testDauer(CFG.testTage)} testen. Heute 0 €, keine Karte nötig. Willst du danach weitermachen, kostet es ${monatPreisText(CFG.monatNetto)}.<br>Ohne Karte endet der Test automatisch, es entstehen keine Kosten. Ohne Provision, monatlich kündbar.`
         : `<b>Gut zu wissen:</b><br>Seit dem 15.11. kostet Tattoofin ${monatPreisText(CFG.monatNetto)}.<br>Ohne Provision, monatlich kündbar.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
     cta: "Anmeldung fortsetzen", ctaUrl: resumeUrl,
@@ -684,9 +720,9 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
 
   // Einmalige Info an abgebrochene Anmeldungen: es gibt jetzt die Testwoche (Domenic 18.11.2026: „die studios … anschreiben automatisch“)
   testwocheInfo: (s, { resumeUrl }) => mk(`Neu bei Tattoofin: ${testDauer(CFG.testTage || 7)} testen`, {
-    title: `Jetzt ${testDauer(CFG.testTage || 7)} testen`, preheader: "Heute zahlst du nichts. Kündigst du in der Testwoche, kostet es nichts.",
+    title: `Jetzt ${testDauer(CFG.testTage || 7)} testen`, preheader: "Heute 0 €, keine Karte nötig. Ohne Karte endet der Test automatisch, ohne Kosten.",
     body: hallo(s) + p(`kurze Info: Du kannst Tattoofin jetzt ${testDauer(CFG.testTage || 7)} testen.`) +
-      p(`Du hinterlegst nur deine Karte. Abgebucht wird erst nach ${CFG.testTage || 7} Tagen. Kündigst du vorher im Studio-Bereich, zahlst du nichts.`) +
+      p("Heute 0 €, keine Karte nötig. Die Karte hinterlegst du erst, wenn du weitermachen willst. Ohne Karte endet der Test automatisch, es entstehen keine Kosten.") +
       box(`<b>Danach:</b><br>${monatPreisText(CFG.monatNetto)}.<br>Ohne Provision, monatlich kündbar.`) +
       p("Deine Angaben von der Anmeldung sind noch gespeichert. Mit dem Knopf geht es direkt weiter.") +
       p(`Fragen? WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a> oder einfach auf diese Mail antworten.`) +

@@ -263,7 +263,7 @@
     if (k.provision) zeilen.push(["Provision", k.provision.prozent + " % · gesamt " + euro(k.provision.nettoCent) + " netto"], ["Nach Stripe-Gebühren", euro(k.provision.nachGebuehrenCent)]);
     if (k.recht) zeilen.push(["Rechtstexte", "Fassung " + k.recht.version + (k.recht.am ? " vom " + TF.datum(k.recht.am) : "") + (k.recht.aktuell ? " (aktuell)" : " (alt)")]);
     if (k.extras && k.extras.length) zeilen.push(["Extras", k.extras.join(", ")]);
-    if (k.probe) zeilen.push(["Probezeit", k.testBis ? "Testwoche bis " + TF.datum(k.testBis) + ", erste Abbuchung danach" : "Apple-Abo in der kostenlosen Probezeit, noch nicht bezahlt"]);
+    if (k.probe) zeilen.push(["Probezeit", k.testBis ? "Testwoche bis " + TF.datum(k.testBis) + ", erste Abbuchung danach (nur wenn eine Karte hinterlegt ist, sonst endet sie von selbst)" : "Apple-Abo in der kostenlosen Probezeit, noch nicht bezahlt"]);
     if (k.herkunft) zeilen.push(["Herkunft", k.herkunft]);
     var GRUND = { zahlung_fehlgeschlagen: "Abo-Zahlung fehlgeschlagen", abo_unbezahlt: "Abo unbezahlt", abo_beendet: "Abo unbezahlt beendet" };
     if (s.aboSperre) zeilen.push(["Abo-Sperre", (s.aboAusnahme ? "wirkt nicht (von Hand freigeschaltet) · " : s.aboSperre.ab && Date.parse(s.aboSperre.ab) > Date.now() ? "ANGEKÜNDIGT, gilt ab " + zeit(s.aboSperre.ab) + " · " : "GESPERRT · ") + "seit " + zeit(s.aboSperre.seit) + " · " + (GRUND[s.aboSperre.grund] || s.aboSperre.grund)]);

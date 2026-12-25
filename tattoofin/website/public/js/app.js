@@ -202,6 +202,29 @@
     b.textContent = "Weiter für " + gratisPreis() + " im Monat";
     b.classList.toggle("hidden", !(g.abgelaufen || g.bald) || Boolean(D.adminAnsicht));
   }
+  // Testwoche ohne Karte (25.12.2026): Hinweis + Knopf „Karte hinterlegen“, solange keine Karte da ist; nach dem Testende „Mit Karte weitermachen“
+  function testwocheKarte(s) {
+    var t = s.testwoche, k = $("tw-karte");
+    var zeigen = Boolean(t && (t.karteFehlt || t.karteHinterlegt || t.beendetOhneKarte));
+    k.classList.toggle("hidden", !zeigen);
+    if (!zeigen) return;
+    var preis = TF.euro(Math.round((t.monatNetto || 4193) * 1.19), true) + " im Monat inkl. MwSt.";
+    var bis = TF.datum(t.bis);
+    k.classList.toggle("warn", Boolean(t.karteFehlt));
+    if (t.beendetOhneKarte) {
+      $("tw-titel").textContent = "Deine Testwoche ist beendet";
+      $("tw-text").textContent = "Es war keine Karte hinterlegt, darum endete sie automatisch. Es sind keine Kosten entstanden. Du kannst jederzeit mit Karte weitermachen: " + preis + ", monatlich kündbar.";
+    } else if (t.karteFehlt) {
+      $("tw-titel").textContent = "Deine Testwoche läuft bis " + bis;
+      $("tw-text").textContent = "Willst du danach weitermachen? Hinterlege vor dem Ende deine Karte. Abgebucht wird erst am " + bis + ": " + preis + ", monatlich kündbar. Ohne Karte endet dein Test automatisch, es entstehen keine Kosten.";
+    } else {
+      $("tw-titel").textContent = "Karte hinterlegt ✓";
+      $("tw-text").textContent = "Deine Testwoche läuft bis " + bis + ". Danach geht es mit Paket Monatlich weiter: " + preis + ", monatlich kündbar.";
+    }
+    var b = $("tw-knopf");
+    b.textContent = t.beendetOhneKarte ? "Mit Karte weitermachen" : "Karte hinterlegen";
+    b.classList.toggle("hidden", !(t.karteFehlt || t.beendetOhneKarte) || Boolean(D.adminAnsicht));
+  }
   function gratisVorbei(s) { return Boolean(s.gratismonat && s.gratismonat.abgelaufen); }
   function gratisSperrKarte(was) { return '<div class="card-a"><b>Dein Gratismonat ist vorbei.</b><p class="klein muted">' + TF.esc(was) + " wieder, sobald du weitermachst (" + gratisPreis() + ' im Monat inkl. MwSt., monatlich kündbar).</p><a class="btn gold small" href="#start">Zum Weitermachen</a></div>'; }
   // ---------- Start ----------
@@ -211,6 +234,7 @@
     $("hallo").textContent = "Hey" + (vorname ? " " + vorname : "") + " 👋";
     $("klarna-eigen").classList.toggle("hidden", !(s.modell === "kauf" && s.stripe.freigegeben && s.stripe.klarnaAktiv === false));
     gratisKarte(s);
+    testwocheKarte(s);
     var ua = s.umstellungAngebot;
     $("umst-karte").classList.toggle("hidden", !ua);
     if (ua) {
@@ -616,6 +640,12 @@
   // wurde (?aufsteller=bezahlt&cs=…) → Zahlung prüfen, damit sie nicht verloren geht; Adresse aufräumen.
   async function aufRueckkehr() {
     var q = new URLSearchParams(location.search);
+    // Rückkehr aus „Karte hinterlegen“ (Testwoche ohne Karte, 25.12.2026): Der Webhook trägt die Karte ein, Hinweis nur zur Bestätigung
+    if (q.get("karte")) {
+      try { history.replaceState(null, "", "/app.html" + location.hash); } catch (x) {}
+      setTimeout(function () { toast(q.get("karte") === "1" ? "Danke, deine Karte ist hinterlegt." : "Das hat gerade nicht geklappt. Bitte versuch es noch einmal oder schreib uns.", q.get("karte") !== "1"); }, 300);
+      return;
+    }
     if (!q.get("aufsteller")) return;
     try { history.replaceState(null, "", "/app.html" + location.hash); } catch (x) {}
     if (q.get("aufsteller") !== "bezahlt" || !q.get("cs")) return;
@@ -686,6 +716,10 @@
     $("k-zh-an").checked = Boolean(D.studio.zahlartenHinweis);
   }
   $("k-aw-save").onclick = async function () { try { D.studio = await TF.api("/api/portal/kontakt", { method: "PATCH", body: { ausweichAnzahlung: { an: $("k-aw-an").checked, prozent: $("k-aw-pr").value } } }); einstellungen(); toast("Gespeichert."); } catch (err) { toast(err.message, true); } };
+  $("tw-knopf").onclick = async function () {
+    var b = this; b.disabled = true;
+    try { var r = await TF.api("/api/portal/karte", { body: {} }); location.href = r.url; } catch (err) { b.disabled = false; toast(err.message, true); }
+  };
   $("gratis-weiter").onclick = async function () {
     var b = this; b.disabled = true;
     try { var r = await TF.api("/api/portal/weiter", { body: {} }); location.href = r.url; } catch (err) { b.disabled = false; toast(err.message, true); }

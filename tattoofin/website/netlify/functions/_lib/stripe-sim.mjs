@@ -184,6 +184,7 @@ export function createSim({ load, save, pageBase, webhook }) {
         const sub = (db.subscriptions || {})[id1];
         if (!sub) throw new SimFehler(404, "Abo fehlt");
         if (method === "POST" && p.cancel_at_period_end !== undefined) sub.cancel_at_period_end = String(p.cancel_at_period_end) === "true";
+        if (method === "POST" && p.default_payment_method !== undefined) sub.default_payment_method = p.default_payment_method || null;
         if (method === "DELETE") { sub.status = "canceled"; sub.canceled_at = Math.floor(Date.now() / 1000); }
         return sub;
       }
@@ -311,7 +312,9 @@ export function createSim({ load, save, pageBase, webhook }) {
           // Fester Start (trial_end als Zeitpunkt, z. B. Gratismonat bis Monatsende) wie bei Stripe: „trialing“ bis dahin
           const trialEnde = testTage ? jetztS + testTage * 86400 : Number(s.subscription_data?.trial_end) > jetztS ? Number(s.subscription_data.trial_end) : 0;
           const sub = { id: rid("sub"), object: "subscription", customer: s.customer, status: trialEnde ? "trialing" : "active", cancel_at_period_end: false, metadata: s.subscription_data?.metadata || {},
-            ...(trialEnde ? { trial_start: jetztS, trial_end: trialEnde } : {}), current_period_end: trialEnde || jetztS + 30 * 86400 };
+            ...(trialEnde ? { trial_start: jetztS, trial_end: trialEnde } : {}), current_period_end: trialEnde || jetztS + 30 * 86400,
+            // Wie Stripe: mit payment_method_collection "if_required" und 0 € heute wird keine Zahlungsmethode abgefragt (Testwoche ohne Karte)
+            default_payment_method: s.payment_method_collection === "if_required" && !(s.amount_total > 0) ? null : rid("pm") };
           db.subscriptions = db.subscriptions || {}; db.subscriptions[sub.id] = sub;
           const inv = { id: rid("in"), object: "invoice", created: Math.floor(Date.now() / 1000), customer: s.customer, subscription: sub.id, number: "TEST-" + db.invoiceNr++, status: "paid", amount_due: s.amount_total, amount_paid: s.amount_total, hosted_invoice_url: `${pageBase}/invoice`, metadata: {} };
           db.invoices[inv.id] = inv; sub.latest_invoice = inv.id; s.invoice = inv.id; s.subscription = sub.id; s.payment_status = "paid";
@@ -469,6 +472,31 @@ export function createSim({ load, save, pageBase, webhook }) {
           emit("invoice.paid", inv);
         } else { sub.status = "past_due"; emit("invoice.payment_failed", inv); }
         return { ok: true, invoice: inv.id, status: sub.status };
+      }
+      // Testwoche zu Ende (25.12.2026)   POST /mock/testende/<sub>
+      //   ohne Zahlungsmittel: wie Stripe mit trial_settings missing_payment_method "cancel" → Abo beendet am trial_end, customer.subscription.deleted
+      //   mit Zahlungsmittel: erste Rechnung bezahlt (invoice.paid), Abo aktiv
+      if (art === "testende") {
+        const sub = (db.subscriptions || {})[id];
+        if (!sub) return { error: "Abo unbekannt" };
+        const kunde = db.customers[sub.customer] || {};
+        if (!sub.default_payment_method && !kunde.invoice_settings?.default_payment_method) {
+          sub.status = "canceled"; sub.ended_at = sub.canceled_at = Number(sub.trial_end) || Math.floor(Date.now() / 1000);
+          sub.cancellation_details = { reason: "cancellation_requested" };
+          if (query.get("ereignis") !== "0") emit("customer.subscription.deleted", sub);
+          return { ok: true, status: sub.status };
+        }
+        const inv = { id: rid("in"), object: "invoice", created: Math.floor(Date.now() / 1000), customer: sub.customer, subscription: sub.id, number: "TEST-" + db.invoiceNr++, status: "paid", amount_due: 4990, amount_paid: 4990, hosted_invoice_url: `${pageBase}/invoice`, billing_reason: "subscription_cycle", metadata: {} };
+        db.invoices[inv.id] = inv; sub.latest_invoice = inv.id; sub.status = "active";
+        emit("invoice.paid", inv);
+        return { ok: true, status: sub.status, invoice: inv.id };
+      }
+      // Stripe meldet 3 Tage vor dem Ende der Testphase   POST /mock/trial-will-end/<sub>
+      if (art === "trial-will-end") {
+        const sub = (db.subscriptions || {})[id];
+        if (!sub) return { error: "Abo unbekannt" };
+        emit("customer.subscription.trial_will_end", sub);
+        return { ok: true };
       }
       // Abo-Status setzen (ohne Rechnung)   POST /mock/abo-status/<sub>?status=past_due|unpaid|active|canceled[&grund=payment_failed][&ereignis=0]
       //   sendet customer.subscription.updated (bzw. .deleted bei canceled), außer ereignis=0 (Test: Ereignis fehlt → täglicher Abgleich)

@@ -60,6 +60,22 @@ Garantie-Erstattung · Abschluss abgebrochen · Rückbuchung (Belege) · Rückbu
 | Admin | Login per E-Mail-Link oder 6-stelligem Code aus derselben Mail (`POST /api/admin-login/code`, 15 Min., einmal, max. 5 Versuche je Code und 10 falsche Codes je Adresse in 24 Std., danach nur noch der Link + Admin-Mail; für die Homescreen-App, die eigene Cookies hat) (`ADMIN_EMAILS`/`ADMIN_EMAIL`, 12 h Sitzung) oder `ADMIN_TOKEN`. „Dashboard ansehen“ = Studio-Dashboard nur lesend, protokolliert. |
 | Mails | Vorübergehende Fehler (z. B. IONOS „450 Mail send limit exceeded“) → Warteschlange, `mail-nachsenden.mjs` alle 10 Min. Gleiche Admin-Meldung max. 1×/30 Min. |
 
+## Testwoche ohne Karte (25.12.2026, Branch `claude/tattoofin-test-ohne-karte`, nicht live)
+
+Entscheidung Domenic: Die Testwoche (Paket Monatlich) startet ohne Karte (7 von 8 Studios aus der Raten-Kampagne brachen beim Karte-Hinterlegen ab).
+
+| Teil | Wie |
+|---|---|
+| Kasse | `signup.mjs`: `payment_method_collection: "if_required"` (vorher `always`), `trial_settings.end_behavior.missing_payment_method: "cancel"` bleibt. Idempotenz-Schlüssel `…-t7-ok`. Text über dem Knopf: heute 0 €, keine Karte nötig, ohne Karte endet der Test ohne Kosten |
+| Merker | `s.testKarte` (true/false beim Start aus `sub.default_payment_method`, undefined = Start vor dem 25.12.), `s.karteErinnertAm`, `s.karteHinterlegtAm` |
+| Erinnerung | einmal je Studio (`domain.karteErinnern`): Webhook `customer.subscription.trial_will_end` (3 Tage vorher) oder Tagesjob (ca. 2 Tage vorher), nur wenn das Abo bei Stripe `trialing` ist und kein Zahlungsmittel hat. Mail „Karte hinterlegen, sonst endet dein Test am …“ mit signiertem Link `/api/karte` (30 Tage). Mit Karte: wie bisher „Deine Testwoche endet … läuft einfach weiter“ |
+| Karte hinterlegen | `GET /api/karte?id&t` (Mail) bzw. `POST /api/portal/karte` (Knopf im Dashboard, nur Inhaber, nur Web) → Stripe-Checkout `mode: setup` (nur Karte inkl. Apple/Google Pay). Webhook `checkout.session.completed` (mode setup, `metadata.typ = karte`) setzt die Karte als `default_payment_method` am Abo und am Kunden, Mail „Deine Karte ist hinterlegt“ + Admin-Mail |
+| Dashboard | `app.html` Start: Karte `#tw-karte` (Hinweis + Knopf), Daten `studio.testwoche` (`karteFehlt`, `karteHinterlegt`, `beendetOhneKarte`) |
+| Testende ohne Karte | `customer.subscription.deleted` (bzw. Tagesjob als Rückfall): Studio `beendet` mit `kuendigung.testendeOhneKarte`, keine Abo-Sperre, Mail „Deine Testwoche ist beendet … mit Karte weitermachen“, Admin-Mail. Weitermachen über denselben Link: neues Abo ohne Testwoche, erste Zahlung sofort (`metadata.neustart = 1`) |
+| Tests | `dev/betrieb.mjs` Abschnitte 21 und 21b, Stripe-Nachbau: `/mock/trial-will-end/<sub>`, `/mock/testende/<sub>[?ereignis=0]` |
+
+Stripe-Dashboard (nur prüfen): Endpoint „Ihr Konto“ braucht `customer.subscription.trial_will_end` und `customer.subscription.deleted` (fehlen sie, übernimmt der Tagesjob). Unter Billing → Abos und E-Mails die Stripe-eigene Erinnerung vor Ende der Testphase prüfen (sonst zwei Mails bzw. Stripe-Text „wird abgebucht“).
+
 ## Gutschein-Shop Tattoo Fashion München (23.11.2026, Branch `claude/tfm-gutschein-shop`, nicht live)
 
 Öffentliche Handy-Landingpage mit Kauf: `/gutschein-kaufen/tattoo-fashion-munich` (`public/gutschein-kaufen.html`, API `/api/gutschein-shop`, Logik `_lib/gutschein-shop.mjs`). Nur für das Studio `st_nqoyv1Q2wj7F`, keine Funktion für alle Studios.

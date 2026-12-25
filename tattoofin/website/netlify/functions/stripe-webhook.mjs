@@ -13,6 +13,8 @@
 //      Für die Tattoofin-App zusätzlich: payout.paid, payout.failed (Auszahlung auf dem Konto des Studios angekommen bzw. fehlgeschlagen
 //      → Mitteilung an die App-Geräte mit „Auszahlungen“, Doppelschutz push/payout/<id>). Ist das nicht abonniert, holen die täglichen
 //      Jobs die Mitteilungen der letzten 48 Stunden nach (domain.mjs auszahlungenNachholen).
+//      Testwoche ohne Karte (25.12.2026): zusätzlich customer.subscription.trial_will_end (Erinnerung „Karte hinterlegen“; fehlt es, erinnert
+//      der tägliche Job) und customer.subscription.deleted (Testende ohne Karte → Studio „beendet“, Mail „mit Karte weitermachen“).
 //      Für das Paket Monatlich (Abo) zusätzlich empfohlen: customer.subscription.deleted (Abo von Stripe beendet,
 //      z. B. nach endgültig fehlgeschlagenen Zahlungen) – wird unten verarbeitet, sobald das Ereignis abonniert ist.
 //      Abo-Sperre (30.11.2026): zusätzlich customer.subscription.updated (past_due/unpaid → sperren, active → entsperren). Gesperrt wird bei
@@ -25,6 +27,7 @@ import { aboIdAus, istEigenesAbo, aboSperren, aboEntsperren, sperrPruefung, ents
 import { json, fail, now, brutto, handler } from "./_lib/util.mjs";
 import { stripe, verifyWebhook } from "./_lib/stripe.mjs";
 import { getStudio, saveStudio, studioBy, store, log, zahlungBy, saveZahlung } from "./_lib/store.mjs";
+import { karteErinnern, karteHinterlegtAbschliessen, istTestendeOhneKarte, testendeOhneKarteAbschliessen, neustartAbschliessen } from "./_lib/domain.mjs";
 import { auszahlungMelden, umstellungAbschliessen, gratismonatWeiterAbschliessen, notify, notifyAdmin, zaehleAktion, einrichtungUrl, kontoAbgleichen, provisionVerdient, zahlungBezahlt, paketDetails, aufstellerBezahlt, provisionZahlung, stripeDatenNachtragen, fehlerEintrag } from "./_lib/domain.mjs";
 import { mails } from "./_lib/emails.mjs";
 import { loginLink } from "./_lib/auth.mjs";
@@ -292,6 +295,9 @@ export default handler(async (req) => {
         if (s && o.mode === "subscription" && o.metadata?.umstellung === "1") { await umstellungAbschliessen(s, o); break; }
         // Einladung mit Gratismonat: Studio bestellt Paket Monatlich (ohne Testwoche), Stripe-Konto bleibt
         if (s && o.mode === "subscription" && o.metadata?.gratismonat === "1") { await gratismonatWeiterAbschliessen(s, o); break; }
+        // Testwoche ohne Karte (25.12.2026): Karte hinterlegt (Checkout „setup“) bzw. nach dem Testende mit Karte weitergemacht (neues Abo)
+        if (s && o.mode === "setup" && o.metadata?.typ === "karte") { await karteHinterlegtAbschliessen(s, o); break; }
+        if (s && o.mode === "subscription" && o.metadata?.neustart === "1") { await neustartAbschliessen(s, o); break; }
         // Paket Monatlich: Abo gestartet (erste Monatsrechnung ist bezahlt bzw. bei Lastschrift eingeleitet)
         if (s && o.mode === "subscription" && s.status === "entwurf") {
           s.status = "einrichtung";
@@ -301,7 +307,12 @@ export default handler(async (req) => {
           // Testwoche (17.11.2026): Abo startet im Status „trialing“, heute 0 €. Ende der Testwoche aus dem Abo (trial_end).
           let testBis = null;
           if (s.testTage) {
-            try { const sub = await stripe("GET", "/subscriptions/" + s.stripe.subscriptionId); if (sub.status === "trialing" && sub.trial_end) testBis = new Date(sub.trial_end * 1000).toISOString(); }
+            try {
+              const sub = await stripe("GET", "/subscriptions/" + s.stripe.subscriptionId);
+              if (sub.status === "trialing" && sub.trial_end) testBis = new Date(sub.trial_end * 1000).toISOString();
+              // Seit 25.12.2026 startet die Testwoche ohne Karte (payment_method_collection if_required): merken, ob eine Karte dabei ist
+              s.testKarte = Boolean(sub.default_payment_method || sub.default_source);
+            }
             catch (e) { await log("abo-testwoche-lesen-fehler", { studioId: s.id, fehler: e.message }); }
             if (!testBis && !(o.amount_total > 0)) testBis = new Date(Date.now() + s.testTage * 864e5).toISOString();
           }
@@ -315,8 +326,10 @@ export default handler(async (req) => {
           const rechnungsDetails = { ...(s.ustid ? { USt_IdNr: s.ustid } : {}), ...(s.rechnungsadresse ? { Rechnungsadresse: [s.rechnungsname, rechnungsadresseText(s.rechnungsadresse)].filter(Boolean).join(", ") } : {}),
             ...(!s.strasse ? { Studio_Adresse: "kommt aus dem Stripe-Konto bzw. der Karte „Adresse deiner Zahlseite“" } : {}) };
           if (testBis) {
-            await notify(s, mails.testwocheGestartet(s, { testBis }));
-            await notifyAdmin("Neue Testwoche gestartet (Paket Monatlich) 🧪", s, { ...paketDetails(s), Testwoche_bis: testBis.slice(0, 10), Erste_Abbuchung: "am Ende der Testwoche, außer das Studio kündigt vorher", Abo: s.stripe.subscriptionId,
+            const ohneKarte = s.testKarte === false;
+            await notify(s, mails.testwocheGestartet(s, { testBis, ohneKarte }));
+            await notifyAdmin("Neue Testwoche gestartet (Paket Monatlich) 🧪", s, { ...paketDetails(s), Testwoche_bis: testBis.slice(0, 10), Karte: ohneKarte ? "noch keine (Testwoche ohne Karte)" : "hinterlegt",
+              Erste_Abbuchung: ohneKarte ? "nur wenn das Studio vor dem Ende eine Karte hinterlegt, sonst endet das Abo automatisch ohne Kosten" : "am Ende der Testwoche, außer das Studio kündigt vorher", Abo: s.stripe.subscriptionId,
               ...(s.quelle ? { Herkunft: Object.values(s.quelle).join(" · ") } : {}), ...rechnungsDetails });
             await log("abo.testwoche-gestartet", { studioId: s.id, subscriptionId: s.stripe.subscriptionId, testBis });
             break;
@@ -392,6 +405,8 @@ export default handler(async (req) => {
         const s = (await getStudio(o.metadata?.studioId)) || (await studioBy("cus", o.customer));
         if (await appleWaechter(s, event)) break;
         if (!s || s.stripe?.subscriptionId !== o.id) break;
+        // Testwoche ohne Karte zu Ende (25.12.2026): wie ein Vertragsende nach Kündigung, kurze Mail „mit Karte weitermachen“, keine Abo-Sperre
+        if (istTestendeOhneKarte(s, o)) { await testendeOhneKarteAbschliessen(s, o); break; }
         s.stripe.aboBeendetAm = now();
         await saveStudio(s);
         if (!["gekuendigt", "beendet", "erstattet"].includes(s.status)) await notifyAdmin("⚠️ Abo Monatlich von Stripe beendet (ohne Kündigung im Portal) – bitte Studio kontaktieren", s, { Abo: o.id, Grund: o.cancellation_details?.reason || "" });
@@ -400,6 +415,15 @@ export default handler(async (req) => {
         // von selbst wieder aktiv: Entsperren dann nur von Hand (Admin) bzw. mit neuem Abo. Beendet „auf Wunsch“ (Dashboard) ohne Fehlschlag: nur Admin-Mail.
         if (!["gekuendigt", "beendet", "erstattet"].includes(s.status) && !s.kuendigung && o.cancellation_details?.reason !== "cancellation_requested")
           await aboSperren(s, { grund: "abo_beendet", quelle: "webhook" });
+        break;
+      }
+      // Testwoche ohne Karte (25.12.2026): Stripe meldet 3 Tage vor dem Ende → einmal „Karte hinterlegen“ (nur trialing ohne Zahlungsmittel)
+      case "customer.subscription.trial_will_end": {
+        const s = (await getStudio(o.metadata?.studioId)) || (await studioBy("cus", o.customer));
+        if (await appleWaechter(s, event)) break;
+        if (!s || s.stripe?.subscriptionId !== o.id) break;
+        const k = await karteErinnern(s, { quelle: "webhook" });
+        await log("abo.trial-will-end", { studioId: s.id, subscriptionId: o.id, gesendet: Boolean(k.gesendet), grund: k.grund || null });
         break;
       }
       // Abo-Sperre (30.11.2026): Abo überfällig/unbezahlt → sperren, wieder aktiv → entsperren

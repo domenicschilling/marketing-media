@@ -351,7 +351,7 @@ seite("/so-gehts/",
       seitenkopf("So fängst du&nbsp;an.", "Anmelden, Stripe-Konto anlegen, einrichten. Unser Team hilft dir per&nbsp;WhatsApp.", "so-gehts",
                  motiv("herz-bezahlt", "Flash-Herz mit Banderole Bezahlt", "tf-b1-z", "tf-s1z")),
       abschnitt("schritte", "Vier Schritte.", schritte([
-          ("Online anmelden.", "Ein kurzes Formular, dazu hinterlegst du deine Karte bei Stripe. Heute zahlst du 0&nbsp;€."),
+          ("Online anmelden.", "Ein kurzes Formular, keine Karte nötig. Heute zahlst du 0&nbsp;€."),
           ("Stripe-Konto anlegen.", "Stripe prüft dein Studio. Du brauchst [[anmeldung.braucht]]."),
           ("Mit unserem Team einrichten.", "Per WhatsApp, mit einer Testzahlung. Du musst dafür nichts können."),
           ("Ersten Link schicken.", "Anzahlung, Rest oder Gutschein. Dein Kunde zahlt am Handy."),

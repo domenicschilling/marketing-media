@@ -27,7 +27,7 @@
     "zusatz": "im Monat inkl. MwSt.",
     "testTage": "7",
     "testwoche": "1 Woche",
-    "testBedingung": "Karte wird bei Stripe hinterlegt, heute 0 €. Kündigst du in der Testwoche, zahlst du nichts. Danach wird der erste Monat abgebucht.",
+    "testBedingung": "Heute 0 €, keine Karte nötig. Willst du weitermachen, hinterlegst du vor dem Ende deine Karte. Erst dann wird der erste Monat abgebucht. Ohne Karte endet der Test automatisch, es entstehen keine Kosten.",
     "kuendigung": "monatlich kündbar, im Portal zum Ende des Abrechnungsmonats",
     "kuendigungApp": "In der App abgeschlossen? Dann kündigst du in deinem Apple-Account, spätestens 24 Stunden vor Ablauf.",
     "zielgruppe": "Nur für Unternehmer",

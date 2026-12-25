@@ -2,7 +2,7 @@
 //   Risikofrei   (modell provision): NUR NOCH FÜR BESTANDSSTUDIOS. Seit 26.10.2026 für Neuanmeldungen gesperrt (siehe paketNeuWaehlbar in config.mjs),
 //                der Zweig unten bleibt für den Notschalter RISIKOFREI_NEU=1 und die Tests der Bestandsabläufe erhalten.
 //   Monatlich    (modell kauf, zahlart abo): Stripe-Checkout im Abo-Modus auf dem DSX-Konto (seit 15.11.2026: 41,93 € netto + 19 % USt. = 49,90 € im Monat;
-//                seit 17.11.2026 mit Testwoche: 7 Tage, Karte wird hinterlegt, erste Abbuchung nach der Testwoche, CFG.testTage)
+//                seit 17.11.2026 mit Testwoche: 7 Tage, CFG.testTage; seit 25.12.2026 ohne Karte, Karte erst vor dem Ende über /api/karte)
 //                → danach eigenes Stripe-Konto (Standard) verbinden wie bei der Einmalzahlung
 //   Einmalzahlung (modell kauf, zahlart sofort|rechnung): einmalig 999 € netto per Checkout oder Rechnung
 // Danach ist das Studio direkt eingeloggt (Session-Cookie) und landet im Dashboard (/app.html), wo es sein
@@ -192,19 +192,21 @@ export default handler(async (req, context) => {
       }],
       subscription_data: {
         description: "Tattoofin Paket Monatlich", metadata: { studioId: s.id, typ: "abo", paket: "monatlich", ...(testTage ? { testTage: String(testTage) } : {}) },
-        // Testwoche: Karte wird hinterlegt, erste Abbuchung nach Ablauf. Fehlt am Ende ein Zahlungsmittel, endet das Abo (keine offene Rechnung).
+        // Testwoche OHNE Karte (Domenic 25.12.2026): heute 0 €, keine Karte nötig. Die Karte hinterlegt das Studio erst vor dem Ende (Mail + Knopf im
+        // Studio-Bereich, /api/karte). Fehlt am Ende ein Zahlungsmittel, beendet Stripe das Abo (keine offene Rechnung, keine Kosten).
         ...(testTage ? { trial_period_days: testTage, trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}),
       },
-      ...(testTage ? { payment_method_collection: "always" } : {}),
+      // "if_required": bei 0 € heute fragt Stripe keine Zahlungsmethode ab (bis 25.12.2026 "always" = Karte Pflicht, 7 von 8 Studios brachen dort ab)
+      ...(testTage ? { payment_method_collection: "if_required" } : {}),
       customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true },
       // Kein billing_address_collection "required" und kein name_collection: Apple Pay/Google Pay bleiben, die Studio-Adresse kommt später aus Connect
       custom_text: { submit: { message: testTage
-        ? `Heute zahlst du nichts: ${testTage} Tage testen. Danach ${(brutto(monatNetto) / 100).toFixed(2).replace(".", ",")} € im Monat inkl. MwSt., außer du kündigst vorher im Studio-Bereich. Dort richtest du auch dein Auszahlungskonto ein.`
+        ? `Heute 0 €, keine Karte nötig: ${testTage} Tage testen. Willst du danach weitermachen, hinterlegst du vor dem Ende der Testwoche deine Karte. Dann ${(brutto(monatNetto) / 100).toFixed(2).replace(".", ",")} € im Monat inkl. MwSt., monatlich kündbar. Ohne Karte endet der Test automatisch, es entstehen keine Kosten.`
         : "Danach richtest du im Studio-Bereich dein Auszahlungskonto ein." } },
       metadata: { studioId: s.id, typ: "abo", paket: "monatlich" },
       success_url: `${base}/danke.html?id=${s.id}&sid={CHECKOUT_SESSION_ID}&weiter=app`,
       cancel_url: `${resumeUrl(s)}&abbruch=1`,
-    }, { idempotencyKey: `cs-abo-${s.id}-${s.vertrag.akzeptiertAm}${testTage ? "-t" + testTage : ""}` });
+    }, { idempotencyKey: `cs-abo-${s.id}-${s.vertrag.akzeptiertAm}${testTage ? "-t" + testTage + "-ok" : ""}` });
     s.stripe.checkoutSessionId = session.id;
     await saveStudio(s);
     return eingeloggt(s, { url: session.url });

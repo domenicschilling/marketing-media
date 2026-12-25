@@ -19,7 +19,7 @@
      "a": ["Nein. Den Vertrag über die Raten* schließt dein Kunde mit Klarna. Du berätst nicht zu Krediten und sagst keine Raten* zu."]},
     {"id": "kosten", "gruppe": "kosten", "start": true, "fn": false, "seiten": ["preis"],
      "q": "Was kostet es genau?",
-     "a": ["[[preis.monat]] im Monat inkl. MwSt. ([[preis.netto]] netto), keine Provision. Dazu Stripe-Gebühren je Zahlung: Karte [[gebuehr.karte]], Klarna [[gebuehr.klarna]]. Die erste Woche testest du ohne Kosten (Karte wird bei Stripe hinterlegt), der erste Monat wird erst danach abgebucht. Kündigst du in der Testwoche, zahlst du nichts."]},
+     "a": ["[[preis.monat]] im Monat inkl. MwSt. ([[preis.netto]] netto), keine Provision. Dazu Stripe-Gebühren je Zahlung: Karte [[gebuehr.karte]], Klarna [[gebuehr.klarna]]. Die erste Woche testest du ohne Kosten und ohne Karte. Die Karte hinterlegst du erst, wenn du weitermachen willst. Der erste Monat wird erst nach der Testwoche abgebucht. Ohne Karte endet der Test automatisch."]},
     {"id": "kuendigen", "gruppe": "kosten", "start": true, "fn": false, "seiten": ["preis"],
      "q": "Wie kündige ich? Und wenn Stripe mich ablehnt?",
      "a": ["Im Portal, zum Ende des Abrechnungsmonats. Dein Stripe-Konto bleibt bei dir, Zahlungslinks und QR-Code enden. Lehnt Stripe dein Studio endgültig ab, bekommst du die gezahlten Monate zurück, außer bei falschen Angaben oder Pflichtverletzung."]},

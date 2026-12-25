@@ -62,6 +62,7 @@ import { currentStudio, clearCookie, appZugangGesperrt, sessionCookie, webRolle,
 import { studiosFuerWechsel, wechselZiel } from "./_lib/studio-wechsel.mjs";
 import { geraeteWiderrufen } from "./_lib/app-geraete.mjs";
 import { stripe, dashboardLink, accountSession, ensureConnectedAccount } from "./_lib/stripe.mjs";
+import { karteOderWeiterCheckout, testOhneKarte, testEndeOhneKarte, inTestwoche } from "./_lib/domain.mjs";
 import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, gratisWeiterCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen, gesamtCent } from "./_lib/domain.mjs";
 import { fuerStudio, oeffentlich, zahlungsLink, trinkgeldAn } from "./_lib/studio-ansicht.mjs";
 import { randomBytes } from "node:crypto";
@@ -116,7 +117,7 @@ import { mails } from "./_lib/emails.mjs";
 
 // Mit App-Token gesperrte Bereiche (nur im Dashboard)
 // erstattung seit App 1.2 auch in der App (nur Inhaber); studios/studio-wechseln nur im Browser (App: /api/app/studios …)
-const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "extra", "weiter", "studios", "studio-wechseln"];
+const NUR_WEB = ["stripe-session", "rechnungen", "umstellung", "extra", "weiter", "karte", "studios", "studio-wechseln"];
 // Mit App-Token einer Team-Adresse gesperrt (nur der Inhaber darf das; im Web gilt das Cookie wie bisher)
 const NUR_INHABER = ["kuendigung", "stripe-dashboard", "kontakt", "abmelden", "recht", "fragebogen", "adresse", "erstattung"];
 
@@ -319,6 +320,13 @@ export default handler(async (req, context) => {
       await notifyAdmin(erstes ? "Fragebogen eingegangen" : "Fragebogen geändert", s, daten);
       return json({ ok: true });
     }
+  }
+
+  // Testwoche ohne Karte (25.12.2026): Karte hinterlegen (Stripe-Checkout „setup“) bzw. nach dem Testende mit Karte weitermachen. Nur Web.
+  if (bereich === "karte" && req.method === "POST") {
+    if (s._ansicht) return fail("In der Admin-Ansicht nicht möglich.", 403);
+    if (s.karteHinterlegtAm || !(testOhneKarte(s) || testEndeOhneKarte(s) || (inTestwoche(s) && s.testKarte !== true))) return fail("Für dein Studio ist gerade keine Karte nötig.", 409);
+    return json({ url: await karteOderWeiterCheckout(s) });
   }
 
   // Einladung mit Gratismonat (03.12.2026): Paket Monatlich zum normalen Preis bestellen (Stripe-Checkout, ohne Testwoche). Nur Web.

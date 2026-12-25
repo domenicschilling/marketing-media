@@ -126,9 +126,9 @@
     } else {
       kurz = [
         (testTage() ? testText() + " testen: heute 0 €. Danach " : "") + (C.monatNetto ? TF.monatPreis(C.monatNetto, C.ustProzent) : "49,90 € im Monat inkl. MwSt.") + ", keine Einrichtungsgebühr." +
-          (testTage() ? " Kündigst du in der Testwoche im Studio-Bereich, zahlst du nichts." : ""),
+          (testTage() ? " Keine Karte nötig: Ohne Karte endet der Test automatisch, es entstehen keine Kosten." : ""),
         "Danach nur die Zahlungsgebühren von Stripe (je nach Zahlart ca. 1,5–3 % plus fester Betrag je Zahlung, laut Preisliste von Stripe), die du direkt an Stripe zahlst. 0 % Tattoofin-Provision.",
-        testTage() ? "Mit dem Knopf geht es zu Stripe. Dort hinterlegst du sicher deine Karte (oder Apple Pay bzw. Google Pay) und startest die Testwoche. Die erste Abbuchung kommt nach " + testText() + ", danach jeden Monat mit Rechnung per E-Mail. 2 Tage vor dem Ende erinnern wir dich per E-Mail."
+        testTage() ? "Mit dem Knopf geht es zu Stripe. Dort bestätigst du nur kurz und startest die Testwoche, ohne Karte. Willst du weitermachen, hinterlegst du die Karte vor dem Ende im Studio-Bereich. Dann kommt die erste Abbuchung nach " + testText() + ", danach jeden Monat mit Rechnung per E-Mail. 2 Tage vor dem Ende erinnern wir dich per E-Mail."
           : "Mit dem Knopf geht es zu Stripe. Dort startest du das Abo sicher, z. B. per Karte, Apple Pay oder Google Pay. Die Rechnung kommt jeden Monat automatisch per E-Mail.",
         "Danach richtest du in deinem Studio-Bereich das Zahlungskonto deines Studios bei Stripe ein (Ausweis und IBAN bereithalten). Die Adresse deiner Zahlseite trägst du danach einmal kurz ein (wenn Stripe sie mitliefert, ist sie schon vorausgefüllt).",
         "Alles läuft über dein eigenes Zahlungskonto bei Stripe. Rückbuchungen und ihre Gebühren laufen direkt über dieses Konto.",

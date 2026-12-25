@@ -969,6 +969,167 @@ export async function gratismonatWeiterAbschliessen(s, session) {
   return true;
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Testwoche OHNE Karte (Domenic 25.12.2026): Studios starten die Testwoche ohne Zahlungsmittel. Vor dem Ende erinnern wir einmal per Mail
+// (Knopf „Karte hinterlegen“) und zeigen im Studio-Bereich einen Hinweis. Karte hinterlegen = Stripe-Checkout im Modus „setup“; der Webhook
+// setzt die Karte als Zahlungsmittel des Abos. Ohne Karte beendet Stripe das Abo am Ende (trial_settings missing_payment_method: cancel):
+// Studio-Status „beendet“, kurze Mail mit Knopf „Mit Karte weitermachen“ (neues Abo, sofort bezahlt).
+// Studios, die mit Karte gestartet sind, laufen wie bisher (Erinnerung „läuft einfach weiter“, erste Abbuchung nach der Testwoche).
+// s.testKarte: true/false = beim Start der Testwoche bzw. beim letzten Blick zu Stripe gesehen, undefined = unbekannt (Start vor dem 25.12.2026)
+export const KARTE_LINK_STUNDEN = 24 * 30;
+export const karteUrl = (s) => `${CFG.siteUrl}/api/karte?id=${s.id}&t=${zweckToken(s.id, "karte", KARTE_LINK_STUNDEN)}`;
+// Läuft gerade eine Testwoche (Paket Monatlich, Web, noch nie bezahlt)?
+export const inTestwoche = (s) => Boolean(s && !istApple(s) && s.paket === "monatlich" && s.testBis && !s.bezahltAm && s.stripe?.subscriptionId && ["einrichtung", "live"].includes(s.status));
+// Testwoche ohne Karte (nur sicher bekannt: s.testKarte === false). Für Hinweis im Studio-Bereich und Knopf.
+export const testOhneKarte = (s) => inTestwoche(s) && s.testKarte === false && !s.karteHinterlegtAm;
+// Testwoche ohne Karte zu Ende gegangen (Stripe hat das Abo beendet): weitermachen mit neuem Abo möglich
+export const testEndeOhneKarte = (s) => Boolean(s && s.status === "beendet" && s.kuendigung?.testendeOhneKarte && !s.neustartAm);
+
+// Hat das Abo ein Zahlungsmittel? Abo (default_payment_method/default_source) oder Kunde (invoice_settings.default_payment_method/default_source)
+export async function aboZahlungsmittel(s) {
+  const sub = await stripe("GET", "/subscriptions/" + s.stripe.subscriptionId);
+  let hat = Boolean(sub.default_payment_method || sub.default_source);
+  if (!hat && s.stripe.customerId) {
+    const kunde = await stripe("GET", "/customers/" + s.stripe.customerId);
+    hat = Boolean(kunde?.invoice_settings?.default_payment_method || kunde?.default_source);
+  }
+  return { status: sub.status, hat, trialEnd: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null };
+}
+
+// Erinnerung „Karte hinterlegen, sonst endet dein Test am …“: nur in der Testwoche, nur wenn das Abo bei Stripe „trialing“ ist und kein
+// Zahlungsmittel hat, je Studio genau einmal (s.karteErinnertAm). Auslöser: Webhook customer.subscription.trial_will_end (3 Tage vorher) oder
+// der tägliche Job (ca. 2 Tage vorher), was zuerst kommt. Mit Karte: nichts senden, nur s.testKarte = true merken.
+// Rückgabe { gesendet, karte, grund }
+export async function karteErinnern(s, { quelle = "job" } = {}) {
+  if (!inTestwoche(s)) return { gesendet: false, grund: "keine-testwoche" };
+  if (s.karteErinnertAm) return { gesendet: false, grund: "schon-erinnert" };
+  if (s.karteHinterlegtAm) return { gesendet: false, karte: true, grund: "karte-hinterlegt" };
+  const z = await aboZahlungsmittel(s);
+  if (z.hat) { if (s.testKarte !== true) { s.testKarte = true; await saveStudio(s); } return { gesendet: false, karte: true, grund: "karte-da" }; }
+  if (z.status !== "trialing") return { gesendet: false, grund: "abo-" + z.status };
+  const testBis = z.trialEnd || s.testBis;
+  s.testKarte = false; s.karteErinnertAm = now(); s.testErinnert = s.testErinnert || now();
+  await saveStudio(s);
+  await notify(s, mails.testwocheKarteFehlt(s, { testBis, karteUrl: karteUrl(s) }));
+  await log("testwoche-karte-erinnert", { studioId: s.id, quelle, testBis });
+  return { gesendet: true, karte: false };
+}
+
+// Stripe-Checkout „Karte hinterlegen“ (Modus setup) für ein Studio in der Testwoche. Nach Erfolg: Webhook → karteHinterlegtAbschliessen.
+export async function karteCheckout(s) {
+  if (!inTestwoche(s)) throw new HttpError(409, "Für dein Studio läuft gerade keine Testwoche.");
+  const bis = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s.testBis));
+  const preis = `${euro(Math.round((s.monatNetto || CFG.monatNetto) * (100 + CFG.ustProzent) / 100))} im Monat inkl. MwSt.`;
+  const session = await stripe("POST", "/checkout/sessions", {
+    mode: "setup", customer: s.stripe.customerId, locale: "de", client_reference_id: s.id,
+    payment_method_types: ["card"], branding_settings: TATTOOFIN_BRANDING,
+    setup_intent_data: { metadata: { studioId: s.id, typ: "karte", subscriptionId: s.stripe.subscriptionId } },
+    custom_text: { submit: { message: `Heute wird nichts abgebucht. Deine Testwoche läuft bis ${bis}. Danach ${preis} von dieser Karte, monatlich kündbar im Studio-Bereich.` } },
+    metadata: { studioId: s.id, typ: "karte", subscriptionId: s.stripe.subscriptionId },
+    success_url: `${CFG.siteUrl}/app.html?karte=1#start`,
+    cancel_url: `${CFG.siteUrl}/app.html#start`,
+  }, { idempotencyKey: `cs-karte-${s.id}-${new Date().toISOString().slice(0, 13)}` });
+  await log("karte-checkout", { studioId: s.id, sessionId: session.id });
+  return session.url;
+}
+
+// Webhook checkout.session.completed (mode setup, metadata.typ karte): Karte als Zahlungsmittel des Abos und des Kunden setzen.
+export async function karteHinterlegtAbschliessen(s, session) {
+  const siId = typeof session.setup_intent === "string" ? session.setup_intent : session.setup_intent?.id;
+  if (!siId) { await log("karte-ohne-setup-intent", { studioId: s.id, sessionId: session.id }); return false; }
+  const si = await stripe("GET", "/setup_intents/" + siId);
+  const pm = typeof si?.payment_method === "string" ? si.payment_method : si?.payment_method?.id;
+  if (!pm) { await log("karte-ohne-zahlungsmittel", { studioId: s.id, setupIntent: siId }); return false; }
+  const subId = session.metadata?.subscriptionId || s.stripe?.subscriptionId;
+  // Nur das aktuelle Abo des Studios (eine alte Sitzung zu einem beendeten Abo ändert nichts)
+  if (!subId || subId !== s.stripe?.subscriptionId) { await log("karte-fremdes-abo", { studioId: s.id, subId }); return false; }
+  await stripe("POST", `/customers/${s.stripe.customerId}`, { invoice_settings: { default_payment_method: pm } });
+  await stripe("POST", `/subscriptions/${subId}`, { default_payment_method: pm });
+  s.testKarte = true; s.karteHinterlegtAm = now();
+  await saveStudio(s);
+  await log("karte-hinterlegt", { studioId: s.id, subscriptionId: subId });
+  if (s.testBis && !s.bezahltAm) await notify(s, mails.karteHinterlegt(s, { testBis: s.testBis }));
+  await notifyAdmin("Karte hinterlegt: Testwoche geht in Paket Monatlich über 💳", s, { Abo: subId, Testwoche_bis: (s.testBis || "").slice(0, 10), Erste_Abbuchung: "am Ende der Testwoche" });
+  return true;
+}
+
+// Webhook customer.subscription.deleted: Testwoche ohne Karte zu Ende (Stripe hat das Abo am Ende der Testwoche beendet).
+// true = so behandelt (Aufrufer macht dann nichts weiter, keine Abo-Sperre). Status wie nach einer Kündigung zum Ende: „beendet“.
+export function istTestendeOhneKarte(s, sub) {
+  if (!s || !s.testBis || s.bezahltAm || s.kuendigung || ["gekuendigt", "beendet", "erstattet"].includes(s.status)) return false;
+  if (sub.default_payment_method || sub.default_source) return false;
+  const ende = Number(sub.ended_at || sub.canceled_at) || Math.floor(Date.now() / 1000);
+  const trialEnde = Number(sub.trial_end) || Math.floor(Date.parse(s.testBis) / 1000);
+  return ende >= trialEnde - 3600;
+}
+export async function testendeOhneKarteAbschliessen(s, sub) {
+  const zum = now();
+  s.kuendigung = { eingegangenAm: zum, zum, grund: "Testwoche ohne Karte beendet", garantie: false, vorherStatus: s.status, testendeOhneKarte: true };
+  s.status = "beendet"; s.vertragsende = zum; s.testKarte = false;
+  s.stripe.aboBeendetAm = zum;
+  await saveStudio(s);
+  await log("abo.testwoche-ohne-karte-beendet", { studioId: s.id, subscriptionId: sub.id });
+  await notify(s, mails.testwocheOhneKarteBeendet(s, { weiterUrl: karteUrl(s) }));
+  await notifyAdmin("Testwoche ohne Karte beendet (Abo von Stripe beendet, keine Kosten)", s, { Abo: sub.id, Testwoche_bis: (s.testBis || "").slice(0, 10),
+    Was_jetzt: "Studio ist beendet. Es kann jederzeit mit Karte weitermachen (Link in seiner Mail). Stripe-Konto des Studios noch nicht trennen." });
+  return true;
+}
+
+// Weitermachen nach einer Testwoche ohne Karte: neues Abo Paket Monatlich, erste Monatszahlung sofort (keine zweite Testwoche).
+// Abschluss im Webhook (metadata.neustart = "1") → neustartAbschliessen.
+export async function neustartCheckout(s) {
+  if (!testEndeOhneKarte(s)) throw new HttpError(409, "Für dein Studio gibt es gerade nichts zum Weitermachen.");
+  const kunde = await ensureCustomer(s);
+  if (s.stripe.customerId !== kunde.id) { s.stripe.customerId = kunde.id; await saveStudio(s); }
+  const monatNetto = s.monatNetto || CFG.monatNetto;
+  await stripe("POST", `/customers/${s.stripe.customerId}`, { invoice_settings: { footer: RECHNUNG_FUSS } });
+  const session = await stripe("POST", "/checkout/sessions", {
+    // Klarna ist für B2B-Käufe laut Klarna-Regeln nicht erlaubt (Studios kaufen als Unternehmer).
+    excluded_payment_method_types: ["klarna"],
+    mode: "subscription", customer: s.stripe.customerId, locale: "de", client_reference_id: s.id,
+    branding_settings: TATTOOFIN_BRANDING,
+    line_items: [{
+      quantity: 1, tax_rates: [await taxRateId()],
+      price_data: {
+        currency: "eur", unit_amount: monatNetto, recurring: { interval: "month" },
+        product_data: { name: PAKET_MONATLICH, description: "Zahlungsstruktur, Studio-Portal, Studio Kit und Betreuung. Keine Provision, monatlich kündbar." },
+      },
+    }],
+    subscription_data: { description: PAKET_MONATLICH, metadata: { studioId: s.id, typ: "abo", paket: "monatlich", neustart: "1" } },
+    customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true },
+    custom_text: { submit: { message: `Du machst mit Tattoofin Paket Monatlich weiter: ${euro(Math.round(monatNetto * (100 + CFG.ustProzent) / 100))} im Monat inkl. MwSt., die erste Monatszahlung heute. Monatlich kündbar im Studio-Bereich.` } },
+    metadata: { studioId: s.id, typ: "abo", paket: "monatlich", neustart: "1" },
+    success_url: `${CFG.siteUrl}/app.html?weiter=1#start`,
+    cancel_url: `${CFG.siteUrl}/app.html#start`,
+  }, { idempotencyKey: `cs-neustart-${s.id}-${new Date().toISOString().slice(0, 13)}` });
+  await log("neustart-checkout", { studioId: s.id, sessionId: session.id });
+  return session.url;
+}
+export async function neustartAbschliessen(s, session) {
+  if (!testEndeOhneKarte(s)) { await log("neustart-uebergangen", { studioId: s.id, status: s.status }); return false; }
+  const subId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
+  s.kuendigungHistorie = [...(s.kuendigungHistorie || []), { ...s.kuendigung, neustartAm: now() }];
+  s.status = s.kuendigung?.vorherStatus || (s.goLiveAt ? "live" : "einrichtung");
+  s.kuendigung = null; delete s.vertragsende;
+  s.stripe = { ...(s.stripe || {}), subscriptionId: subId || null };
+  delete s.stripe.aboBeendetAm;
+  s.bezahltAm = now(); s.neustartAm = now(); s.testKarte = true;
+  let rechnungUrl = "";
+  if (session.invoice) {
+    try { const inv = await stripe("GET", "/invoices/" + (typeof session.invoice === "string" ? session.invoice : session.invoice.id)); s.stripe.invoiceId = inv.id; rechnungUrl = inv.hosted_invoice_url || ""; } catch { /* Rechnung optional */ }
+  }
+  await saveStudio(s);
+  await notify(s, mails.aboGestartet(s, { betragCent: session.amount_total ?? Math.round((s.monatNetto || CFG.monatNetto) * (100 + CFG.ustProzent) / 100), rechnungUrl }));
+  await notifyAdmin("Nach Testwoche ohne Karte: Paket Monatlich gestartet 🎉", s, { Abo: s.stripe.subscriptionId, Erste_Zahlung: euro(session.amount_total || 0) + " brutto" });
+  await log("neustart", { studioId: s.id, subscriptionId: s.stripe.subscriptionId });
+  return true;
+}
+// Karte hinterlegen (Testwoche) bzw. weitermachen (nach der Testwoche ohne Karte): eine Adresse für Mail-Link und Knopf
+export async function karteOderWeiterCheckout(s) {
+  if (testEndeOhneKarte(s)) return neustartCheckout(s);
+  return karteCheckout(s);
+}
+
 export async function taeglicheJobs(heute = new Date()) {
   const out = [];
   try { out.push(...(await gratismonatJobs(process.env.TF_JETZT ? jetzt() : heute))); } catch (e) { out.push(["gratismonat-fehler", e.message]); }
@@ -1029,13 +1190,33 @@ export async function taeglicheJobs(heute = new Date()) {
       }
     }
     // Testwoche (17.11.2026): ca. 2 Tage vor dem Ende einmal erinnern (Preis, Kündigen-Weg). Nicht nach Kündigung, nicht nach erster Zahlung.
+    // Seit 25.12.2026 (Testwoche ohne Karte): Hat das Abo kein Zahlungsmittel, kommt stattdessen „Karte hinterlegen, sonst endet dein Test“.
     if (s.testBis && !s.bezahltAm && !s.testErinnert && ["einrichtung", "live"].includes(s.status)) {
       const tageBis = (Date.parse(s.testBis) - heute.getTime()) / 864e5;
       if (tageBis > 0 && tageBis <= 2.5) {
-        s.testErinnert = now(); await saveStudio(s);
-        await notify(s, mails.testwocheEndetBald(s, { testBis: s.testBis }));
-        out.push(["testwoche-endet-bald", s.firma]);
+        let k = { karte: s.testKarte === true || Boolean(s.karteHinterlegtAm) };
+        if (!k.karte && inTestwoche(s)) {
+          try { k = await karteErinnern(s, { quelle: "job" }); }
+          catch (e) { k = { fehler: e.message }; await log("testwoche-karte-pruefen-fehler", { studioId: s.id, fehler: e.message }); }
+        } else if (!k.karte) k = { karte: true };
+        if (k.gesendet) out.push(["testwoche-karte-fehlt", s.firma]);
+        else if (k.fehler) out.push(["testwoche-karte-pruefen-fehler", s.firma, k.fehler]);
+        else if (k.karte) {
+          s.testErinnert = now(); await saveStudio(s);
+          await notify(s, mails.testwocheEndetBald(s, { testBis: s.testBis }));
+          out.push(["testwoche-endet-bald", s.firma]);
+        }
       }
+    }
+    // Rückfall, falls customer.subscription.deleted nicht abonniert ist: Testwoche vorbei, nie bezahlt, Abo bei Stripe beendet → wie im Webhook
+    if (inTestwoche(s) && Date.parse(s.testBis) < heute.getTime() - 3600e3) {
+      try {
+        const sub = await stripe("GET", "/subscriptions/" + s.stripe.subscriptionId);
+        if (["canceled", "incomplete_expired"].includes(sub.status) && istTestendeOhneKarte(s, sub)) {
+          await testendeOhneKarteAbschliessen(s, sub);
+          out.push(["testwoche-ohne-karte-beendet", s.firma]);
+        }
+      } catch (e) { out.push(["testwoche-ende-pruefen-fehler", s.firma, e.message]); }
     }
     if (s.status === "gekuendigt" && s.kuendigung?.zum) {
       const tageBis = (new Date(s.kuendigung.zum) - heute) / 864e5;
