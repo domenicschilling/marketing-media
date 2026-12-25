@@ -522,6 +522,8 @@ try {
   check(Boolean(loginUrl), "Login-Link in Willkommens-Mail");
   await pA.goto(loginUrl.split("&next=")[0] + "&next=/onboarding.html");
   await pA.waitForURL(/onboarding\.html/);
+  await pA.waitForSelector("main.b-blatt form#f");
+  check(await pA.evaluate(() => document.body.classList.contains("studio-b") && Boolean(document.querySelector("header.b-kopf .b-marke")) && Boolean(document.querySelector("main.b-blatt .b-seite form#f")) && !document.querySelector("#tabs") && !document.querySelector('form#f input[type=text]:not([autocomplete])')), "Fragebogen in Gestaltung B (Kopf mit Marke, ohne Reiter), alle Textfelder mit autocomplete");
   await pA.fill("input[name=kontoauszug]", "INK PROVISION");
   await pA.click("form#f button");
   await pA.waitForSelector(".alert.ok");
@@ -1095,7 +1097,10 @@ try {
   check(await pA.evaluate(() => !document.getElementById("mat-karte").classList.contains("hidden") && document.querySelectorAll("#mat a").length >= 1), "Dashboard Risikofrei: Karte „Zum Ausdrucken“ sichtbar (Creatives immer)");
   await pA.goto(BASE + "/portal.html");
   await pA.waitForFunction(() => (document.getElementById("zs-url").value || "").includes("/zahlen/"), null, { timeout: 15000 });
-  check(await pA.evaluate(() => !document.getElementById("mat-karte").classList.contains("hidden")), "Portal Risikofrei: Bereich „Studio Kit“ sichtbar (Creatives immer)");
+  check(await pA.evaluate(() => !document.getElementById("mat-karte").classList.contains("hidden")), "Portal Risikofrei: Bereich „Werbung zum Ausdrucken“ sichtbar (Creatives immer)");
+  // 25.12.2026: Reiter heißen wie in der iPhone-App (Heute, Kasse, Werbung), Anker bleiben gleich (Links in Mails und Tests)
+  { const reiter = await pA.evaluate(() => [...document.querySelectorAll("#tabs a")].map((a) => a.getAttribute("href") + "=" + a.textContent.trim()).join("|"));
+    check(reiter === "#uebersicht=Heute|#anfordern=Kasse|#zahlungen=Zahlungen|#abrechnungen=Abrechnungen|#kit=Werbung|#vertrag=Vertrag|#konto=Konto", "Portal: Reiter Heute, Kasse, Zahlungen, Abrechnungen, Werbung, Vertrag, Konto (Anker unverändert)", reiter); }
 
   // ---------------------------------------------------------------- Kündigung, Garantie, Sicherheit
   console.log("Kündigung & Rücknahme, Garantie");

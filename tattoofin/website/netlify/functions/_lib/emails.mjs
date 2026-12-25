@@ -404,7 +404,7 @@ export const mails = {
       ["Zahlungslink erstellen", `<a href="${CFG.siteUrl}/app.html#link">in deiner Tattoofin-App</a> (Betrag, Kunde, Projekt, fertig)`],
       ["Deine Zahlseite mit QR", `<a href="${CFG.siteUrl}/zahlen/${esc(s.slug)}">${CFG.siteUrl}/zahlen/${esc(s.slug)}</a>`],
       // Druckvorlagen haben eine Raten-Aussage: nur bei Klarna dauerhaft sichtbar (wie portal.mjs materialLinks)
-      ["Studio Kit", klarnaDauerhaft(s) ? "Fensteraufkleber, Flyer und Social-Vorlagen im Portal unter „Studio Kit“" : null],
+      ["Studio Kit", klarnaDauerhaft(s) ? "Fensteraufkleber, Flyer und Social-Vorlagen im Portal unter „Werbung“" : null],
       s.zahlart === "geschenk" ? ["Abrechnung", "Keine Tattoofin-Gebühr. Zahlungsgebühren zahlst du direkt an Stripe."] :
       s.zahlart === "gratismonat" ? ["Abrechnung", `Gratismonat bis einschließlich ${tagDatum(s.gratismonat?.bisTag)}, danach endet er automatisch. Zahlungsgebühren zahlst du direkt an Stripe.`] :
       istAppAbo(s) ? ["Abrechnung", "Abo über deinen Apple-Account, kündbar in den Einstellungen deines Apple-Accounts. Zahlungsgebühren zahlst du direkt an Stripe."] :
