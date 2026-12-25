@@ -183,6 +183,9 @@ export function createSim({ load, save, pageBase, webhook }) {
       if (res1 === "subscriptions") {
         const sub = (db.subscriptions || {})[id1];
         if (!sub) throw new SimFehler(404, "Abo fehlt");
+        // Wie Stripe: ein beendetes Abo lässt sich nicht mehr ändern (nur cancellation_details/metadata)
+        if (method === "POST" && ["canceled", "incomplete_expired"].includes(sub.status) && p.default_payment_method !== undefined)
+          throw new SimFehler(400, "A canceled subscription can only update its cancellation_details and metadata.");
         if (method === "POST" && p.cancel_at_period_end !== undefined) sub.cancel_at_period_end = String(p.cancel_at_period_end) === "true";
         if (method === "POST" && p.default_payment_method !== undefined) sub.default_payment_method = p.default_payment_method || null;
         if (method === "DELETE") { sub.status = "canceled"; sub.canceled_at = Math.floor(Date.now() / 1000); }

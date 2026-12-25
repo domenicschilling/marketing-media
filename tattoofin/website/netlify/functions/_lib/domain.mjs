@@ -980,6 +980,8 @@ export const KARTE_LINK_STUNDEN = 24 * 30;
 export const karteUrl = (s) => `${CFG.siteUrl}/api/karte?id=${s.id}&t=${zweckToken(s.id, "karte", KARTE_LINK_STUNDEN)}`;
 // Läuft gerade eine Testwoche (Paket Monatlich, Web, noch nie bezahlt)?
 export const inTestwoche = (s) => Boolean(s && !istApple(s) && s.paket === "monatlich" && s.testBis && !s.bezahltAm && s.stripe?.subscriptionId && ["einrichtung", "live"].includes(s.status));
+// Läuft die Testwoche noch (Ende in der Zukunft)? Nach dem Ende gibt es keine Karte mehr fürs alte Abo, sondern nur noch „Mit Karte weitermachen“.
+export const testLaeuft = (s) => inTestwoche(s) && Date.parse(s.testBis) > jetzt().getTime();
 // Testwoche ohne Karte (nur sicher bekannt: s.testKarte === false). Für Hinweis im Studio-Bereich und Knopf.
 export const testOhneKarte = (s) => inTestwoche(s) && s.testKarte === false && !s.karteHinterlegtAm;
 // Testwoche ohne Karte zu Ende gegangen (Stripe hat das Abo beendet): weitermachen mit neuem Abo möglich
@@ -1017,7 +1019,7 @@ export async function karteErinnern(s, { quelle = "job" } = {}) {
 
 // Stripe-Checkout „Karte hinterlegen“ (Modus setup) für ein Studio in der Testwoche. Nach Erfolg: Webhook → karteHinterlegtAbschliessen.
 export async function karteCheckout(s) {
-  if (!inTestwoche(s)) throw new HttpError(409, "Für dein Studio läuft gerade keine Testwoche.");
+  if (!testLaeuft(s)) throw new HttpError(409, "Für dein Studio läuft gerade keine Testwoche.");
   const bis = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s.testBis));
   const preis = `${euro(Math.round((s.monatNetto || CFG.monatNetto) * (100 + CFG.ustProzent) / 100))} im Monat inkl. MwSt.`;
   const session = await stripe("POST", "/checkout/sessions", {
@@ -1034,6 +1036,9 @@ export async function karteCheckout(s) {
 }
 
 // Webhook checkout.session.completed (mode setup, metadata.typ karte): Karte als Zahlungsmittel des Abos und des Kunden setzen.
+// Ist das Abo bei Stripe nicht mehr trialing/active (Testwoche schon vorbei, Abo beendet), lässt sich die Karte nicht mehr ans Abo hängen:
+// Karte nur beim Kunden als Standard setzen, Studio in den Weg „Mit Karte weitermachen“ (neues Abo) führen, Admin-Hinweis. Kein Fehler (Webhook 200).
+// Schon einmal abgeschlossen (s.karteHinterlegtAm): Karte wird trotzdem übernommen, aber keine zweite Mail an Studio und Admin.
 export async function karteHinterlegtAbschliessen(s, session) {
   const siId = typeof session.setup_intent === "string" ? session.setup_intent : session.setup_intent?.id;
   if (!siId) { await log("karte-ohne-setup-intent", { studioId: s.id, sessionId: session.id }); return false; }
@@ -1044,10 +1049,22 @@ export async function karteHinterlegtAbschliessen(s, session) {
   // Nur das aktuelle Abo des Studios (eine alte Sitzung zu einem beendeten Abo ändert nichts)
   if (!subId || subId !== s.stripe?.subscriptionId) { await log("karte-fremdes-abo", { studioId: s.id, subId }); return false; }
   await stripe("POST", `/customers/${s.stripe.customerId}`, { invoice_settings: { default_payment_method: pm } });
+  const sub = await stripe("GET", "/subscriptions/" + subId);
+  if (!["trialing", "active"].includes(sub?.status)) {
+    // Testwoche schon vorbei: Studio (falls noch nicht geschehen) als „Testwoche ohne Karte beendet“ abschließen → Knopf „Mit Karte weitermachen“
+    if (!testEndeOhneKarte(s) && istTestendeOhneKarte(s, sub)) await testendeOhneKarteAbschliessen(s, sub);
+    s.karteNachTestendeAm = now(); await saveStudio(s);
+    await log("karte-nach-testende", { studioId: s.id, subscriptionId: subId, aboStatus: sub?.status || null, studioStatus: s.status });
+    await notifyAdmin("Karte nach dem Ende der Testwoche hinterlegt: Studio muss mit Karte weitermachen (neues Abo)", s, { Abo: subId, Abo_Status: sub?.status || "", Studio_Status: s.status,
+      Was_jetzt: "Karte ist beim Stripe-Kunden als Standard gespeichert. Das alte Abo ist beendet, es wird nichts abgebucht. Das Studio sieht im Studio-Bereich und in der Mail den Knopf „Mit Karte weitermachen“." });
+    return true;
+  }
   await stripe("POST", `/subscriptions/${subId}`, { default_payment_method: pm });
-  s.testKarte = true; s.karteHinterlegtAm = now();
+  const schonHinterlegt = Boolean(s.karteHinterlegtAm);
+  s.testKarte = true; s.karteHinterlegtAm = s.karteHinterlegtAm || now();
   await saveStudio(s);
-  await log("karte-hinterlegt", { studioId: s.id, subscriptionId: subId });
+  await log("karte-hinterlegt", { studioId: s.id, subscriptionId: subId, wiederholt: schonHinterlegt });
+  if (schonHinterlegt) return true;
   if (s.testBis && !s.bezahltAm) await notify(s, mails.karteHinterlegt(s, { testBis: s.testBis }));
   await notifyAdmin("Karte hinterlegt: Testwoche geht in Paket Monatlich über 💳", s, { Abo: subId, Testwoche_bis: (s.testBis || "").slice(0, 10), Erste_Abbuchung: "am Ende der Testwoche" });
   return true;
@@ -1125,8 +1142,18 @@ export async function neustartAbschliessen(s, session) {
   return true;
 }
 // Karte hinterlegen (Testwoche) bzw. weitermachen (nach der Testwoche ohne Karte): eine Adresse für Mail-Link und Knopf
+// Testwoche schon vorbei, aber Stripes Meldung (customer.subscription.deleted) noch nicht da: bei Stripe nachsehen. Ist das Abo beendet,
+// wie im Webhook abschließen und gleich „Mit Karte weitermachen“ (neues Abo). Läuft es bei Stripe noch, kurz warten lassen (keine Karte mehr ans alte Abo).
 export async function karteOderWeiterCheckout(s) {
   if (testEndeOhneKarte(s)) return neustartCheckout(s);
+  if (inTestwoche(s) && !testLaeuft(s)) {
+    const sub = await stripe("GET", "/subscriptions/" + s.stripe.subscriptionId);
+    if (["canceled", "incomplete_expired"].includes(sub.status) && istTestendeOhneKarte(s, sub)) {
+      await testendeOhneKarteAbschliessen(s, sub);
+      return neustartCheckout(s);
+    }
+    throw new HttpError(409, "Deine Testwoche ist gerade zu Ende gegangen. Bitte versuche es in ein paar Minuten noch einmal, dann kannst du mit Karte weitermachen.");
+  }
   return karteCheckout(s);
 }
 

@@ -1,6 +1,6 @@
 // Ausgabe von Studio und Zahlungen an das Studio selbst (Dashboard /api/portal und App /api/app). Ohne interne Werte.
 import { CFG, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, istApple, appleCfg, sandboxKasse, testKasse, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, jetzt } from "./config.mjs";
-import { anzahlungAus, hatUmstellungsangebot, connectUrl, darfKassieren, studioAdresseDa, anzahlungsbedingungen, eingebettet, klarnaFuer, klarnaDauerhaft, STATUS, hatGarantie, inTestwoche, testOhneKarte, testEndeOhneKarte } from "./domain.mjs";
+import { anzahlungAus, hatUmstellungsangebot, connectUrl, darfKassieren, studioAdresseDa, anzahlungsbedingungen, eingebettet, klarnaFuer, klarnaDauerhaft, STATUS, hatGarantie, inTestwoche, testLaeuft, testOhneKarte, testEndeOhneKarte } from "./domain.mjs";
 import { gutscheinStatus, gutscheinUrl, gutscheinWertCent, aktuellerWertCent } from "./gutschein.mjs";
 import { appAdminEmail } from "./auth.mjs";
 
@@ -75,8 +75,9 @@ export const oeffentlich = (s) => ({
   kannKassieren: Boolean(darfKassieren(s)), zahlseite: zahlseite(s), connectUrl: testKasse(s) ? null : connectUrl(s),
   // Testwoche (Paket Monatlich, Web). Seit 25.12.2026 ohne Karte: karteFehlt = Hinweis + Knopf „Karte hinterlegen“ (POST /api/portal/karte).
   // beendetOhneKarte = Testwoche ohne Karte vorbei, Knopf „Mit Karte weitermachen“ (gleiche Adresse). monatNetto für den Preis im Text.
-  testwoche: inTestwoche(s) ? { bis: s.testBis, karteFehlt: testOhneKarte(s), karteHinterlegt: Boolean(s.karteHinterlegtAm), monatNetto: s.monatNetto || CFG.monatNetto }
-    : testEndeOhneKarte(s) ? { bis: s.testBis, beendetOhneKarte: true, monatNetto: s.monatNetto || CFG.monatNetto } : null,
+  // Testwoche ohne Karte schon vorbei, Stripes Meldung aber noch nicht da (!testLaeuft): gleich „Mit Karte weitermachen“ zeigen.
+  testwoche: inTestwoche(s) && (testLaeuft(s) || !testOhneKarte(s)) ? { bis: s.testBis, karteFehlt: testOhneKarte(s), karteHinterlegt: Boolean(s.karteHinterlegtAm), monatNetto: s.monatNetto || CFG.monatNetto }
+    : testEndeOhneKarte(s) || testOhneKarte(s) ? { bis: s.testBis, beendetOhneKarte: true, monatNetto: s.monatNetto || CFG.monatNetto } : null,
   // Einladung mit Gratismonat (03.12.2026): bis wann gratis, schon vorbei? „bald“ = Erinnerungszeit (7 Tage vorher). Preis für den Weiter-Knopf.
   gratismonat: istGratismonat(s) && s.gratismonat ? { bisTag: s.gratismonat.bisTag, ende: s.gratismonat.ende, abgelaufen: gratisAbgelaufen(s),
     bald: !gratisAbgelaufen(s) && Date.parse(s.gratismonat.ende) - jetzt().getTime() <= GRATIS_ERINNERUNG_TAGE * 864e5, monatNetto: CFG.monatNetto } : null,

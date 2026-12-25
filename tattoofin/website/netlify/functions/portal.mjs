@@ -325,6 +325,7 @@ export default handler(async (req, context) => {
   // Testwoche ohne Karte (25.12.2026): Karte hinterlegen (Stripe-Checkout „setup“) bzw. nach dem Testende mit Karte weitermachen. Nur Web.
   if (bereich === "karte" && req.method === "POST") {
     if (s._ansicht) return fail("In der Admin-Ansicht nicht möglich.", 403);
+    if (s.demo) return fail("Im Demo-Studio wird keine Karte hinterlegt.", 403);
     if (s.karteHinterlegtAm || !(testOhneKarte(s) || testEndeOhneKarte(s) || (inTestwoche(s) && s.testKarte !== true))) return fail("Für dein Studio ist gerade keine Karte nötig.", 409);
     return json({ url: await karteOderWeiterCheckout(s) });
   }

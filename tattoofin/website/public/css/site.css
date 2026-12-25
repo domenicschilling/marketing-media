@@ -368,7 +368,11 @@ details .raten-fn{margin-top:-6px;margin-bottom:12px}
   .anm.sec.tight{padding-top:8px}.anm-h1{font-size:27px;margin-bottom:4px}.anm-preis{font-size:15px;margin-bottom:8px;line-height:1.3}.anm-z2{font-size:13.5px}
   .anm-form.form{padding:12px 12px 14px}.anm-form .field{margin-bottom:8px}.anm-form .lab{margin-bottom:4px}.anm-form .field label{margin-bottom:4px}
   .anm-form input[type=text],.anm-form input[type=email],.anm-form input[type=tel]{padding:9px 12px}
-  .anm-check{font-size:13.5px;margin:2px 0 10px;line-height:1.4}.anm-knopf{padding:11px 12px}}
+  .anm-check{font-size:13.5px;margin:2px 0 10px;line-height:1.4}.anm-knopf{padding:11px 12px}
+  /* 25.12.2026: Knopftext in einer Zeile (bricht bei Platzmangel von selbst um), damit der Hinweis „Heute 0 €, keine Karte nötig“ darunter ganz im Bild steht */
+  .anm-knopf .k2{display:inline;width:auto}.anm-knopf .k-sep{display:inline}}
+/* Hinweis unter dem Knopf am Handy etwas dichter (25.12.2026: auf 320–430 px ganz im ersten Bildschirm, wenn der Knopf dort steht) */
+@media (max-width:480px){.anm-sicher{margin-top:6px;line-height:1.35}}
 /* /start ohne Häkchen (28.11.2026, Domenic 27.11.: Zustimmung per Klick auf den Knopf): Satz direkt über dem Knopf */
 /* Einladung mit Gratismonat (03.12.2026): Sondervereinbarung direkt über dem Zustimmungssatz */
 .anm-sonder{margin:6px 0 8px;padding:8px 11px;border:1px solid #e0b84b;background:#fff8e1;border-radius:10px;font-size:14px;line-height:1.45;color:var(--ink)}

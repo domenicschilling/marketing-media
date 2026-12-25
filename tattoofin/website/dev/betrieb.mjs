@@ -49,7 +49,9 @@ const zeilen = [];
 let ok = 0, fehler = 0, bereich = "";
 const teil = (name) => { bereich = name; console.log(`\n## ${name}`); };
 // Ein Abschnitt, der abstürzt, zählt als Fehler; die übrigen Abschnitte laufen weiter (so zeigt ein Lauf alle Probleme auf einmal)
-async function abschnitt(name, fn) { teil(name); try { await fn(); } catch (e) { check(false, "Abschnitt abgebrochen: " + String(e.message || e).slice(0, 120), String(e.stack || "").split("\n")[1]?.trim().slice(-80)); } }
+// BETRIEB_NUR="21b" (Komma-Liste): nur diese Abschnitte laufen (schneller Durchlauf beim Entwickeln; voller Lauf ohne die Variable)
+const NUR = (process.env.BETRIEB_NUR || "").split(",").map((x) => x.trim()).filter(Boolean);
+async function abschnitt(name, fn) { if (NUR.length && !NUR.some((n) => name.startsWith(n + " "))) return; teil(name); try { await fn(); } catch (e) { check(false, "Abschnitt abgebrochen: " + String(e.message || e).slice(0, 120), String(e.stack || "").split("\n")[1]?.trim().slice(-80)); } }
 function check(cond, schritt, beweis = "") {
   const b = String(beweis ?? "").replace(/\|/g, "/").replace(/\s+/g, " ").slice(0, 160);
   if (cond) { ok++; console.log(`  ok      ${schritt}${b ? "  [" + b + "]" : ""}`); }
@@ -1696,7 +1698,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     await pg.goto(BASE + "/start.html", { waitUntil: "networkidle" }); await wait(300);
     const st = await pg.evaluate(() => ({ h1: document.querySelector("h1").textContent.trim(), preis: document.getElementById("anm-preis").textContent.replace(/\s+/g, " ").trim(), knopf: document.getElementById("submit").textContent.replace(/\s+/g, " ").trim(), sicher: document.getElementById("anm-sicher").textContent, unten: document.getElementById("submit").getBoundingClientRect().bottom, quer: document.documentElement.scrollWidth > innerWidth }));
     check(st.h1 === "1 Woche testen." && /^Heute 0 €\. Danach 49,90 € im Monat · inkl\. MwSt\. · monatlich kündbar/.test(st.preis.replace(/ /g, " ")) && st.knopf.replace(/ /g, " ") === "1 Woche testen · heute 0 €"
-      && /Heute 0 €, keine Karte nötig\. Die Karte hinterlegst du erst, wenn du weitermachen willst\./.test(st.sicher.replace(/\u00a0/g, " ")) && st.unten <= 844 && !st.quer,
+      && /Heute 0 €, keine Karte nötig\.\s*Karte erst, wenn du weitermachen willst\./.test(st.sicher.replace(/\u00a0/g, " ")) && st.unten <= 844 && !st.quer,
       "/start (390×844): „1 Woche testen.“, „Heute 0 €. Danach 49,90 € im Monat“, Knopf „1 Woche testen · heute 0 €“ im ersten Bildschirm, Hinweis „keine Karte nötig“, kein Querscrollen", JSON.stringify(st).slice(0, 160));
     await pg.goto(BASE + "/", { waitUntil: "networkidle" }); await wait(300);
     const lp = await pg.evaluate(() => ({ knopf: document.querySelector(".auftakt-knopf .knopf")?.textContent.trim(), zeile: document.querySelector(".auftakt-fuss .preiszeile")?.textContent.replace(/ /g, " "), unten: document.querySelector(".auftakt-knopf .knopf")?.getBoundingClientRect().bottom }));
@@ -1774,6 +1776,11 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
     const ue = await admin("uebersicht");
     const kA = (ue.studios || []).find((x) => x.id === a.id) || {};
     check(kA.zahlend === false && kA.status === "beendet", "Admin-Übersicht: beendetes Teststudio zählt nicht als zahlend", JSON.stringify({ zahlend: kA.zahlend, probe: kA.probe, status: kA.status }));
+    // Prüfer-Mangel d (25.12.2026): Admin-Liste zeigt „Test beendet (ohne Karte)“ statt „Probezeit“
+    check(kA.probe === false && kA.statusText === "Test beendet (ohne Karte)" && kA.testBeendetOhneKarte === true && !(ue.kennzahlen?.zahlend?.probe > 0 && false),
+      "Admin-Liste: beendetes Teststudio ohne Karte heißt „Test beendet (ohne Karte)“, nicht „Probezeit“", JSON.stringify({ probe: kA.probe, statusText: kA.statusText }));
+    { const adminJs = await (await fetch(BASE + "/js/admin.js")).text();
+      check(/testBeendetOhneKarte/.test(adminJs) && /s\.probe \? '<span class="pille blau">Probezeit/.test(adminJs), "Admin-App: Detail „Test beendet (ohne Karte)“, Pille „Probezeit“ nur bei probe", ""); }
     // Studio-Bereich nach dem Testende: Hinweis „Testwoche beendet“ + Knopf → neues Abo (sofort bezahlt), danach wieder aktiv
     const pA = ((await json("/api/portal", {}, a.cookie)).data || {}).studio || {};
     check(pA.testwoche?.beendetOhneKarte === true, "Studio-Bereich: testwoche.beendetOhneKarte (Knopf „Mit Karte weitermachen“)", JSON.stringify(pA.testwoche));
@@ -1817,6 +1824,98 @@ await abschnitt("21b Testwoche ohne Karte (Domenic 25.12.2026): Erinnerung einma
     const c1 = (await detail(c.id)).studio || {};
     check(rC.some((x) => x[0] === "testwoche-ohne-karte-beendet" && x[1] === "Ohne Karte Job") && c1.status === "beendet" && Boolean(mailAnMit(EC, /Deine Testwoche ist beendet/)),
       "Ohne Ereignis customer.subscription.deleted: Tagesjob nach dem Testende → Studio „beendet“ + Mail", `${c1.status}`);
+
+    // ---------- Prüfer-Mängel (25.12.2026) ----------
+    const { sendeWebhook } = await import("../netlify/functions/_lib/stripe-sim.mjs");
+    const setupSession = async (id) => (await sessions()).filter((x) => x.mode === "setup" && x.client_reference_id === id).at(-1) || null;
+    const webhookNochmal = async (cs) => sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "checkout.session.completed", cs);
+
+    // b) Karte in der Testwoche hinterlegt, Stripe schickt das Ereignis zweimal → nur EINE Mail an Studio und Admin
+    const ED = "karte-zweimal@betrieb.test";
+    const d = await anmelden("monatlich", ED, "Karte Zweimal Studio");
+    await stripeBezahlen(d.r.data.url, "card"); await wait(400);
+    const kD = await post("/api/portal/karte", {}, d.cookie);
+    await stripeBezahlen(kD.data.url, "card"); await wait(400);
+    const csD = await setupSession(d.id);
+    const wD = await webhookNochmal((await mockState()).sessions[csD?.id]); await wait(300);
+    const d1 = (await detail(d.id)).studio || {};
+    const subD = (await mockState()).subscriptions[d1.stripe?.subscriptionId] || {};
+    const mD = mailsAn(ED).filter((m) => /Karte ist hinterlegt|Karte hinterlegt/i.test(m.subject));
+    const aD = mailsAn("admin@betrieb.test").filter((m) => /Karte hinterlegt: Testwoche/.test(m.subject) && m.html.includes("Karte Zweimal Studio"));
+    check(kD.status === 200 && wD === 200 && Boolean(d1.karteHinterlegtAm) && Boolean(subD.default_payment_method) && mD.length === 1 && aD.length === 1,
+      "Mangel b: Karte hinterlegt, Ereignis kommt zweimal → Webhook 200, Karte am Abo, genau 1 Mail ans Studio und 1 an den Admin", `webhook=${wD} studio=${mD.length} admin=${aD.length}`);
+
+    // a) Karte NACH dem Ende der Testwoche (Kasse vorher geöffnet, Stripe hat das Abo schon beendet): kein 500, Karte beim Kunden, Studio → „Mit Karte weitermachen“
+    for (const mitEreignis of [true, false]) {
+      const EG = `karte-zu-spaet-${mitEreignis ? "a" : "b"}@betrieb.test`, FG = `Karte Zu Spaet ${mitEreignis ? "A" : "B"}`;
+      const g = await anmelden("monatlich", EG, FG);
+      await stripeBezahlen(g.r.data.url, "card"); await wait(400);
+      const kG = await post("/api/portal/karte", {}, g.cookie);
+      const g0 = (await detail(g.id)).studio || {};
+      await mock(`testende/${g0.stripe.subscriptionId}${mitEreignis ? "" : "?ereignis=0"}`); await wait(400);
+      await stripeBezahlen(kG.data.url, "card"); await wait(400);
+      const csG = await setupSession(g.id);
+      const wG = await webhookNochmal((await mockState()).sessions[csG?.id]); await wait(300);
+      const g1 = (await detail(g.id)).studio || {};
+      const st = await mockState();
+      const kundeG = st.customers[g1.stripe?.customerId] || {};
+      const subG = st.subscriptions[g0.stripe.subscriptionId] || {};
+      const pG = ((await json("/api/portal", {}, g.cookie)).data || {}).studio || {};
+      const wtr = await post("/api/portal/karte", {}, g.cookie);
+      const csNeu = (await sessions()).filter((x) => x.mode === "subscription" && x.client_reference_id === g.id).at(-1) || {};
+      check(kG.status === 200 && wG === 200 && subG.status === "canceled" && Boolean(kundeG.invoice_settings?.default_payment_method) && g1.status === "beendet" && g1.kuendigung?.testendeOhneKarte === true
+        && !g1.karteHinterlegtAm && Boolean(g1.karteNachTestendeAm) && pG.testwoche?.beendetOhneKarte === true && wtr.status === 200 && csNeu.metadata?.neustart === "1"
+        && mailsAn("admin@betrieb.test").some((m) => /Karte nach dem Ende der Testwoche hinterlegt/.test(m.subject) && m.html.includes(FG)) && mailsAn(EG).filter((m) => /Deine Testwoche ist beendet/.test(m.subject)).length === 1,
+        `Mangel a: Karte nach dem Testende (${mitEreignis ? "Stripe-Meldung schon da" : "Stripe-Meldung fehlt"}) → Webhook 200, Karte als Standard am Kunden, Studio „beendet“, Knopf „Mit Karte weitermachen“ (neues Abo), Admin-Hinweis, 1 Mail`,
+        `webhook=${wG} status=${g1.status} pm=${kundeG.invoice_settings?.default_payment_method} neustart=${csNeu.metadata?.neustart}`);
+    }
+
+    // a) Testwoche abgelaufen, Stripe-Meldung fehlt: keine Kasse „Karte fürs alte Abo“ mehr, sondern Neustart (bzw. kurz warten, solange Stripe das Abo noch führt)
+    const EH = "test-abgelaufen@betrieb.test";
+    const h = await anmelden("monatlich", EH, "Test Abgelaufen Studio");
+    await stripeBezahlen(h.r.data.url, "card"); await wait(400);
+    const h0 = (await detail(h.id)).studio || {};
+    const setupVorher = (await sessions()).filter((x) => x.mode === "setup" && x.client_reference_id === h.id).length;
+    process.env.TF_JETZT = new Date(Date.parse(h0.testBis) + 2 * 3600e3).toISOString();
+    try {
+      let direkt = null; try { await domain.karteCheckout(await storeMod0.getStudio(h.id)); direkt = "ok"; } catch (e) { direkt = e.status || e.message; }
+      const pH = ((await json("/api/portal", {}, h.cookie)).data || {}).studio || {};
+      const k1 = await post("/api/portal/karte", {}, h.cookie);   // Stripe führt das Abo noch als trialing
+      await mock(`testende/${h0.stripe.subscriptionId}?ereignis=0`); await wait(200);
+      const k2 = await post("/api/portal/karte", {}, h.cookie);   // Abo bei Stripe beendet → Studio „beendet“, Neustart-Kasse
+      const h1 = (await detail(h.id)).studio || {};
+      const csH = (await sessions()).filter((x) => x.mode === "subscription" && x.client_reference_id === h.id).at(-1) || {};
+      const setupNachher = (await sessions()).filter((x) => x.mode === "setup" && x.client_reference_id === h.id).length;
+      check(direkt === 409 && pH.testwoche?.beendetOhneKarte === true && k1.status === 409 && /gerade zu Ende gegangen/.test(k1.data?.error || JSON.stringify(k1.data)) && k2.status === 200 && csH.metadata?.neustart === "1"
+        && h1.status === "beendet" && setupNachher === setupVorher,
+        "Mangel a: Testwoche abgelaufen → keine Karten-Kasse fürs alte Abo (409), Studio-Bereich zeigt „Mit Karte weitermachen“; ist das Abo bei Stripe beendet → Studio „beendet“ + Neustart-Kasse",
+        `direkt=${direkt} k1=${k1.status} k2=${k2.status} status=${h1.status} setup=${setupVorher}/${setupNachher}`);
+    } finally { delete process.env.TF_JETZT; }
+
+    // c) Demo-Studio: POST /api/portal/karte wird abgewiesen (wie /api/karte)
+    const EF = "demo-karte@betrieb.test";
+    const f = await anmelden("monatlich", EF, "Demo Karte Studio");
+    await stripeBezahlen(f.r.data.url, "card"); await wait(400);
+    { const sf = await storeMod0.getStudio(f.id); sf.demo = true; await storeMod0.saveStudio(sf); }
+    const vorF = (await sessions()).filter((x) => x.client_reference_id === f.id).length;
+    const kF = await post("/api/portal/karte", {}, f.cookie);
+    const nachF = (await sessions()).filter((x) => x.client_reference_id === f.id).length;
+    check(kF.status === 403 && nachF === vorF, "Mangel c: Demo-Studio → POST /api/portal/karte 403, keine Stripe-Kasse", `${kF.status} ${vorF}/${nachF}`);
+    { const sf = await storeMod0.getStudio(f.id); delete sf.demo; await storeMod0.saveStudio(sf); }
+
+    // e) Hinweis unter dem Knopf auf /start.html: auf 320–430 px ganz zu sehen (nicht abgeschnitten, höchstens 2 Zeilen, ganz im Bild, wenn der Knopf im Bild ist)
+    const fehlerE = [];
+    for (const [w, hh] of [[320, 460], [320, 568], [375, 548], [375, 667], [390, 664], [390, 844], [412, 839], [414, 896], [430, 739], [430, 932]]) {
+      const cx = await browser.newContext({ viewport: { width: w, height: hh }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+      const pe = await cx.newPage();
+      await pe.goto(BASE + "/start.html", { waitUntil: "networkidle" }); await wait(150);
+      const m = await pe.evaluate(() => { const e = document.getElementById("anm-sicher"), k = document.getElementById("submit"), b = e.getBoundingClientRect(), kb = k.getBoundingClientRect();
+        return { text: e.textContent, oben: b.top, unten: b.bottom, links: b.left, rechts: b.right, zeilen: Math.round(b.height / parseFloat(getComputedStyle(e).lineHeight)), sw: e.scrollWidth, cw: e.clientWidth, knopfUnten: kb.bottom, vh: innerHeight, vw: innerWidth }; });
+      const ok = /Heute 0 €, keine Karte nötig\.\s*Karte erst, wenn du weitermachen willst\./.test(m.text.replace(/\u00a0/g, " ")) && m.zeilen <= 2 && m.sw <= m.cw + 1 && m.links >= 0 && m.rechts <= m.vw + 1 && (m.knopfUnten > m.vh || m.unten <= m.vh);
+      if (!ok) fehlerE.push(`${w}×${hh}: ${m.zeilen} Zeilen, unten ${Math.round(m.unten)}/${m.vh}, Knopf ${Math.round(m.knopfUnten)}`);
+      await cx.close();
+    }
+    check(!fehlerE.length, "Mangel e: Hinweis „🔒 Heute 0 €, keine Karte nötig. Karte erst, wenn du weitermachen willst.“ auf 320–430 px ganz sichtbar (≤ 2 Zeilen, nichts abgeschnitten, mit dem Knopf im Bild)", fehlerE.join("; "));
   } finally {
     CFG.testTage = vorher;
     process.env.TF_JETZT = BASIS_ZEIT;

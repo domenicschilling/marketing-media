@@ -23,7 +23,9 @@ export const istTest = (s) => Boolean(s?.demo || s?.sandbox);
 // Apple-Studio in der kostenlosen Probezeit: läuft, hat aber noch nie gezahlt
 // Probezeit: Apple-Probezeit oder Testwoche im Web (17.11.2026: Karte hinterlegt, erste Abbuchung nach der Testwoche, s.testBis ohne s.bezahltAm)
 // Einladung mit Gratismonat (03.12.2026) zählt wie eine Probezeit (zahlt nichts, bis es selbst bestellt)
-const inProbe = (s) => (istApple(s) && Boolean(s.apple?.probe)) || (!istApple(s) && Boolean(s.testBis) && !s.bezahltAm) || s.zahlart === "gratismonat";
+// Testwoche ohne Karte zu Ende (25.12.2026): Studio „beendet“, keine Probezeit mehr, eigene Anzeige „Test beendet (ohne Karte)“
+export const testBeendetOhneKarte = (s) => Boolean(s && s.status === "beendet" && s.kuendigung?.testendeOhneKarte);
+const inProbe = (s) => (istApple(s) && Boolean(s.apple?.probe)) || (!istApple(s) && Boolean(s.testBis) && !s.bezahltAm && !testBeendetOhneKarte(s)) || s.zahlart === "gratismonat";
 // Zahlendes Studio: echt (kein Demo/Test), läuft (auch gekündigt bis Vertragsende), keine Einladung, nicht in der Probezeit
 export const istZahlend = (s) => !istTest(s) && LAUFEND.includes(s.status) && s.zahlart !== "geschenk" && !inProbe(s);
 // Fester Zeitpunkt der Anmeldung (nicht updatedAt: das ändern auch Erinnerungs-Mail und Ablauf der Kasse)
@@ -85,7 +87,8 @@ function karte(s, zahlungen, g) {
   const gruppe = GRUPPE[s.status] || "entwurf";
   return {
     id: s.id, firma: s.firma || "(ohne Namen)", ort: s.ort || "", email: s.email || "", telefon: s.telefon || "",
-    status: s.status, statusText: gruppe === "entwurf" ? "Abgebrochen" : STATUS[s.status] || s.status, gruppe,
+    status: s.status, statusText: gruppe === "entwurf" ? "Abgebrochen" : testBeendetOhneKarte(s) ? "Test beendet (ohne Karte)" : STATUS[s.status] || s.status, gruppe,
+    testBeendetOhneKarte: testBeendetOhneKarte(s),
     zahlend: istZahlend(s), probe: inProbe(s), zahlart: s.zahlart || "", zahlartText: istApple(s) ? "App Store (zahlt Apple aus)" : ZAHLART[s.zahlart] || s.zahlart || "",
     provision, recht: s.recht?.version ? { version: s.recht.version, am: s.recht.am || null, aktuell: s.recht.version === CFG.rechtVersion } : null,
     extras: Object.keys(s.extras || {}),
