@@ -223,6 +223,7 @@ const T0 = new Date("2027-01-13T10:00:00Z");
 const kdW = (felder) => Date.parse(domain.kuendigungsDatum(T0, { paket: "monatlich", intervall: "woche", wocheNetto: 966, ...felder }));
 check(kdW({ testBis: "2027-01-01T10:00:00Z" }) === Date.parse("2027-01-15T10:00:00Z"), "Woche, Abo seit 01.01. (Testende): Ersatz-Ende 15.01. (Ende der laufenden Abo-Woche)", new Date(kdW({ testBis: "2027-01-01T10:00:00Z" })).toISOString());
 check(kdW({ testBis: "2027-01-16T10:00:00Z" }) === Date.parse("2027-01-16T10:00:00Z"), "Woche, Testwoche läuft noch: Ersatz-Ende = Testende");
+check(kdW({ testBis: "2027-01-01T10:00:00Z", neustartAm: "2027-01-10T10:00:00Z" }) === Date.parse("2027-01-17T10:00:00Z"), "Woche nach Neustart am 10.01.: Ersatz-Ende 17.01. (Neustart hat Vorrang vor Testende)");
 check(kdW({}) === T0.getTime() + 7 * 864e5, "Woche, Beginn unbekannt: spätestens heute + 7 Tage");
 check(domain.kuendigungsDatum(T0, { paket: "monatlich", monatNetto: 4193 }).startsWith("2027-01-31"), "Monat (Bestand): Monatsende wie bisher", domain.kuendigungsDatum(T0, { paket: "monatlich", monatNetto: 4193 }));
 const F = await anmelden("woche-kfehler@woche.test", "Woche Kuendigung Fehler");

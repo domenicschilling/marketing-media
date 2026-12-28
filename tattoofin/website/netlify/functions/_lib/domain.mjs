@@ -1,6 +1,6 @@
 // Geschäftslogik: Benachrichtigungen, Zahlungslinks, Kündigung, Monatsabrechnung.
 import crypto from "node:crypto";
-import { CFG, plattformgebuehr, gratisStudio, gratisAboFelder, aboZahlarten, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt, TESTENDE_GRUND, testendeGesperrt, aboIntervall, aboNetto, aboBrutto, aboPreisText, aboKuendbar, aboZahlungWort, aboPaketName, aboZeitraumWort, neueAboFelder, stripeIntervall } from "./config.mjs";
+import { CFG, vertragFuer, plattformgebuehr, gratisStudio, gratisAboFelder, aboZahlarten, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt, TESTENDE_GRUND, testendeGesperrt, aboIntervall, aboNetto, aboBrutto, aboPreisText, aboKuendbar, aboZahlungWort, aboPaketName, aboZeitraumWort, neueAboFelder, stripeIntervall } from "./config.mjs";
 import { sendMail } from "./mail.mjs";
 import { mails, rahmenB } from "./emails.mjs";
 import { stripe, taxRateId, ensureCustomer, TATTOOFIN_BRANDING } from "./stripe.mjs";
@@ -167,7 +167,8 @@ export async function aboKuendigen(s, kuendigen = true) {
 export function kuendigungsDatum(date = new Date(), s = null) {
   if (aboIntervall(s) !== "woche") return monatsende(date);
   const jetztMs = date.getTime(), WOCHE = 7 * 864e5;
-  const beginn = Date.parse(s?.testBis || s?.vertrag?.akzeptiertAm || "");
+  // Nach einem Neustart (neues Abo) beginnt die Abo-Woche mit dem Neustart, sonst mit dem Testende bzw. Vertragsschluss
+  const beginn = Date.parse(s?.neustartAm || s?.testBis || s?.vertrag?.akzeptiertAm || "");
   if (!Number.isFinite(beginn)) return new Date(jetztMs + WOCHE).toISOString();
   if (beginn > jetztMs) return new Date(beginn).toISOString();   // Testwoche läuft noch: endet zum Testende, bezahlt wird nichts
   const wochen = Math.floor((jetztMs - beginn) / WOCHE) + 1;
@@ -940,7 +941,7 @@ export async function gratisWeiterCheckout(s) {
       ...(start ? { trial_end: Math.floor(start / 1000), trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}) },
     ...(start ? { payment_method_collection: "always" } : {}),
     customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true },
-    custom_text: { submit: { message: `Du bestellst Tattoofin Paket ${aboPaketName(neu)}: ${preis}, ${start ? `heute 0 €, die erste ${aboZahlungWort(neu)} am ${startTag} nach deinem Gratismonat` : `die erste ${aboZahlungWort(neu)} heute`}. ${aboIntervall(neu) === "woche" ? "Zum Ende jeder Woche kündbar." : "Monatlich kündbar."} Die Gebühren von Stripe für Kundenzahlungen zahlst du direkt an Stripe. Es gilt der Vertrag auf ${CFG.siteUrl.replace(/^https?:\/\//, "")}/vertrag.html. Dein Zahlungskonto bei Stripe bleibt, wie es ist.` } },
+    custom_text: { submit: { message: `Du bestellst Tattoofin Paket ${aboPaketName(neu)}: ${preis}, ${start ? `heute 0 €, die erste ${aboZahlungWort(neu)} am ${startTag} nach deinem Gratismonat` : `die erste ${aboZahlungWort(neu)} heute`}. ${aboIntervall(neu) === "woche" ? "Zum Ende jeder Woche kündbar." : "Monatlich kündbar."} Die Gebühren von Stripe für Kundenzahlungen zahlst du direkt an Stripe. Es gilt der Vertrag auf ${CFG.siteUrl.replace(/^https?:\/\//, "")}${vertragFuer(aboIntervall(neu)).url}. Dein Zahlungskonto bei Stripe bleibt, wie es ist.` } },
     metadata: { studioId: s.id, typ: "abo", paket: "monatlich", gratismonat: "1", intervall: aboIntervall(neu) },
     success_url: `${CFG.siteUrl}/app.html?weiter=1#start`,
     cancel_url: `${CFG.siteUrl}/app.html#start`,
@@ -958,7 +959,7 @@ export async function gratismonatWeiterAbschliessen(s, session) {
   // Ältere Sitzungen ohne Feld = Monat; sonst die Zusage der Sondervereinbarung (v2 Monat, v3 Woche)
   const abo = session.metadata?.intervall === "woche" && gratisAboFelder(s).intervall === "woche" ? gratisAboFelder(s) : { monatNetto: CFG.monatNetto };
   s.vertrag = {
-    version: CFG.vertragVersion, akzeptiertAm: now(), name: vorher?.name || s.inhaber || "", art: "checkout-weiter", vertrag: true, avv: true, unternehmer: true, kmu: true,
+    version: vertragFuer(aboIntervall(abo)).version, akzeptiertAm: now(), name: vorher?.name || s.inhaber || "", art: "checkout-weiter", vertrag: true, avv: true, unternehmer: true, kmu: true,
     modell: "kauf", paket: "monatlich", preisNetto: null, ...abo, testTage: null, provisionProzent: null, checkoutSessionId: session.id || null,
   };
   s.paket = "monatlich"; s.zahlart = "abo"; delete s.intervall; delete s.wocheNetto; Object.assign(s, abo); s.testTage = null;

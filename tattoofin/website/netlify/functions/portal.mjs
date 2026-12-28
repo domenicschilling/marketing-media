@@ -54,7 +54,7 @@
 // Team → 403 nur_inhaber, ältere Sitzung ohne Adresse in einem Studio mit Team-Adressen → 403 neu_einloggen. GET /api/portal liefert „rolle“.
 // Mandantentrennung: Jede Abfrage nutzt ausschließlich das Studio aus dem Session-Cookie bzw. App-Token; Zahlungen werden
 // über zahlung/<studioId>/<id> gelesen, fremde IDs ergeben immer 404.
-import { CFG, aboIntervall, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse, aboGesperrt, ZUGANG_GESPERRT_TEXT, testendeGesperrt } from "./_lib/config.mjs";
+import { CFG, vertragFuer, aboIntervall, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse, aboGesperrt, ZUGANG_GESPERRT_TEXT, testendeGesperrt } from "./_lib/config.mjs";
 import { sperreOeffentlich } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, id, now, handler, isEmail, parseBetrag, clientIp, euro } from "./_lib/util.mjs";
 import { saveStudio, zahlungenVon, getZahlung, saveZahlung, abrechnungenVon, getLeistung, store, log } from "./_lib/store.mjs";
@@ -363,7 +363,8 @@ export default handler(async (req, context) => {
     if (!(a.vertrag && a.avv && a.unternehmer && a.kmu)) return fail("Bitte bestätige Vertrag, AVV, Unternehmereigenschaft und Unternehmensgröße.");
     if (name.length < 3) return fail("Bitte trage deinen Vor- und Nachnamen ein.");
     s.umstellung.zustimmung = {
-      version: CFG.vertragVersion, akzeptiertAm: now(), am: now(), name, ip: clientIp(req, context), ua: (req.headers.get("user-agent") || "").slice(0, 200),
+      // Bestandsangebot = fester Monatspreis → Monatsfassung 2026-12h
+      version: vertragFuer("monat").version, akzeptiertAm: now(), am: now(), name, ip: clientIp(req, context), ua: (req.headers.get("user-agent") || "").slice(0, 200),
       vertrag: true, avv: true, unternehmer: true, kmu: true, modell: "kauf", paket: "monatlich", preisNetto: null, monatNetto: s.umstellung.monatNetto, provisionProzent: null,
     };
     await saveStudio(s);

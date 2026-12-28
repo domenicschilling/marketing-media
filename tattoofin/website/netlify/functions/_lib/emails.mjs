@@ -1,5 +1,5 @@
 // Alle automatischen E-Mails (an Studios, Endkunden und intern). Jede Funktion liefert { subject, html, text }.
-import { CFG, provisionSatz, paketVon, aboSperrLetzterTag, sondervereinbarungText, aboIntervall, aboPreisText, aboPreisKurz, aboKuendbar, aboZahlungWort, aboPaketName, aboBrutto, neuStudio, gratisStudio } from "./config.mjs";
+import { CFG, provisionSatz, paketVon, aboSperrLetzterTag, sondervereinbarungText, aboIntervall, aboPreisText, aboPreisKurz, aboKuendbar, aboZahlungWort, aboPaketName, aboBrutto, neuStudio, gratisStudio, vertragUrlVon } from "./config.mjs";
 import { PFLICHTSATZ_HTML } from "./klarna-texte.mjs";
 // Zyklischer Import (domain.mjs importiert emails.mjs): klarnaDauerhaft wird nur beim Aufruf benutzt, nicht beim Laden
 import { klarnaDauerhaft } from "./domain.mjs";
@@ -114,7 +114,7 @@ const hallo = (s) => p(`Hey ${esc(gross(s.inhaber?.trim().split(/\s+/)[0] || s.f
 // Abo über Apple (Anmeldung in der App): nie Web-Preis, nie Link zur Web-Anmeldung, nie „Paket wechseln“ (Apple 3.1.3)
 const istAppAbo = (s) => s?.abrechnung === "apple" || s?.paket === "app";
 // Vertragstext: App-Studios bekommen die App-Fassung (?app=1: ohne Web-Preis und Stripe-Einzug), die sie akzeptiert haben
-const vertragLinks = (s) => { const q = istAppAbo(s) ? "?app=1" : ""; return `<a href="${CFG.siteUrl}${istAppAbo(s) ? "/vertrag.html" : CFG.vertragUrl}${q}">Vertrag</a> · <a href="${CFG.siteUrl}/avv.html${q}">AVV</a>`; };
+const vertragLinks = (s) => { const q = istAppAbo(s) ? "?app=1" : ""; return `<a href="${CFG.siteUrl}${istAppAbo(s) ? "/vertrag.html" : vertragUrlVon(s)}${q}">Vertrag</a> · <a href="${CFG.siteUrl}/avv.html${q}">AVV</a>`; };
 const APPLE_KUENDIGEN = "Wichtig: Dein Abo läuft über Apple. Kündige es zusätzlich in den Einstellungen deines Apple-Accounts unter Abos, sonst bucht Apple weiter ab. Erstattungen beantragst du direkt bei Apple.";
 const modellText = (s) => {
   const p = paketVon(s);

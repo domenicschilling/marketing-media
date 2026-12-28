@@ -215,9 +215,28 @@ check(w4.status === 200 && Number(li4.unit_amount) === 4193 && li4.recurring?.in
 await fetch(w4.data.url, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ pm: "card" }) });
 await wait(400);
 s4 = await getStudio(s4id);
+check(s4.vertrag.version === "2026-12h" && /\/vertrag-2026-12h\.html/.test(cs4.custom_text?.submit?.message || ""), "v2: Vertragsfassung 2026-12h (Monat) gespeichert, Kassen-Text verweist auf /vertrag-2026-12h.html", { version: s4.vertrag.version });
 check(s4.zahlart === "abo" && !("intervall" in s4) && s4.monatNetto === 4193 && s4.vertrag.art === "checkout-weiter" && !s4.vertrag.intervall, "v2 bestellt: Datensatz Monat (monatNetto 4193, kein intervall)", { intervall: s4.intervall, monatNetto: s4.monatNetto });
 const mText4 = (await import("../netlify/functions/_lib/config.mjs")).gratisStudio({ gratismonat: { sondervereinbarung: "gratismonat-v3" } });
 check(mText4.intervall === "woche" && config.gratisStudio({ gratismonat: { sondervereinbarung: "gratismonat-v2" } }).monatNetto === 4193 && config.gratisStudio({}).monatNetto === 4193, "gratisStudio: v3 → Woche, v2/ohne Angabe → Monat 4193");
+
+console.log("Einladung v3 im Rückweg (ABO_INTERVALL=monat): bleibt Woche mit Fassung 2026-12i");
+const ein5 = await admin("einladen", { art: "gratismonat", email: "v3-rueck@example.com", firma: "V3 Rueckweg", senden: false });
+const an5 = await post("/api/signup", { ...basis, email: "v3-rueck@example.com", firma: "V3 Rueckweg", einladung: ein5.data.code });
+const s5id = new URL(BASE + an5.data.url).searchParams.get("id");
+config.CFG.aboIntervall = "monat";
+const w5 = await post("/api/portal/weiter", {}, an5.cookie);
+const cs5 = Object.values((await mockState()).sessions).at(-1);
+await fetch(w5.data.url, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ pm: "card" }) });
+await wait(400);
+config.CFG.aboIntervall = "woche";
+const s5 = await getStudio(s5id);
+check(s5.intervall === "woche" && s5.vertrag.version === "2026-12i" && /tattoofin\.de\/vertrag\.html|\/vertrag\.html\./.test(cs5.custom_text?.submit?.message || "") && !/vertrag-2026-12h/.test(cs5.custom_text?.submit?.message || ""),
+  "v3 im Rückweg: Woche, Fassung 2026-12i, Kassen-Text /vertrag.html", { intervall: s5.intervall, version: s5.vertrag.version });
+const { mails: M5 } = await import("../netlify/functions/_lib/emails.mjs");
+const link = (v) => (/href="[^"]*(\/vertrag[^"?]*\.html)/.exec(M5.anmeldung({ firma: "X", paket: "monatlich", vertrag: { version: v, akzeptiertAm: "2027-01-01T10:00:00Z", name: "X" } }, { loginUrl: "x", connectUrl: "y" }).html) || [])[1];
+check(link("2026-12h") === "/vertrag-2026-12h.html" && link("2026-12i") === "/vertrag.html" && link("2026-12g") === "/vertrag.html" && link(undefined) === "/vertrag.html",
+  "Mail-Vertragslink je Fassung des Studios: 2026-12h → Archiv, 2026-12i und ältere/ohne → /vertrag.html", [link("2026-12h"), link("2026-12i"), link("2026-12g"), link(undefined)]);
 
 console.log("Kündigung im Gratismonat");
 const ein2 = await admin("einladen", { art: "gratismonat", email: "kuendiger@example.com", firma: "Kündiger", senden: false });

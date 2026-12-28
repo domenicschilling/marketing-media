@@ -17,6 +17,7 @@ Neue Verträge: 11,50 € pro Woche inkl. MwSt. (9,66 € netto + 1,84 € USt.)
 Bestand (Datensatz ohne Feld `intervall`) bleibt beim Monat mit seinem `monatNetto` (4193 / 49,90 €), auch beim Nachtragen der Karte und beim Neustart nach der Sperre.
 iPhone-App (Apple) bleibt 49,90 € im Monat.
 Gratismonat-Einladungen: Wer die Einladung mit Sondervereinbarung **v2** angenommen hat (Text „49,90 € im Monat, monatlich kündbar“), macht beim Weitermachen im **Monat** weiter (4193 netto, Zahlarten wie bisher). Nur Einladungen mit **v3** (ab dem Wochenpreis) gehen in die Woche. Gilt für Weiter-Kasse, Abschluss, Erinnerungs-Mail, Paket-Text und Gratis-Karte im Studio-Bereich.
+Vertragsfassung je tatsächlichem Abo-Intervall (`vertragFuer`): Woche → 2026-12i und /vertrag.html, Monat → 2026-12h und /vertrag-2026-12h.html (Anmeldung, Gratismonat „weiter“ inkl. Kassen-Text, Bestandsangebot). Neustart und Karte nachtragen ändern die Fassung nicht. App-Anmeldung (Apple) speichert die aktuelle Fassung, deren App-Ansicht Monat/Apple zeigt. Mail-Link: Fassung 2026-12h → Archiv, alle anderen wie vor dem Umbau /vertrag.html.
 Rückweg nur für neue Bestellungen: `ABO_INTERVALL=monat` → Kasse Monat, gespeicherte Fassung **2026-12h**, Zustimmung und Vertrags-Links auf `/vertrag-2026-12h.html`. Die Seiten (Startseite, /preis, /studios-raten, Vertrag) zeigen dann aber weiter 11,50 € pro Woche, und die Archivseite trägt den roten Archiv-Hinweis. **Vollständiger Rückweg = alter Deploy 6b2edb43** (siehe unten „Rücksprung“).
 Wochen-Abos nur mit Karte (Apple Pay / Google Pay laufen als Karte), kein SEPA: Kasse mit `payment_method_types: ["card"]` (Anmeldung, Gratismonat-Weiter, Neustart; Karte nachtragen war schon „card“). Bestand: wie bisher alles außer Klarna.
 Rechnungen im Studio-Bereich: über das Stripe-Kundenportal (`netlify/functions/portal.mjs` → `/billing_portal/sessions`, gab es schon, Studio-Bereich „Konto“).
@@ -45,9 +46,9 @@ Stand 28.12.2026 (nach der Prüfung, 2. Runde), Worktree `~/mm-tf-woche`, Branch
 
 | Suite | Ergebnis |
 |---|---|
-| `npm run test:wochenpreis` | 45 bestanden, 0 fehlgeschlagen (neu: Rückweg-Fassung 2026-12h, Kündigung ohne Stripe, Altdatensatz ohne Preis) |
+| `npm run test:wochenpreis` | 46 bestanden, 0 fehlgeschlagen (neu: Rückweg-Fassung 2026-12h, Kündigung ohne Stripe inkl. Neustart, Altdatensatz ohne Preis) |
 | `npm test` (e2e) | 413 bestanden, 0 fehlgeschlagen |
-| `npm run test:gratismonat` | 66 ok, 0 Fehler (neu: Einladung v2 bleibt beim Monat) |
+| `npm run test:gratismonat` | 69 ok, 0 Fehler (neu: Einladung v2 bleibt Monat mit Fassung 2026-12h, v3 im Rückweg bleibt Woche mit 2026-12i, Mail-Link je Fassung) |
 | `node dev/studio-wechsel.mjs` | 48 bestanden, 0 fehlgeschlagen |
 | `node dev/app-api.mjs` | 462 bestanden, 0 fehlgeschlagen |
 | `npm run test:betrieb` | 468 ok, 4 Fehler = die 4 bekannten datumsabhängigen (Druckvorlagen, Hero tv-d 390/1440, Admin „Abgebrochen“), keine neuen |

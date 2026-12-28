@@ -13,7 +13,7 @@
 // GET  /api/signup?einladung=CODE → Einladung mit Gratismonat prüfen: { gueltig, art, bisTag, sondervereinbarung } (Datum, wenn heute angenommen)
 //      Keine Studio-Daten (Firmendaten trägt das Studio selbst ein, Domenic 03.12.2026). Ungültig/benutzt → 404.
 // Alte Links: ?modell=provision → Risikofrei, ?modell=kauf → Einmalzahlung. Der Aktionscode (RATENJA) ist abgeschaltet.
-import { CFG, PAKETE, PAKET_ALIAS, paketNeuWaehlbar, PAKETE_NEU_TEXT, istApple, HAEKCHEN, ZUSTIMMUNG_KNOPF, ZUSTIMMUNG_KNOPF_EINLADUNG, gratisZeitraum, sondervereinbarungText, sondervereinbarungVersion, SONDERVEREINBARUNG_VERSION, neueAboFelder, neuStudio, stripeIntervall, aboPreisText, aboKuendbar, aboPaketName, aboIntervall, aboZahlarten } from "./_lib/config.mjs";
+import { CFG, vertragFuer, PAKETE, PAKET_ALIAS, paketNeuWaehlbar, PAKETE_NEU_TEXT, istApple, HAEKCHEN, ZUSTIMMUNG_KNOPF, ZUSTIMMUNG_KNOPF_EINLADUNG, gratisZeitraum, sondervereinbarungText, sondervereinbarungVersion, SONDERVEREINBARUNG_VERSION, neueAboFelder, neuStudio, stripeIntervall, aboPreisText, aboKuendbar, aboPaketName, aboIntervall, aboZahlarten } from "./_lib/config.mjs";
 import { json, fail, body, clean, id, now, handler, clientIp, brutto, addMonths } from "./_lib/util.mjs";
 import { studioDatenPruefen } from "./_lib/anmeldung-daten.mjs";
 import { getStudio, saveStudio, studioBy, store, log, normEmail, studiosPerEmail, AKTIV } from "./_lib/store.mjs";
@@ -131,7 +131,8 @@ export default handler(async (req, context) => {
     // Herkunft der Anmeldung (UTM aus Anzeige/Instagram), für die Auswertung der Werbung
     quelle: b.quelle && typeof b.quelle === "object" ? Object.fromEntries(["source", "medium", "campaign", "content"].map((k) => [k, clean(b.quelle[k], 60)]).filter(([, v]) => v)) : (s?.quelle || null),
     vertrag: {
-      version: CFG.vertragVersion, akzeptiertAm: now(), name: d.unterzeichner, ip: clientIp(req, context),
+      // Fassung nach dem tatsächlichen Intervall des Abos (Woche 2026-12i, Monat 2026-12h); ohne Abo (Einmalzahlung, Einladung) die aktuelle
+      version: paketId === "monatlich" ? vertragFuer(abo.intervall === "woche" ? "woche" : "monat").version : CFG.vertragVersion, akzeptiertAm: now(), name: d.unterzeichner, ip: clientIp(req, context),
       ua: (req.headers.get("user-agent") || "").slice(0, 200), vertrag: true, avv: true, unternehmer: true, kmu: true,
       modell, paket: paketId, preisNetto, monatNetto, ...(abo.intervall ? { intervall: abo.intervall, wocheNetto: abo.wocheNetto } : {}), testTage: testTage || null, provisionProzent: modell === "provision" ? CFG.provisionProzent : null,
       // Einfache Anmeldung: ein gemeinsames Häkchen für Vertrag, AVV, Unternehmer und KMU, mit Wortlaut (Nachweis)

@@ -312,6 +312,13 @@ export const aboNetto = (s, fallbackMonat = CFG.monatNetto) => (aboIntervall(s) 
 export const neuIntervall = () => CFG.aboIntervall;
 export const neuNetto = () => (CFG.aboIntervall === "woche" ? CFG.wocheNetto : CFG.monatNetto);
 export const neueAboFelder = () => (CFG.aboIntervall === "woche" ? { intervall: "woche", wocheNetto: CFG.wocheNetto, monatNetto: null } : { monatNetto: CFG.monatNetto });
+// Vertragsfassung je tatsächlichem Abo-Intervall (Prüfung 28.12.2026): Woche → 2026-12i (/vertrag.html), Monat → 2026-12h (/vertrag-2026-12h.html).
+// Gilt für jede neue Bestellung mit Abo (Anmeldung, Gratismonat „weiter“, Bestandsangebot), unabhängig vom globalen Schalter ABO_INTERVALL.
+export const VERTRAG_WOCHE = { version: "2026-12i", url: "/vertrag.html" };
+export const VERTRAG_MONAT = { version: "2026-12h", url: "/vertrag-2026-12h.html" };
+export const vertragFuer = (intervall) => (intervall === "woche" ? VERTRAG_WOCHE : VERTRAG_MONAT);
+// Link zur Fassung, die ein Studio abgeschlossen hat: 2026-12h → Archiv, alles andere wie vor dem Umbau /vertrag.html
+export const vertragUrlVon = (s) => (s?.vertrag?.version === VERTRAG_MONAT.version ? VERTRAG_MONAT.url : "/vertrag.html");
 export const stripeIntervall = (intervall) => (intervall === "woche" ? "week" : "month");
 // Zahlarten der Stripe-Kasse fürs Abo (Zentrale 28.12.2026): Wochen-Abos NUR Karte (Apple Pay / Google Pay laufen als Karte), kein SEPA,
 // weil eine SEPA-Lastschrift erst Tage später scheitern kann und die Woche dann schon vorbei ist. Bestand (Monat) unverändert: alles außer Klarna.
