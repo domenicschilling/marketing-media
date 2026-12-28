@@ -1,0 +1,71 @@
+OK   umzug-1: 100 %, brutto 1808.8 | 1. Zeile 3142 ms, fertig 4027 ms
+OK   h-mann-stunden: 100 %, brutto 1082.9 | 1. Zeile 2939 ms, fertig 3870 ms
+OK   z-f1-zwei-mann-tag: 100 %, brutto 1104.32 | 1. Zeile 2371 ms, fertig 2546 ms
+OK   z-drei-gesellen: 100 %, brutto 3427.2 | 1. Zeile 2236 ms, fertig 2754 ms
+OK   z-halber-tag: 100 %, brutto 276.08 | 1. Zeile 2296 ms, fertig 2508 ms
+FEHL z-je-stunden: 70 %, brutto 214.2 | 1. Zeile 2204 ms, fertig 2867 ms | möbel|trag|umzug|mann Menge 8: 4; Netto 360: 180; Brutto 428.4: 214.2 (Steuer 34.20)
+FEHL z-manntage: 70 %, brutto 2760.8 | 1. Zeile 2342 ms, fertig 2839 ms | trockenbau|wand Menge 40: 5; trockenbau|wand Preis 58: 464; trockenbau|wand Einheit Std.: Tag
+OK   z-anderthalb: 100 %, brutto 1485.12 | 1. Zeile 2150 ms, fertig 3046 ms
+FEHL z-monteure-material: 62 %, brutto 1428 | 1. Zeile 2409 ms, fertig 3456 ms | Rückfragen: Wie viele Stunden arbeitet ein Monteur pro Tag? | heizung|einbau|montage Menge 96: 12; heizung|einbau|montage Preis 72: 0; heizung|einbau|montage Einheit Std.: Tag; Netto 8112: 1200; Brutto 9653.28: 1428 (Steuer 228.00)
+OK   z-preis-gesagt: 100 %, brutto 1047.2 | 1. Zeile 2060 ms, fertig 2455 ms
+FEHL z-stufen: 17 %, brutto 0 | 1. Zeile 1862 ms, fertig 2762 ms | Rückfragen: Wie viele Stunden entsprechen einem Arbeitstag beim Geselle und beim Meister? | Zeile fehlt: gesell; Menge/Preis nicht prüfbar: gesell; Zeile fehlt: meister; Menge/Preis nicht prüfbar: meister; 2 Zeile(n) zu viel: Dach ausbessern, Dach ausbessern; Netto 1332: 0; Brutto 1585.08: 0 (Steuer 0.00)
+OK   z-umzug-transporter: 100 %, brutto 1142.4 | 1. Zeile 2121 ms, fertig 3026 ms
+OK   z-zwei-tage: 100 %, brutto 2208.64 | 1. Zeile 2230 ms, fertig 3048 ms
+OK   z-tagessatz: 100 %, brutto 2998.8 | 1. Zeile 2598 ms, fertig 2767 ms
+FEHL z-eine-person: 60 %, brutto 38.08 | 1. Zeile 2155 ms, fertig 2678 ms | Rückfragen: Wie viele Stunden umfasst ein Tag Fensterreinigung, bzw. welcher Preis soll für einen Tag gelten? | fenster Menge 8: 1; fenster Einheit Std.: Tag; Netto 256: 32; Brutto 304.64: 38.08 (Steuer 6.08)
+OK   z-elektro-kabel: 100 %, brutto 1373.26 | 1. Zeile 1794 ms, fertig 2251 ms
+OK   z-insgesamt: 100 %, brutto 828.24 | 1. Zeile 2320 ms, fertig 2978 ms
+FEHL z-ein-mann-stunden: HTTP 429 zu-viele
+FEHL u-f2-gelaender: HTTP 429 zu-viele
+FEHL u-laufende-meter: HTTP 429 zu-viele
+FEHL u-kubik: HTTP 429 zu-viele
+FEHL u-rinne: HTTP 429 zu-viele
+FEHL u-zaun-tore: HTTP 429 zu-viele
+FEHL u-teppich: HTTP 429 zu-viele
+FEHL u-bohrung-schlitz: HTTP 429 zu-viele
+FEHL u-schutt: HTTP 429 zu-viele
+FEHL u-rasenkante: HTTP 429 zu-viele
+FEHL w-f3-wann: HTTP 429 zu-viele
+FEHL w-wende: HTTP 429 zu-viele
+FEHL w-fliessen: HTTP 429 zu-viele
+FEHL w-frage-bleibt: HTTP 429 zu-viele
+FEHL w-die-wann: HTTP 429 zu-viele
+FEHL w-wann-fliesen: HTTP 429 zu-viele
+FEHL w-wann-und-decke: HTTP 429 zu-viele
+FEHL r1-mulde-komma: HTTP 429 zu-viele
+FEHL r1-geruest-maler: HTTP 429 zu-viele
+FEHL r1-elektriker-davor: HTTP 429 zu-viele
+FEHL r1-stundenpreis-und: HTTP 429 zu-viele
+FEHL r1-woche: HTTP 429 zu-viele
+FEHL r1-hecke-davor: HTTP 429 zu-viele
+FEHL r1-frage-nomen: HTTP 429 zu-viele
+FEHL r2-je-kueche: HTTP 429 zu-viele
+FEHL r2-traeger: HTTP 429 zu-viele
+FEHL r2-und-kraefte: HTTP 429 zu-viele
+FEHL r2-a-neun-stunden: HTTP 429 zu-viele
+FEHL r2-tagessatz-pro-mann: HTTP 429 zu-viele
+FEHL r2-stundensatz-gesagt: HTTP 429 zu-viele
+FEHL r2-insgesamt: HTTP 429 zu-viele
+FEHL r2-komma-fuenf: HTTP 429 zu-viele
+OK   r2-heizkoerper-stueck: 100 %, brutto 892.5 | 1. Zeile 2032 ms, fertig 2209 ms
+FEHL r2-stundenpreis-kein-tagessatz: HTTP 429 zu-viele
+FEHL r2-frag-die-wann: HTTP 429 zu-viele
+FEHL pz-befund-pausen: HTTP 429 zu-viele
+FEHL pz-absaetze: HTTP 429 zu-viele
+FEHL pz-dialekt: HTTP 429 zu-viele
+FEHL pz-masse: HTTP 429 zu-viele
+FEHL pz-wort-doppelt: HTTP 429 zu-viele
+FEHL pz-korrektur-pause: HTTP 429 zu-viele
+FEHL pz-lang-dach: HTTP 429 zu-viele
+FEHL pz-apple-ziffern: HTTP 429 zu-viele
+FEHL pz-kurze-abschnitte: HTTP 429 zu-viele
+FEHL pz-km-montage: HTTP 429 zu-viele
+
+Prüfstand (1): 1/1 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 3.1 s, 90 % 3.1 s | fertig Median 4.0 s, 90 % 4.0 s
+Eigene schwere Fälle (1): 1/1 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 2.9 s, 90 % 2.9 s | fertig Median 3.9 s, 90 % 3.9 s
+Arbeitszeit, Einheiten, Hörfehler (50): 11/50 voll richtig, Punkte 85.7 %, Fehler 34 | erste Zeile Median 2.2 s, 90 % 2.4 s | fertig Median 2.8 s, 90 % 3.0 s
+  F1 Personen × Zeit (16): 10/16 voll richtig, Punkte 84.8 %, Fehler 1 | erste Zeile Median 2.2 s, 90 % 2.4 s | fertig Median 2.8 s, 90 % 3.0 s
+  F2 Einheiten (9): 0/9 voll richtig, Punkte 0.0 %, Fehler 9
+  F3 Hörfehler (7): 0/7 voll richtig, Punkte 0.0 %, Fehler 7
+Modell: claude-haiku-5-5
+exit 0

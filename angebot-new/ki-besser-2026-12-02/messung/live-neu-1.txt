@@ -1,0 +1,15 @@
+OK   n-halber-tag-zwei: 100 %, brutto 590.24 | 1. Zeile 7880 ms, fertig 8795 ms
+FEHL n-woche-ein-maler: 50 %, brutto 0 | 1. Zeile 2948 ms, fertig 3677 ms | Rückfragen: Welcher Preis soll für eine Woche Treppenhaus-Streichen angesetzt werden? | treppenhaus|streich Menge 40: 1; treppenhaus|streich Preis 58: 0; treppenhaus|streich Einheit Std.: Woche; Netto 2320: 0; Brutto 2760.8: 0 (Steuer 0.00)
+OK   n-je-zimmer: 100 %, brutto 1656.48 | 1. Zeile 3594 ms, fertig 3701 ms
+OK   n-tagessatz-drei: 100 %, brutto 3712.8 | 1. Zeile 3286 ms, fertig 3440 ms
+OK   n-tag-neun-std: 100 %, brutto 3341.52 | 1. Zeile 3393 ms, fertig 3805 ms
+OK   n-insgesamt-leute: 100 %, brutto 228.48 | 1. Zeile 3186 ms, fertig 3366 ms
+FEHL n-ohne-kraft: 70 %, brutto 1713.6 | 1. Zeile 3042 ms, fertig 3888 ms | bad|flies Menge 24: 3; bad|flies Preis 60: 480; bad|flies Einheit Std.: Tag
+FEHL n-laminat-und-zeit: 64 %, brutto 642.6 | 1. Zeile 2529 ms, fertig 3295 ms | Rückfragen: Zu welchem Tagessatz soll der Altbelag entfernt werden (zwei Mann, ein Tag)? | altbelag Menge 16: 1; altbelag Preis 62: 0; altbelag Einheit Std.: Tag; Netto 1532: 540; Brutto 1823.08: 642.6 (Steuer 102.60)
+OK   n-anderthalb-std: 100 %, brutto 121.38 | 1. Zeile 3208 ms, fertig 3399 ms
+OK   n-je-drei-preis: 100 %, brutto 464.1 | 1. Zeile 3205 ms, fertig 3357 ms
+OK   n-meister-gesellen: 100 %, brutto 1585.08 | 1. Zeile 2987 ms, fertig 3574 ms
+FEHL n-container-tage: 64 %, brutto 267.75 | 1. Zeile 2838 ms, fertig 3826 ms | Rückfragen: Wie viele Stunden pro Tag arbeiten die drei Mann? | garten|räum Menge 48: 2; garten|räum Preis 52: 0; garten|räum Einheit Std.: Tag; Netto 2721: 225; Brutto 3237.99: 267.75 (Steuer 42.75)
+
+Betrag: richtig 9, sichtbar offen 3, STILL FALSCH 0 | Fälle mit Rückfrage: 3
+Modell: claude-haiku-5-5

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Tattoofin · GTA-Kampagne Testwoche · Anzeigenbilder</title>
+<!-- 5 Anzeigenbilder im Spiel-Look (24.11.2026). Aufruf: creative.html?c=1..5&f=feed|story
+     feed = 1080×1350 (4:5), story = 1080×1920 (9:16, oben 250 / unten 350 px frei).
+     Eigene Figuren (Marco, Kunde), eigene Spiel-Anzeigen, KEIN GTA-Logo, keine Originalschrift. -->
+<style>
+@font-face { font-family: "Schibsted"; font-weight: 400 900; src: url(../../../../spots/_ds-start/assets/schibsted-grotesk-var.woff2) format("woff2"); }
+@font-face { font-family: "Luckiest Guy"; src: url(../../../../spots/tfin-gta-folgen/assets/LuckiestGuy.woff2) format("woff2"); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --gelb: #f2c14e; --gruen: #b6f5a4; --rot: #ff4a3d; --marke: #fbb316; --nacht: #0c0e16; }
+html, body { background: #000; }
+#b { position: relative; width: 1080px; height: 1350px; overflow: hidden; font-family: "Schibsted"; color: #fff; background: #000; }
+#b.story { height: 1920px; }
+.bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
+.s { text-shadow: 0 2px 3px rgba(0,0,0,.95), 0 0 4px #000, 0 0 14px rgba(0,0,0,.55); }
+.stroke { -webkit-text-stroke: 9px #101418; paint-order: stroke fill; }
+.abs { position: absolute; }
+/* Spiel-Anzeigen */
+.auftrag { left: 56px; top: 54px; }
+.story .auftrag { top: 270px; }
+.auftrag small { display: block; font: 800 30px/1 "Schibsted"; color: var(--gelb); letter-spacing: .06em; }
+.auftrag b { display: block; margin-top: 8px; font: 800 46px/1.08 "Schibsted"; }
+.kasse { right: 56px; top: 46px; text-align: right; font: 800 84px/1 "Schibsted"; color: var(--gruen); }
+.story .kasse { top: 262px; }
+.kasse small { display: block; font: 700 28px/1.3 "Schibsted"; color: #fff; }
+.kasse.null { color: #fff; }
+.cap { left: 60px; right: 60px; text-align: center; font: 700 50px/1.22 "Schibsted"; }
+.cap b { color: var(--gelb); }
+.gross { left: 0; right: 0; text-align: center; font: italic 900 118px/.98 "Schibsted"; letter-spacing: -.015em; }
+.gross small { display: block; margin-top: 20px; font: 800 44px/1.2 "Schibsted"; font-style: normal; -webkit-text-stroke: 6px #101418; color: #fff; letter-spacing: 0; }
+.rot { color: var(--rot); } .gelb { color: var(--gelb); } .gruen { color: var(--gruen); }
+kbd { display: inline-block; min-width: 58px; text-align: center; font: 800 36px/1 "Schibsted"; background: #fff; color: #111; border-radius: 8px; padding: 10px 14px; box-shadow: 0 4px 0 rgba(0,0,0,.55); }
+/* Marken-Feld unten: sagt, wer wir sind und was man tun soll */
+.feld { left: 0; right: 0; bottom: 0; padding: 150px 56px 34px; background: linear-gradient(180deg, rgba(12,14,22,0) 0, rgba(12,14,22,.9) 118px, rgba(12,14,22,.97) 100%); }
+.story .feld { bottom: 0; padding-bottom: 372px; }
+.wer { display: flex; align-items: baseline; gap: 20px; }
+.wer .logo { font: 400 62px/1 "Luckiest Guy"; color: var(--marke); letter-spacing: .01em; }
+.wer .was { font: 700 30px/1.1 "Schibsted"; color: #e9ecf3; }
+.satz { margin-top: 12px; font: 900 56px/1.04 "Schibsted"; letter-spacing: -.02em; }
+.satz em { font-style: normal; color: var(--marke); }
+.zeile { margin-top: 20px; display: flex; align-items: center; gap: 22px; }
+.knopf { font: 900 38px/1 "Schibsted"; background: var(--marke); color: #14100a; padding: 20px 28px; border-radius: 12px; white-space: nowrap; }
+.url { font: 800 34px/1 "Schibsted"; color: #fff; }
+.fn { margin-top: 16px; font: 500 21px/1.32 "Schibsted"; color: #cfd4de; }
+.bsp { font: 600 22px/1 "Schibsted"; color: #fff; opacity: .9; }
+/* 2 · Auswahl */
+.wahl { left: 56px; right: 56px; display: grid; gap: 18px; }
+.opt { display: flex; align-items: center; gap: 22px; padding: 20px 24px; border-radius: 16px; background: rgba(14,16,24,.86); border: 3px solid rgba(255,255,255,.28); }
+.opt .t { flex: 1; font: 700 40px/1.15 "Schibsted"; }
+.opt .f { text-align: right; font: 800 34px/1.1 "Schibsted"; white-space: nowrap; }
+.opt.gut { border-color: var(--gelb); background: rgba(26,22,8,.92); box-shadow: 0 0 0 6px rgba(242,193,78,.22); }
+.opt.gut kbd { background: var(--gelb); }
+/* 3 · Ohne / Mit */
+.halb { left: 0; width: 100%; overflow: hidden; }
+.halb img { position: absolute; left: 0; width: 100%; }
+.etikett { left: 56px; font: 900 40px/1 "Schibsted"; padding: 14px 20px; border-radius: 10px; letter-spacing: .02em; }
+.linie { left: 0; right: 0; height: 10px; background: var(--gelb); box-shadow: 0 0 24px rgba(242,193,78,.7); }
+/* 4 · Belohnung, 5 · Schritte */
+.liste { left: 56px; right: 56px; display: grid; gap: 14px; }
+.liste { justify-items: start; } .liste div { background: rgba(12,14,22,.74); border-radius: 12px; padding: 10px 18px; text-shadow: none; display: flex; align-items: center; gap: 18px; font: 800 44px/1.1 "Schibsted"; }
+.liste i { font-style: normal; color: var(--gruen); font-size: 48px; }
+.schritte { left: 56px; right: 56px; display: grid; gap: 16px; }
+.schritte { justify-items: start; gap: 12px; } .schritte div { display: flex; align-items: center; gap: 20px; font: 800 40px/1.1 "Schibsted"; background: rgba(12,14,22,.86); border-radius: 14px; padding: 10px 22px 10px 12px; }
+.schritte .ok kbd { background: var(--gruen); }
+.neu { left: 56px; }
+.handy { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #14161c; text-align: center; transform-origin: 50% 50%; }
+.handy small { font: 800 15px/1 "Schibsted"; color: #6a7080; letter-spacing: .04em; text-transform: uppercase; }
+.handy b { font: 900 40px/1 "Schibsted"; letter-spacing: -.02em; }
+.handy span { font: 600 16px/1 "Schibsted"; color: #444a58; }
+.handy i { margin-top: 12px; font: 800 16px/1 "Schibsted"; font-style: normal; background: #14161c; color: #fff; padding: 12px 10px; border-radius: 12px; white-space: nowrap; }
+.handy u { text-decoration: none; font: 600 13px/1 "Schibsted"; color: #6a7080; }
+.neu small { display: block; font: 800 34px/1 "Schibsted"; color: var(--gelb); letter-spacing: .08em; }
+.neu b { display: block; margin-top: 10px; font: italic 900 104px/.96 "Schibsted"; letter-spacing: -.02em; }
+.neu span { display: block; margin-top: 16px; font: 800 40px/1.15 "Schibsted"; }
+.liste.klein div { font-size: 39px; }
+.karte { left: 56px; width: 380px; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 30px 24px 26px; background: #fdfaed; color: #14161c; border-radius: 26px; text-align: center; box-shadow: 0 18px 40px rgba(0,0,0,.55); transform: rotate(-3deg); }
+.karte small { font: 800 20px/1 "Schibsted"; color: #6a7080; letter-spacing: .05em; text-transform: uppercase; }
+.karte b { font: 900 76px/1 "Schibsted"; letter-spacing: -.02em; }
+.karte span { font: 600 24px/1 "Schibsted"; color: #444a58; }
+.karte i { margin-top: 8px; width: 100%; font: 800 30px/1 "Schibsted"; font-style: normal; background: #14161c; color: #fff; padding: 20px 10px; border-radius: 16px; }
+.karte u { text-decoration: none; font: 600 22px/1 "Schibsted"; color: #6a7080; }
+</style></head><body>
+<div id="b"></div>
+<script>
+const q = new URLSearchParams(location.search), c = +(q.get("c") || 1), story = q.get("f") === "story";
+const b = document.getElementById("b"); if (story) b.classList.add("story");
+const Y = (feed, st) => `top:${story ? st : feed}px`;       // senkrechte Lage je Format
+const FN = "*Raten über Klarna, nach deren Bonitätsprüfung. Vertragspartner der Raten ist Klarna, nicht Tattoofin. Achtung! Kreditaufnahme kostet Geld.";
+const feld = (satz) => `<div class="abs feld">
+  <div class="wer"><span class="logo">Tattoofin</span><span class="was">Die Zahlungs-App für Tattoo-Studios</span></div>
+  <div class="satz">${satz}</div>
+  <div class="zeile"><span class="knopf">7 Tage kostenlos testen</span><span class="url">tattoofin.de</span></div>
+  <div class="fn">${FN}</div></div>`;
+const hud = (ziel, kasse, nul) => `<div class="abs auftrag s"><small>AUFTRAG</small><b>${ziel}</b></div>
+  <div class="abs kasse s ${nul ? "null" : ""}">${kasse}<small>Kasse · Beispiel</small></div>`;
+const N = "neu/", F = story ? "9x16" : "4x5";
+const voll = (name, stil = "") => `<img class="bg" src="${N}${name}-${F}.jpg" style="${stil}">`;
+const M = {
+  // 1 · Verlust: Der Kunde geht, die Skizze bleibt liegen
+  1: () => `${voll("1-weg", "filter:grayscale(.92) brightness(.6) contrast(1.12)")}
+    ${hud("Rücken-Projekt verloren", "0 €", 1)}
+    <div class="abs gross rot stroke" style="${Y(500, 750)};font-size:104px">AUFTRAG<br>FEHLGESCHLAGEN<small>Er wollte in Raten zahlen.<br>Du hattest nur: „bar oder Überweisung“.</small></div>
+    ${feld("Nächstes Mal zahlt er in <em>Raten*</em>.<br>Du schickst nur einen Link.")}`,
+  // 2 · Die Frage + zwei Antworten (Spiel-Auswahl)
+  2: () => `${voll("2-frage")}
+    <div class="abs kasse s null">0 €<small>Kasse · Beispiel</small></div>
+    <div class="abs cap s" style="${Y(54, 272)};font-size:${story ? 60 : 62}px;text-align:left;right:auto;left:56px"><b>Kunde:</b><br>Kann man auch<br>in Raten zahlen?</div>
+    <div class="abs wahl" style="${Y(636, 890)}">
+      <div class="opt"><kbd>A</kbd><span class="t">„Nee. Nur bar oder Überweisung.“</span><span class="f rot">Kunde weg<br>0 €</span></div>
+      <div class="opt gut"><kbd>B</kbd><span class="t">„Klar. Ich schick dir einen Link.“</span><span class="f gruen">Auftrag<br>+2.400 €</span></div>
+    </div>
+    ${feld("Antwort B: <em>Raten*</em> mit Tattoofin.", 1)}`,
+  // 3 · Ohne / Mit: leeres Studio gegen volles Studio
+  3: () => { const h = story ? 720 : 470, o = story ? 250 : 0;
+    return `<div class="abs halb" style="top:0;height:${h}px"><img src="${N}3-ohne-3x2.jpg" style="top:${story ? 0 : -190}px;filter:grayscale(1) brightness(.62) contrast(1.1)"></div>
+    <div class="abs halb" style="top:${h}px;height:${(story ? 1920 : 1350) - h}px"><img src="${N}3-mit-4x3.jpg" style="top:${story ? -70 : -110}px"></div>
+    <div class="abs linie" style="top:${h - 5}px"></div>
+    <div class="abs etikett" style="top:${o + 40}px;background:#fff;color:#111">OHNE RATEN</div>
+    <div class="abs gross rot stroke" style="top:${o + 130}px;font-size:96px;text-align:left;left:56px">KUNDE<br>WEG.<small style="font-size:36px">„Ich meld mich, wenn<br>ich’s zusammen hab.“</small></div>
+    <div class="abs kasse s null" style="top:${o + 30}px">0 €<small>Kasse · Beispiel</small></div>
+    <div class="abs etikett" style="top:${h + 34}px;background:var(--marke);color:#14100a">MIT TATTOOFIN</div>
+    <div class="abs gross gelb stroke" style="top:${h + 124}px;font-size:${story ? 84 : 88}px;text-align:left;left:56px">AUFTRAG<br>ERLEDIGT.</div>
+    <div class="abs kasse s" style="top:${h + 24}px">+2.400 €<small>Kasse · Beispiel</small></div>
+    ${feld("Gleicher Kunde, gleiche Frage.<br>Mit <em>Raten*</em> bleibt er.")}`; },
+  // 4 · Belohnung: Faust-Gruß, fertiger Drache
+  4: () => `${voll("4-erledigt")}
+    ${hud("Rücken-Projekt<br>kassiert ✓", "+2.400 €")}
+    <div class="abs gross gelb stroke" style="${Y(615, 850)};font-size:112px">AUFTRAG<br>ERLEDIGT</div>
+    ${feld("Dein Kunde zahlt in <em>Raten*</em>.<br>Dein Geld kommt auf einmal.")}`,
+  // 5 · Neuer Auftrag: Testwoche. Marco zeigt den Zahlungslink, 3 Schritte erklären Tattoofin
+  5: () => `${voll("5-marco")}
+    <div class="abs handy" style="${story ? "left:782px;top:486px;width:164px;height:400px;transform:rotate(13.7deg)" : "left:805px;top:337px;width:164px;height:406px;transform:rotate(16deg)"}">
+      <small>Zahlungslink</small><b>2.400 €</b><span>Rücken-Projekt</span><i>In Raten* zahlen</i><u>Karte · Apple Pay</u></div>
+    <div class="abs neu s" style="${Y(50, 270)}"><small>NEUER AUFTRAG FÜR DEIN STUDIO</small><b class="stroke gelb" style="font-size:${story ? 84 : 92}px">${story ? "Raten*<br>für deine<br>Kunden" : "Raten* für<br>deine Kunden"}</b></div>
+    <div class="abs schritte" style="${Y(500, 730)}">
+      <div><kbd>1</kbd>Betrag eintippen</div>
+      <div><kbd>2</kbd>Link per WhatsApp</div>
+      <div><kbd>3</kbd>Kunde zahlt in Raten*</div>
+      <div class="ok"><kbd>✓</kbd>Dein Geld auf einmal</div>
+    </div>
+    ${feld("Einsatz: <em>0 €</em>. 7 Tage testen,<br>dann 49,90 € im Monat.")}`,
+  // 6 · Nebenmission Einwand: „Raten? Dann wart ich ewig auf mein Geld.“ (wie Folge 3, Aussagen wie tattoofin.de/studios-raten)
+  6: () => `${voll("6-einwand")}
+    <div class="abs auftrag s"><small>NEBENMISSION</small><b>Einwand knacken</b></div>
+    <div class="abs cap s" style="${Y(190, 410)};font-size:54px"><b>Marco:</b> „Raten? Dann wart ich<br>ewig auf mein Geld.“</div>
+    <div class="abs liste klein" style="${Y(590, 820)}">
+      <div><i>✓</i>Kunde zahlt in Raten* über Klarna</div>
+      <div><i>✓</i>Du bekommst den Betrag in einer Summe</div>
+      <div><i>✓</i>Ratenvertrag: Kunde und Klarna</div>
+    </div>
+    ${feld("Er zahlt in <em>Raten*</em>.<br>Du bekommst alles in einer Summe.")}`,
+  // 7 · Kunden-Sicht: so sieht der Kunde den Zahlungslink (gleiche Angaben wie Bild 5)
+  7: () => `${voll("7-kunde")}
+    <div class="abs neu s" style="${Y(54, 270)}"><small>DEIN KUNDE SIEHT:</small><b class="stroke" style="font-size:${story ? 88 : 92}px">2.400 €?<br>Klar,<br><span class="gelb" style="font:inherit;margin:0">in Raten*.</span></b></div>
+    <div class="abs karte" style="${Y(450, 690)}"><small>Tattoofin · Zahlungslink</small><b>2.400 €</b><span>Rücken-Projekt · Beispiel</span><i>In Raten* zahlen</i><u>oder Karte · Apple Pay</u></div>
+    ${feld("Du schickst nur den Link.<br>Er wählt <em>Raten*</em> am Handy.")}`,
+};
+b.innerHTML = M[c]();
+</script></body></html>

@@ -1,0 +1,83 @@
+OK   umzug-1: 100 %, brutto 1808.8 | 1. Zeile 8215 ms, fertig 9433 ms
+OK   h-mann-stunden: 100 %, brutto 1082.9 | 1. Zeile 7650 ms, fertig 8777 ms
+OK   z-f1-zwei-mann-tag: 100 %, brutto 1104.32 | 1. Zeile 3879 ms, fertig 4168 ms
+OK   z-drei-gesellen: 100 %, brutto 3427.2 | 1. Zeile 3964 ms, fertig 4552 ms
+OK   z-halber-tag: 100 %, brutto 276.08 | 1. Zeile 3731 ms, fertig 3747 ms
+OK   z-je-stunden: 100 %, brutto 428.4 | 1. Zeile 3660 ms, fertig 4279 ms
+OK   z-manntage: 100 %, brutto 2760.8 | 1. Zeile 3642 ms, fertig 3967 ms
+OK   z-anderthalb: 100 %, brutto 1485.12 | 1. Zeile 3695 ms, fertig 4238 ms
+OK   z-monteure-material: 100 %, brutto 9653.28 | 1. Zeile 3381 ms, fertig 4394 ms
+OK   z-preis-gesagt: 100 %, brutto 1047.2 | 1. Zeile 3801 ms, fertig 4090 ms
+OK   z-stufen: 100 %, brutto 1585.08 | 1. Zeile 3650 ms, fertig 4504 ms
+OK   z-umzug-transporter: 100 %, brutto 1142.4 | 1. Zeile 3689 ms, fertig 4657 ms
+OK   z-zwei-tage: 100 %, brutto 2208.64 | 1. Zeile 3779 ms, fertig 4703 ms
+OK   z-tagessatz: 100 %, brutto 2998.8 | 1. Zeile 4175 ms, fertig 4396 ms
+OK   z-eine-person: 100 %, brutto 304.64 | 1. Zeile 3635 ms, fertig 3635 ms
+OK   z-elektro-kabel: 100 %, brutto 1373.26 | 1. Zeile 3449 ms, fertig 4400 ms
+OK   z-insgesamt: 100 %, brutto 828.24 | 1. Zeile 3228 ms, fertig 3229 ms
+OK   z-ein-mann-stunden: 100 %, brutto 495.04 | 1. Zeile 3407 ms, fertig 3745 ms
+OK   u-f2-gelaender: 100 %, brutto 366.52 | 1. Zeile 3404 ms, fertig 3852 ms
+OK   u-laufende-meter: 100 %, brutto 299.88 | 1. Zeile 3577 ms, fertig 3885 ms
+OK   u-kubik: 100 %, brutto 1570.8 | 1. Zeile 3102 ms, fertig 3676 ms
+OK   u-rinne: 100 %, brutto 1144.78 | 1. Zeile 3568 ms, fertig 4313 ms
+OK   u-zaun-tore: 100 %, brutto 359.98 | 1. Zeile 2886 ms, fertig 3808 ms
+OK   u-teppich: 100 %, brutto 706.86 | 1. Zeile 5093 ms, fertig 5093 ms
+OK   u-bohrung-schlitz: 100 %, brutto 749.7 | 1. Zeile 2946 ms, fertig 3765 ms
+OK   u-schutt: 100 %, brutto 541.45 | 1. Zeile 4746 ms, fertig 4747 ms
+OK   u-rasenkante: 100 %, brutto 600.95 | 1. Zeile 2850 ms, fertig 3611 ms
+OK   w-f3-wann: 100 %, brutto 285.6 | 1. Zeile 3457 ms, fertig 3732 ms
+OK   w-wende: 100 %, brutto 666.4 | 1. Zeile 3253 ms, fertig 3457 ms
+OK   w-fliessen: 100 %, brutto 785.4 | 1. Zeile 3473 ms, fertig 3473 ms
+OK   w-frage-bleibt: 100 %, brutto 261.8 | 1. Zeile 4174 ms, fertig 4174 ms
+OK   w-die-wann: 100 %, brutto 299.88 | 1. Zeile 3214 ms, fertig 3231 ms
+OK   w-wann-fliesen: 100 %, brutto 590.24 | 1. Zeile 3931 ms, fertig 4217 ms
+OK   w-wann-und-decke: 100 %, brutto 803.25 | 1. Zeile 3677 ms, fertig 4479 ms
+OK   r1-mulde-komma: 100 %, brutto 837.76 | 1. Zeile 3353 ms, fertig 4272 ms
+OK   r1-geruest-maler: 100 %, brutto 6840.12 | 1. Zeile 3018 ms, fertig 4316 ms
+OK   r1-elektriker-davor: 100 %, brutto 1051.96 | 1. Zeile 3361 ms, fertig 4003 ms
+OK   r1-stundenpreis-und: 100 %, brutto 3541.44 | 1. Zeile 3761 ms, fertig 4170 ms
+OK   r1-woche: 100 %, brutto 5521.6 | 1. Zeile 3474 ms, fertig 4516 ms
+OK   r1-hecke-davor: 100 %, brutto 247.52 | 1. Zeile 3684 ms, fertig 3989 ms
+OK   r1-frage-nomen: 100 %, brutto 261.8 | 1. Zeile 3476 ms, fertig 3717 ms
+OK   r2-je-kueche: 100 %, brutto 1770.72 | 1. Zeile 3159 ms, fertig 3801 ms
+OK   r2-traeger: 100 %, brutto 295.12 | 1. Zeile 3354 ms, fertig 3969 ms
+FEHL r2-und-kraefte: 80 %, brutto 971.04 | 1. Zeile 3745 ms, fertig 5072 ms | leitung Menge 12: 6; 1 Zeile(n) zu viel: Helfer: Leitungen verlegen
+OK   r2-a-neun-stunden: 100 %, brutto 3341.52 | 1. Zeile 3121 ms, fertig 3133 ms
+OK   r2-tagessatz-pro-mann: 100 %, brutto 904.4 | 1. Zeile 3865 ms, fertig 4171 ms
+OK   r2-stundensatz-gesagt: 100 %, brutto 2951.2 | 1. Zeile 3729 ms, fertig 4191 ms
+OK   r2-insgesamt: 100 %, brutto 773.5 | 1. Zeile 3651 ms, fertig 3970 ms
+OK   r2-komma-fuenf: 100 %, brutto 214.2 | 1. Zeile 3190 ms, fertig 3190 ms
+OK   r2-heizkoerper-stueck: 100 %, brutto 892.5 | 1. Zeile 3624 ms, fertig 3911 ms
+OK   r2-stundenpreis-kein-tagessatz: 100 %, brutto 1180.48 | 1. Zeile 5630 ms, fertig 5919 ms
+OK   r2-frag-die-wann: 100 %, brutto 261.8 | 1. Zeile 3461 ms, fertig 3463 ms
+OK   pz-befund-pausen: 100 %, brutto 2714.39 | 1. Zeile 3951 ms, fertig 6415 ms
+OK   pz-absaetze: 100 %, brutto 2474.01 | 1. Zeile 3613 ms, fertig 7288 ms
+OK   pz-dialekt: 100 %, brutto 571.2 | 1. Zeile 3235 ms, fertig 4668 ms
+OK   pz-masse: 100 %, brutto 313.21 | 1. Zeile 3200 ms, fertig 4225 ms
+OK   pz-wort-doppelt: 100 %, brutto 1093.61 | 1. Zeile 3082 ms, fertig 4564 ms
+OK   pz-korrektur-pause: 100 %, brutto 2865.52 | 1. Zeile 3554 ms, fertig 5288 ms
+OK   pz-lang-dach: 100 %, brutto 12055.89 | 1. Zeile 4664 ms, fertig 8676 ms
+OK   pz-apple-ziffern: 100 %, brutto 1106.7 | 1. Zeile 3346 ms, fertig 4809 ms
+OK   pz-kurze-abschnitte: 100 %, brutto 571.2 | 1. Zeile 3434 ms, fertig 3436 ms
+OK   pz-km-montage: 100 %, brutto 3680.43 | 1. Zeile 3183 ms, fertig 4930 ms
+OK   n-halber-tag-zwei: 100 %, brutto 590.24 | 1. Zeile 3138 ms, fertig 3468 ms
+OK   n-woche-ein-maler: 100 %, brutto 2760.8 | 1. Zeile 3358 ms, fertig 3683 ms
+OK   n-je-zimmer: 100 %, brutto 1656.48 | 1. Zeile 4035 ms, fertig 4379 ms
+OK   n-tagessatz-drei: 100 %, brutto 3712.8 | 1. Zeile 3792 ms, fertig 3793 ms
+OK   n-tag-neun-std: 100 %, brutto 3341.52 | 1. Zeile 3144 ms, fertig 3764 ms | Rückfragen: „Zwei Mann drei Tage“ sind 2 Personen × 3 Tage à 8 Std. = 48 Std. Stimmt die Menge im Angebot?
+OK   n-insgesamt-leute: 100 %, brutto 228.48 | 1. Zeile 3659 ms, fertig 3705 ms
+OK   n-ohne-kraft: 100 %, brutto 1713.6 | 1. Zeile 3009 ms, fertig 3900 ms
+OK   n-laminat-und-zeit: 100 %, brutto 1823.08 | 1. Zeile 2921 ms, fertig 3931 ms
+OK   n-anderthalb-std: 100 %, brutto 121.38 | 1. Zeile 3559 ms, fertig 4095 ms
+OK   n-je-drei-preis: 100 %, brutto 464.1 | 1. Zeile 2856 ms, fertig 2856 ms
+OK   n-meister-gesellen: 100 %, brutto 1585.08 | 1. Zeile 3334 ms, fertig 4669 ms
+OK   n-container-tage: 100 %, brutto 3237.99 | 1. Zeile 3652 ms, fertig 4746 ms
+
+Betrag: richtig 73, sichtbar offen 0, STILL FALSCH 0 | Fälle mit Rückfrage: 1, davon unnötig (Betrag richtig): 1 (n-tag-neun-std)
+Prüfstand (1): 1/1 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 8.2 s, 90 % 8.2 s | fertig Median 9.4 s, 90 % 9.4 s
+Eigene schwere Fälle (1): 1/1 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 7.7 s, 90 % 7.7 s | fertig Median 8.8 s, 90 % 8.8 s
+Arbeitszeit, Einheiten, Hörfehler (50): 49/50 voll richtig, Punkte 99.6 %, Fehler 0 | erste Zeile Median 3.6 s, 90 % 4.0 s | fertig Median 4.0 s, 90 % 4.7 s
+  F1 Personen × Zeit (16): 16/16 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 3.7 s, 90 % 4.0 s | fertig Median 4.2 s, 90 % 4.7 s
+  F2 Einheiten (9): 9/9 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 3.4 s, 90 % 5.1 s | fertig Median 3.9 s, 90 % 5.1 s
+  F3 Hörfehler (7): 7/7 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 3.5 s, 90 % 4.2 s | fertig Median 3.7 s, 90 % 4.5 s
+Modell: claude-sonnet-5-5

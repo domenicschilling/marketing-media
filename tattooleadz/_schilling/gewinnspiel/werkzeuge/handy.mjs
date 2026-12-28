@@ -1,0 +1,10 @@
+import { webkit } from "playwright";
+const [url, out, w, h, ohne] = process.argv.slice(2);
+const b = await webkit.launch(); const ctx = await b.newContext({ viewport: { width: +w, height: +h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+const p = await ctx.newPage();
+if (ohne) await p.addInitScript(() => localStorage.setItem("tl_consent", JSON.stringify({ v: 1, t: Date.now(), m: false, c: false })));
+await p.goto(url, { waitUntil: "networkidle" }); await p.waitForTimeout(1200);
+await p.screenshot({ path: out });
+console.log(JSON.stringify(await p.evaluate(() => { const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; };
+  return { vh: innerHeight, hero: r(".hero"), video: r(".film"), buehne: r(".buehne"), h1: r("h1"), knopf: r(".hero-knopf"), banner: r("#tl-cc") }; })));
+await b.close();

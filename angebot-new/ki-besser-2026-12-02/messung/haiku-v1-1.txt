@@ -1,0 +1,83 @@
+OK   umzug-1: 100 %, brutto 1808.8 | 1. Zeile 5608 ms, fertig 6665 ms
+FEHL h-mann-stunden: 77 %, brutto 963.9 | 1. Zeile 2763 ms, fertig 3393 ms | transporter Preis 190: 90; Netto 910: 810; Brutto 1082.9: 963.9 (Steuer 153.90)
+OK   z-f1-zwei-mann-tag: 100 %, brutto 1104.32 | 1. Zeile 3503 ms, fertig 3700 ms
+OK   z-drei-gesellen: 100 %, brutto 3427.2 | 1. Zeile 3522 ms, fertig 4210 ms
+FEHL z-halber-tag: 50 %, brutto 0 | 1. Zeile 2200 ms, fertig 2746 ms | aufräum|baustelle Menge 4: 0.5; aufräum|baustelle Preis 58: 0; aufräum|baustelle Einheit Std.: Tag; Netto 232: 0; Brutto 276.08: 0 (Steuer 0.00)
+OK   z-je-stunden: 100 %, brutto 428.4 | 1. Zeile 3074 ms, fertig 3266 ms
+OK   z-manntage: 100 %, brutto 2760.8 | 1. Zeile 3276 ms, fertig 3942 ms
+FEHL z-anderthalb: 50 %, brutto 0 | 1. Zeile 2694 ms, fertig 3173 ms | Rückfragen: Zu welchem Preis je Stunde bzw. Tagessatz soll die Heckenrodung berechnet werden? | hecke|roden Menge 24: 3; hecke|roden Preis 52: 0; hecke|roden Einheit Std.: Tag; Netto 1248: 0; Brutto 1485.12: 0 (Steuer 0.00)
+FEHL z-monteure-material: 62 %, brutto 1428 | 1. Zeile 3615 ms, fertig 4742 ms | Rückfragen: Wie viele Stunden arbeiten die Monteure pro Tag? | heizung|einbau|montage Menge 96: 12; heizung|einbau|montage Preis 72: 0; heizung|einbau|montage Einheit Std.: Tag; Netto 8112: 1200; Brutto 9653.28: 1428 (Steuer 228.00)
+OK   z-preis-gesagt: 100 %, brutto 1047.2 | 1. Zeile 3074 ms, fertig 3520 ms
+OK   z-stufen: 100 %, brutto 1585.08 | 1. Zeile 3350 ms, fertig 4193 ms
+OK   z-umzug-transporter: 100 %, brutto 1142.4 | 1. Zeile 2534 ms, fertig 3203 ms
+OK   z-zwei-tage: 100 %, brutto 2208.64 | 1. Zeile 3864 ms, fertig 4416 ms
+OK   z-tagessatz: 100 %, brutto 2998.8 | 1. Zeile 2670 ms, fertig 2762 ms
+FEHL z-eine-person: 50 %, brutto 0 | 1. Zeile 3313 ms, fertig 3757 ms | Rückfragen: Zu welchem Tagessatz soll die Fensterreinigung berechnet werden? | fenster Menge 8: 1; fenster Preis 32: 0; fenster Einheit Std.: Tag; Netto 256: 0; Brutto 304.64: 0 (Steuer 0.00)
+FEHL z-elektro-kabel: 57 %, brutto 78.54 | 1. Zeile 2575 ms, fertig 3556 ms | leitung Menge 16: 2; leitung Preis 68: 0; leitung Einheit Std.: Tag; kabel Einheit lfm: Stk.; Netto 1154: 66; Brutto 1373.26: 78.54 (Steuer 12.54)
+OK   z-insgesamt: 100 %, brutto 828.24 | 1. Zeile 3749 ms, fertig 3796 ms
+OK   z-ein-mann-stunden: 100 %, brutto 495.04 | 1. Zeile 3241 ms, fertig 3564 ms
+OK   u-f2-gelaender: 100 %, brutto 366.52 | 1. Zeile 3467 ms, fertig 3646 ms
+OK   u-laufende-meter: 100 %, brutto 299.88 | 1. Zeile 3671 ms, fertig 3870 ms
+OK   u-kubik: 100 %, brutto 1570.8 | 1. Zeile 2886 ms, fertig 3006 ms
+OK   u-rinne: 100 %, brutto 1144.78 | 1. Zeile 3148 ms, fertig 3524 ms
+OK   u-zaun-tore: 100 %, brutto 359.98 | 1. Zeile 3301 ms, fertig 3784 ms
+OK   u-teppich: 100 %, brutto 706.86 | 1. Zeile 3298 ms, fertig 3427 ms
+OK   u-bohrung-schlitz: 100 %, brutto 749.7 | 1. Zeile 2740 ms, fertig 3121 ms
+OK   u-schutt: 100 %, brutto 541.45 | 1. Zeile 3294 ms, fertig 3294 ms
+OK   u-rasenkante: 100 %, brutto 600.95 | 1. Zeile 2621 ms, fertig 3023 ms
+OK   w-f3-wann: 100 %, brutto 285.6 | 1. Zeile 3394 ms, fertig 3560 ms
+OK   w-wende: 100 %, brutto 666.4 | 1. Zeile 2282 ms, fertig 2434 ms
+OK   w-fliessen: 100 %, brutto 785.4 | 1. Zeile 3098 ms, fertig 3177 ms
+OK   w-frage-bleibt: 100 %, brutto 261.8 | 1. Zeile 2740 ms, fertig 3150 ms
+OK   w-die-wann: 100 %, brutto 299.88 | 1. Zeile 2255 ms, fertig 2429 ms
+OK   w-wann-fliesen: 100 %, brutto 590.24 | 1. Zeile 2803 ms, fertig 2975 ms
+OK   w-wann-und-decke: 100 %, brutto 803.25 | 1. Zeile 2077 ms, fertig 2834 ms
+OK   r1-mulde-komma: 100 %, brutto 837.76 | 1. Zeile 2847 ms, fertig 3417 ms
+OK   r1-geruest-maler: 100 %, brutto 6840.12 | 1. Zeile 2631 ms, fertig 3449 ms
+OK   r1-elektriker-davor: 100 %, brutto 1051.96 | 1. Zeile 3260 ms, fertig 3564 ms
+FEHL r1-stundenpreis-und: 36 %, brutto 0 | 1. Zeile 3140 ms, fertig 4132 ms | Rückfragen: Wie viele Quadratmeter umfasst die Fassadenfläche? | gerüst|fassade Menge 48: 6; gerüst|fassade Preis 62: 0; gerüst|fassade Einheit Std.: Tag; 1 Zeile(n) zu viel: Fassade streichen; Netto 2976: 0; Brutto 3541.44: 0 (Steuer 0.00); gerüst|fassade Preisquelle gesagt: fehlt
+FEHL r1-woche: 50 %, brutto 0 | 1. Zeile 3165 ms, fertig 3804 ms | Rückfragen: Wie viele Stunden arbeiten die zwei Mann pro Tag? | wohnung|renov Menge 80: 10; wohnung|renov Preis 58: 0; wohnung|renov Einheit Std.: Tag; Netto 4640: 0; Brutto 5521.6: 0 (Steuer 0.00)
+FEHL r1-hecke-davor: 55 %, brutto 0 | 1. Zeile 2085 ms, fertig 2437 ms | Rückfragen: Wie hoch ist der Preis für den halben Tag Heckenschnitt? | hecke Menge 4: 0.5; hecke Preis 52: 0; hecke Einheit Std.: Tag; Netto 208: 0; Brutto 247.52: 0 (Steuer 0.00)
+OK   r1-frage-nomen: 100 %, brutto 261.8 | 1. Zeile 3202 ms, fertig 3400 ms
+OK   r2-je-kueche: 100 %, brutto 1770.72 | 1. Zeile 2245 ms, fertig 2534 ms
+OK   r2-traeger: 100 %, brutto 295.12 | 1. Zeile 3592 ms, fertig 3900 ms
+OK   r2-und-kraefte: 100 %, brutto 971.04 | 1. Zeile 5914 ms, fertig 6238 ms
+OK   r2-a-neun-stunden: 100 %, brutto 3341.52 | 1. Zeile 2368 ms, fertig 2542 ms
+OK   r2-tagessatz-pro-mann: 100 %, brutto 904.4 | 1. Zeile 3142 ms, fertig 3251 ms
+OK   r2-stundensatz-gesagt: 100 %, brutto 2951.2 | 1. Zeile 2600 ms, fertig 3007 ms
+FEHL r2-insgesamt: 70 %, brutto 1547 | 1. Zeile 2827 ms, fertig 2922 ms | schrank Menge 10: 20; Netto 650: 1300; Brutto 773.5: 1547 (Steuer 247.00)
+OK   r2-komma-fuenf: 100 %, brutto 214.2 | 1. Zeile 3454 ms, fertig 3631 ms
+OK   r2-heizkoerper-stueck: 100 %, brutto 892.5 | 1. Zeile 2763 ms, fertig 2788 ms
+OK   r2-stundenpreis-kein-tagessatz: 100 %, brutto 1180.48 | 1. Zeile 2458 ms, fertig 2617 ms
+OK   r2-frag-die-wann: 100 %, brutto 261.8 | 1. Zeile 3003 ms, fertig 3323 ms
+OK   pz-befund-pausen: 100 %, brutto 2714.39 | 1. Zeile 2363 ms, fertig 4213 ms
+OK   pz-absaetze: 100 %, brutto 2474.01 | 1. Zeile 2542 ms, fertig 4543 ms
+OK   pz-dialekt: 100 %, brutto 571.2 | 1. Zeile 2133 ms, fertig 2951 ms
+OK   pz-masse: 100 %, brutto 313.21 | 1. Zeile 3455 ms, fertig 4376 ms
+OK   pz-wort-doppelt: 100 %, brutto 1093.61 | 1. Zeile 3137 ms, fertig 3881 ms
+FEHL pz-korrektur-pause: 72 %, brutto 2180.08 | 1. Zeile 2637 ms, fertig 3261 ms | montage Menge 8: 1; montage Preis 72: 0; montage Einheit Std.: Tag; Netto 2408: 1832; Brutto 2865.52: 2180.08 (Steuer 348.08)
+OK   pz-lang-dach: 100 %, brutto 12055.89 | 1. Zeile 3148 ms, fertig 5706 ms
+OK   pz-apple-ziffern: 100 %, brutto 1106.7 | 1. Zeile 3151 ms, fertig 3933 ms
+OK   pz-kurze-abschnitte: 100 %, brutto 571.2 | 1. Zeile 2852 ms, fertig 2961 ms
+OK   pz-km-montage: 100 %, brutto 3680.43 | 1. Zeile 2464 ms, fertig 3389 ms
+FEHL n-halber-tag-zwei: 50 %, brutto 0 | 1. Zeile 3253 ms, fertig 3572 ms | rinne|reinig Menge 8: 1; rinne|reinig Preis 62: 0; rinne|reinig Einheit Std.: Tag; Netto 496: 0; Brutto 590.24: 0 (Steuer 0.00)
+FEHL n-woche-ein-maler: 50 %, brutto 0 | 1. Zeile 2464 ms, fertig 2970 ms | Rückfragen: Wie hoch ist der Tagessatz für die Arbeit? | treppenhaus|streich Menge 40: 5; treppenhaus|streich Preis 58: 0; treppenhaus|streich Einheit Std.: Tag; Netto 2320: 0; Brutto 2760.8: 0 (Steuer 0.00)
+OK   n-je-zimmer: 100 %, brutto 1656.48 | 1. Zeile 2631 ms, fertig 3051 ms
+OK   n-tagessatz-drei: 100 %, brutto 3712.8 | 1. Zeile 3039 ms, fertig 3182 ms
+OK   n-tag-neun-std: 100 %, brutto 3341.52 | 1. Zeile 3225 ms, fertig 3558 ms | Rückfragen: „Zwei Mann drei Tage“ sind 2 Personen × 3 Tage à 8 Std. = 48 Std. Stimmt die Menge im Angebot?
+FEHL n-insgesamt-leute: 70 %, brutto 456.96 | 1. Zeile 3356 ms, fertig 3459 ms | fenster Menge 6: 12; Netto 192: 384; Brutto 228.48: 456.96 (Steuer 72.96)
+OK   n-ohne-kraft: 100 %, brutto 1713.6 | 1. Zeile 3416 ms, fertig 4117 ms
+FEHL n-laminat-und-zeit: 64 %, brutto 642.6 | 1. Zeile 2472 ms, fertig 3251 ms | Rückfragen: Zu welchem Tagessatz oder Stundensatz soll der Altbelag entfernt werden? | altbelag Menge 16: 2; altbelag Preis 62: 0; altbelag Einheit Std.: Tag; Netto 1532: 540; Brutto 1823.08: 642.6 (Steuer 102.60)
+OK   n-anderthalb-std: 100 %, brutto 121.38 | 1. Zeile 2635 ms, fertig 2782 ms
+OK   n-je-drei-preis: 100 %, brutto 464.1 | 1. Zeile 2210 ms, fertig 2339 ms
+FEHL n-meister-gesellen: 33 %, brutto 1585.08 | 1. Zeile 3760 ms, fertig 4346 ms | Zeile fehlt: meister; Menge/Preis nicht prüfbar: meister; Zeile fehlt: gesell; Menge/Preis nicht prüfbar: gesell; 2 Zeile(n) zu viel: Dachfenster einbauen, Dachfenster einbauen
+OK   n-container-tage: 100 %, brutto 3237.99 | 1. Zeile 2916 ms, fertig 3757 ms
+
+Betrag: richtig 58, sichtbar offen 13, STILL FALSCH 2 (r2-insgesamt, n-insgesamt-leute) | Fälle mit Rückfrage: 9, davon unnötig (Betrag richtig): 1 (n-tag-neun-std)
+Prüfstand (1): 1/1 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 5.6 s, 90 % 5.6 s | fertig Median 6.7 s, 90 % 6.7 s
+Eigene schwere Fälle (1): 0/1 voll richtig, Punkte 76.9 %, Fehler 0 | erste Zeile Median 2.8 s, 90 % 2.8 s | fertig Median 3.4 s, 90 % 3.4 s
+Arbeitszeit, Einheiten, Hörfehler (50): 41/50 voll richtig, Punkte 91.8 %, Fehler 0 | erste Zeile Median 3.1 s, 90 % 3.6 s | fertig Median 3.4 s, 90 % 4.1 s
+  F1 Personen × Zeit (16): 11/16 voll richtig, Punkte 85.3 %, Fehler 0 | erste Zeile Median 3.2 s, 90 % 3.7 s | fertig Median 3.6 s, 90 % 4.4 s
+  F2 Einheiten (9): 9/9 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 3.3 s, 90 % 3.7 s | fertig Median 3.4 s, 90 % 3.9 s
+  F3 Hörfehler (7): 7/7 voll richtig, Punkte 100.0 %, Fehler 0 | erste Zeile Median 2.7 s, 90 % 3.4 s | fertig Median 3.0 s, 90 % 3.6 s
+Modell: claude-haiku-5-5

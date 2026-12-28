@@ -1,0 +1,8 @@
+build/
+out/
+wav/
+fonts/*.ttf
+fonts/*.otf
+end/*.png
+end/video*.html
+end/node_modules
