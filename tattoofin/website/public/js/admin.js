@@ -96,7 +96,7 @@
       if (st.unvollstaendig) mehr.push(["Hinweis", "Stripe hatte mehr Rechnungen, als wir abfragen. Die Summe kann höher sein."]);
     }
     if (k.aboGesperrt) mehr.push(["Gesperrt (Abo nicht bezahlt oder Test ohne Karte)", k.aboGesperrt]);
-    mehr.push(["Web-Abos laut Vertrag", mz(ein.webAbos, "Abo", "Abos") + " · " + euro(ein.aboVertragNettoCent) + " netto/Monat"]);
+    mehr.push(["Web-Abos laut Vertrag", mz(ein.webAbos, "Abo", "Abos") + " · " + euro(ein.aboVertragNettoCent) + " netto/Monat" + (ein.wochenAbos ? " (davon " + ein.wochenAbos + " Wochen-Abo" + (ein.wochenAbos === 1 ? "" : "s") + ", gerechnet × 52 ÷ 12)" : "")]);
     if (ein.apple.abos) mehr.push(["Apple-Abos", ein.apple.preise.map(function (p) { return p.anzahl + "× " + p.preis; }).join(", ") + " (zahlt Apple aus)"]);
     $("mehrzahlen").innerHTML = "<summary>Mehr Zahlen</summary><dl class=\"liste\">" + mehr.map(function (r) { return "<dt>" + e(r[0]) + "</dt><dd>" + e(String(r[1])) + "</dd>"; }).join("") + "</dl>";
     var en = daten.entwuerfe;

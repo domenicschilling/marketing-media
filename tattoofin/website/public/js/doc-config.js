@@ -15,6 +15,8 @@
         geschaeftsfuehrer: api.geschaeftsfuehrer, ansprechpartner: api.geschaeftsfuehrer, telefon: api.telefon, email: api.email,
         gerichtsstand: api.gerichtsstand, kaufPreis: api.kaufNetto / 100, monatPreis: api.monatNetto / 100,
         monatPreisBrutto: Math.round(api.monatNetto * (100 + (api.ustProzent || 19)) / 100) / 100, nutzungJahre: api.nutzungJahre,
+        // Wochenpreis für neue Verträge (seit 28.12.2026, Vertrag 2026-12i § 5 Abs. 1)
+        ...(api.wocheNetto ? { wochePreis: api.wocheNetto / 100, wochePreisBrutto: Math.round(api.wocheNetto * (100 + (api.ustProzent || 19)) / 100) / 100 } : {}),
         provisionSatz: api.provisionProzent + " %", garantieTage: api.garantieTage, setupSupportTage: api.setupSupportTage,
         kuendigungProvision: "jederzeit zum Monatsende",
         vertragVersion: api.vertragVersion,
@@ -24,9 +26,9 @@
     document.querySelectorAll("[data-cfg]").forEach(function (el) {
       var k = el.dataset.cfg, v = C[k];
       if (v === undefined) return;
-      if (/^(kaufPreis|monatPreis|aufstellerPreis)$/.test(k)) v = Number(v).toLocaleString("de-DE") + " €";
+      if (/^(kaufPreis|monatPreis|wochePreis|aufstellerPreis)$/.test(k)) v = Number(v).toLocaleString("de-DE") + " €";
       // Brutto immer mit zwei Nachkommastellen (49,90 €, nicht 49,9 €)
-      if (k === "monatPreisBrutto") v = Number(v).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+      if (k === "monatPreisBrutto" || k === "wochePreisBrutto") v = Number(v).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
       el.textContent = v;
     });
   });

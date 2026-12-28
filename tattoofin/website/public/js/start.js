@@ -21,7 +21,11 @@
   var ALIAS = { kauf: "monatlich", monatlich: "monatlich", einmal: "monatlich", einmalzahlung: "monatlich", profi: "monatlich" };
   var GESCHLOSSEN = { provision: 1, risikofrei: 1, start: 1 };
   var NAMEN = { monatlich: "Monatlich", einmal: "Einmalzahlung" };
-  var HINWEIS_RISIKOFREI = "Das Paket Risikofrei gibt es für neue Anmeldungen nicht mehr. Tattoofin kostet jetzt 49,90 € im Monat inkl. MwSt.";
+  // Text mit dem aktuellen Preis für neue Bestellungen (seit 28.12.2026 Woche), wird nach dem Laden von /api/config gesetzt
+  var HINWEIS_RISIKOFREI = "Das Paket Risikofrei gibt es für neue Anmeldungen nicht mehr. Tattoofin kostet jetzt 11,50 € pro Woche inkl. MwSt.";
+  // Wochenpreis für neue Bestellungen? (/api/config aboIntervall, seit 28.12.2026 „woche“; Rückweg ABO_INTERVALL=monat → alte Monats-Ansicht)
+  function woche() { return C.aboIntervall === "woche" && C.wocheNetto; }
+  function kurzPreis() { var n = woche() ? C.wocheNetto : C.monatNetto; return TF.euro(Math.round(n * (100 + (C.ustProzent || 19)) / 100), true) + (woche() ? " pro Woche" : " im Monat"); }
   function paket() { var r = f.querySelector("input[name=paket]:checked"); return r ? r.value : ""; }
   function modell() { return paket() ? "kauf" : ""; }
   function zahlart() { var r = f.querySelector("input[name=zahlart]:checked"); return r ? r.value : "sofort"; }
@@ -88,13 +92,20 @@
       sicher.textContent = "🔒 Jetzt wird nichts bezahlt. Danach richtest du das Zahlungskonto deines Studios bei Stripe ein.";
     } else if (p === "einmal") {
       h1.textContent = "Fast fertig."; k1.textContent = z === "rechnung" ? "Zahlungspflichtig bestellen (Rechnung)" : "Zahlungspflichtig bestellen & bezahlen"; k2.textContent = ""; sep.textContent = "";
-    } else if (C.monatNetto && !testTage()) {
-      // Testwoche abgeschaltet (TESTWOCHE_TAGE=0) bzw. schon einmal getestet: Ansicht wie vor dem 17.11.2026
-      var b2 = TF.euro(Math.round(C.monatNetto * (100 + (C.ustProzent || 19)) / 100), true);
+    } else if ((C.monatNetto || C.wocheNetto) && !testTage()) {
+      // Testwoche abgeschaltet (TESTWOCHE_TAGE=0) bzw. schon einmal getestet: Ansicht wie vor dem 17.11.2026 (Preis je Intervall)
       h1.textContent = "4 Angaben + Zahlung.";
-      preis.innerHTML = "<b>" + b2 + " im Monat</b> inkl. MwSt.<span class=\"anm-z2\"><span class=\"anm-sep\"> · </span>monatlich kündbar · " + TF.euro(C.monatNetto, true) + " netto</span>";
-      k1.textContent = "Weiter zur Zahlung"; k2.textContent = b2 + " im Monat";
-      sicher.textContent = "🔒 Sicher über Stripe. Monatlich kündbar. Keine Provision.";
+      preis.innerHTML = woche()
+        ? "<b>" + kurzPreis() + "</b> inkl. MwSt.<span class=\"anm-z2\"><span class=\"anm-sep\"> · </span>" + TF.euro(C.wocheNetto, true) + " netto · rund " + Math.round(Math.round(C.wocheNetto * (100 + (C.ustProzent || 19)) / 100) * 52 / 12 / 100) + " € im Monat, wöchentlich abgebucht · wöchentlich kündbar</span>"
+        : "<b>" + kurzPreis() + "</b> inkl. MwSt.<span class=\"anm-z2\"><span class=\"anm-sep\"> · </span>monatlich kündbar · " + TF.euro(C.monatNetto, true) + " netto</span>";
+      k1.textContent = "Weiter zur Zahlung"; k2.textContent = kurzPreis();
+      sicher.textContent = woche() ? "🔒 Sicher über Stripe. Wöchentlich kündbar. Keine Provision." : "🔒 Sicher über Stripe. Monatlich kündbar. Keine Provision.";
+    } else if (C.monatNetto && !woche() && !einladung && !geschenk && p !== "einmal") {
+      // Rückweg ABO_INTERVALL=monat: Seite zeigt den Monatspreis wie bis zum 28.12.2026
+      var bm = TF.euro(Math.round(C.monatNetto * (100 + (C.ustProzent || 19)) / 100), true);
+      preis.innerHTML = "<b>Heute 0 €.</b> Danach " + bm + " im Monat<span class=\"anm-z2\"><span class=\"anm-sep\"> · </span>inkl. MwSt. · monatlich kündbar · " + TF.euro(C.monatNetto, true) + " netto</span>";
+      var kp = document.getElementById("kurz-preis-text"); if (kp) kp.textContent = TF.monatPreis(C.monatNetto, C.ustProzent);
+      if (testTage() !== 7) { h1.textContent = testTage() + " Tage testen."; k1.textContent = testTage() + " Tage testen"; }
     } else if (testTage() && testTage() !== 7) {
       h1.textContent = testTage() + " Tage testen."; k1.textContent = testTage() + " Tage testen";
     }
@@ -111,7 +122,7 @@
     var p = paket(), z = zahlart(), kurz;
     if (einladung) {
       kurz = ["1 Monat kostenlos ab heute. Du hinterlegst kein Zahlungsmittel.", "Danach endet der Gratismonat automatisch, ohne Kündigung und ohne Kosten.",
-        "Weiter nur, wenn du selbst bestellst: " + (C.monatNetto ? TF.monatPreis(C.monatNetto, C.ustProzent) : "49,90 € im Monat inkl. MwSt.") + ", monatlich kündbar. Bezahlt wird erst nach dem Gratismonat. Eine Woche vor dem Ende erinnern wir dich per E-Mail.",
+        "Weiter nur, wenn du selbst bestellst: " + TF.neuPreis(C) + (woche() ? ", zum Ende jeder Woche kündbar" : ", monatlich kündbar") + ". Bezahlt wird erst nach dem Gratismonat. Eine Woche vor dem Ende erinnern wir dich per E-Mail.",
         "Die Zahlungen deiner Kunden laufen auf das Konto deines Studios bei Stripe. Die Gebühren von Stripe zahlst du immer selbst, auch im Gratismonat, direkt an Stripe."];
     } else if (geschenk) {
       kurz = ["Keine Einrichtungsgebühr, keine Grundgebühr, keine Provision.", "Du zahlst nur die normalen Gebühren von Stripe bzw. Klarna, direkt an Stripe.", "Die Zahlungen deiner Kunden laufen auf das Konto deines Studios.", "Wir richten alles mit dir ein."];
@@ -125,22 +136,23 @@
       ];
     } else {
       kurz = [
-        (testTage() ? testText() + " testen: heute 0 €. Danach " : "") + (C.monatNetto ? TF.monatPreis(C.monatNetto, C.ustProzent) : "49,90 € im Monat inkl. MwSt.") + ", keine Einrichtungsgebühr." +
+        (testTage() ? testText() + " testen: heute 0 €. Danach " : "") + TF.neuPreis(C) + ", keine Einrichtungsgebühr." +
           (testTage() ? " Keine Karte nötig: Ohne Karte endet der Test automatisch, es entstehen keine Kosten." : ""),
         "Danach nur die Zahlungsgebühren von Stripe (je nach Zahlart ca. 1,5–3 % plus fester Betrag je Zahlung, laut Preisliste von Stripe), die du direkt an Stripe zahlst. 0 % Tattoofin-Provision.",
-        testTage() ? "Mit dem Knopf geht es zu Stripe. Dort bestätigst du nur kurz und startest die Testwoche, ohne Karte. Willst du weitermachen, hinterlegst du die Karte vor dem Ende im Studio-Bereich. Dann kommt die erste Abbuchung nach " + testText() + ", danach jeden Monat mit Rechnung per E-Mail. 2 Tage vor dem Ende erinnern wir dich per E-Mail."
-          : "Mit dem Knopf geht es zu Stripe. Dort startest du das Abo sicher, z. B. per Karte, Apple Pay oder Google Pay. Die Rechnung kommt jeden Monat automatisch per E-Mail.",
+        testTage() ? "Mit dem Knopf geht es zu Stripe. Dort bestätigst du nur kurz und startest die Testwoche, ohne Karte. Willst du weitermachen, hinterlegst du die Karte vor dem Ende im Studio-Bereich. Dann kommt die erste Abbuchung nach " + testText() + ", danach " + (woche() ? "jede Woche" : "jeden Monat") + " mit Rechnung per E-Mail. 2 Tage vor dem Ende erinnern wir dich per E-Mail."
+          : "Mit dem Knopf geht es zu Stripe. Dort startest du das Abo sicher, z. B. per Karte, Apple Pay oder Google Pay. Die Rechnung kommt " + (woche() ? "jede Woche" : "jeden Monat") + " automatisch per E-Mail.",
         "Danach richtest du in deinem Studio-Bereich das Zahlungskonto deines Studios bei Stripe ein (Ausweis und IBAN bereithalten). Die Adresse deiner Zahlseite trägst du danach einmal kurz ein (wenn Stripe sie mitliefert, ist sie schon vorausgefüllt).",
         "Alles läuft über dein eigenes Zahlungskonto bei Stripe. Rückbuchungen und ihre Gebühren laufen direkt über dieses Konto.",
         "Inklusive digitalem QR-Code deiner Zahlseite, zum Ausdrucken für Theke und Flyer.",
-        "Monatlich kündbar zum Ende des laufenden Abrechnungsmonats, keine Mindestlaufzeit. Bereits bezahlte Monate werden nicht anteilig erstattet.",
+        woche() ? "Zum Ende jeder Woche kündbar, keine Mindestlaufzeit. Bereits bezahlte Wochen werden nicht anteilig erstattet."
+          : "Monatlich kündbar zum Ende des laufenden Abrechnungsmonats, keine Mindestlaufzeit. Bereits bezahlte Monate werden nicht anteilig erstattet.",
       ];
     }
     kurz.push("Unser Team richtet alles mit dir ein und ist per WhatsApp und E-Mail für dich da.");
     kurz.push("Für die Daten deiner Kunden schließen wir mit dir einen Auftragsverarbeitungsvertrag (AVV) nach Art. 28 DSGVO.");
     kurz.push("Nur für Unternehmer (§ 14 BGB), deshalb kein Widerrufsrecht wie für Verbraucher.");
     var oben = p === "monatlich" && !geschenk && !einladung ? [
-      testTage() ? testText() + " testen, heute 0 €. Danach monatlich kündbar." : "Monatlich kündbar, keine Mindestlaufzeit.",
+      testTage() ? testText() + " testen, heute 0 €. Danach " + (woche() ? "wöchentlich kündbar." : "monatlich kündbar.") : (woche() ? "Wöchentlich kündbar, keine Mindestlaufzeit." : "Monatlich kündbar, keine Mindestlaufzeit."),
       "0 % Provision, nur die Zahlungsgebühren von Stripe.",
       "Unser Team richtet alles mit dir ein, per WhatsApp.",
     ] : kurz.slice(0, 3);
@@ -181,7 +193,7 @@
   function setzePaket(x) {
     var k = String(x || "").toLowerCase(), p = ALIAS[k];
     if (p) setze({ paket: p });
-    else if (GESCHLOSSEN[k] && !geschenk) show(HINWEIS_RISIKOFREI, "info");
+    else if (GESCHLOSSEN[k] && !geschenk) TF.config().then(function (c) { C = c; show(c.monatNetto || c.wocheNetto ? "Das Paket Risikofrei gibt es für neue Anmeldungen nicht mehr. Tattoofin kostet jetzt " + kurzPreis() + " inkl. MwSt." : HINWEIS_RISIKOFREI, "info"); });
   }
 
   f.addEventListener("change", function (e) {
@@ -230,7 +242,7 @@
     fetch("/vertrag.html").then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/<main[^>]*class="doc"[^>]*>([\s\S]*?)<\/main>/);
       var box = document.getElementById("vertrag-box");
-      box.innerHTML = m ? '<p style="background:#fff3cd;border:1px solid #e0b84b;border-radius:8px;padding:10px 12px;font-size:14px;margin:0 0 12px"><b>Hinweis:</b> Neu abschließen kannst du das Paket <b>Monatlich</b>.</p>' + m[1].replace(/<img[^>]*>/g, "") : "Vertrag konnte nicht geladen werden. Bitte über den Link öffnen.";
+      box.innerHTML = m ? '<p style="background:#fff3cd;border:1px solid #e0b84b;border-radius:8px;padding:10px 12px;font-size:14px;margin:0 0 12px"><b>Hinweis:</b> Neu abschließen kannst du das Paket <b>' + (woche() ? "Wöchentlich" : "Monatlich") + '</b>.</p>' + m[1].replace(/<img[^>]*>/g, "") : "Vertrag konnte nicht geladen werden. Bitte über den Link öffnen.";
       box.querySelectorAll("[data-cfg]").forEach(function (el) { el.textContent = ""; });
       TF.config().then(function (c) {
         var map = { kaufPreis: TF.euro(c.kaufNetto), provisionSatz: c.provisionProzent + " %",
@@ -238,7 +250,8 @@
           firma: c.firma, adresse: c.adresse,
           vertragVersion: c.vertragVersion, gerichtsstand: c.gerichtsstand, geschaeftsfuehrer: c.geschaeftsfuehrer, registergericht: c.registergericht, ustid: c.ustid,
           email: c.email, marke: c.marke, produkt: c.produkt, kuendigungProvision: "jederzeit zum Monatsende", websiteUrl: location.origin, setupSupportTage: c.setupSupportTage,
-          monatPreis: TF.euro(c.monatNetto), monatPreisBrutto: TF.euro(Math.round(c.monatNetto * (100 + c.ustProzent) / 100), true), nutzungJahre: c.nutzungJahre };
+          monatPreis: TF.euro(c.monatNetto), monatPreisBrutto: TF.euro(Math.round(c.monatNetto * (100 + c.ustProzent) / 100), true), nutzungJahre: c.nutzungJahre,
+          wochePreis: c.wocheNetto ? TF.euro(c.wocheNetto, true) : undefined, wochePreisBrutto: c.wocheNetto ? TF.euro(Math.round(c.wocheNetto * (100 + c.ustProzent) / 100), true) : undefined };
         box.querySelectorAll("[data-cfg]").forEach(function (el) { if (map[el.dataset.cfg] !== undefined) el.textContent = map[el.dataset.cfg]; });
       });
     }).catch(function () { vertragGeladen = false; });

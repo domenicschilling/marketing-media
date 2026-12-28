@@ -47,6 +47,12 @@ export const CFG = {
   // Seit 15.11.2026 (Entscheidung Domenic): gleicher Preis wie in der App, 49,90 € inkl. MwSt. = 4193 netto (+797 USt. = 4990), ohne Gratiszeit.
   // Vorher 4900 (49 € netto). Bestandskunden behalten ihren Preis: er steht je Studio in s.monatNetto und im Stripe-Abo.
   monatNetto: Number(env("MONAT_NETTO_CENT", 4193)),
+  // Wochenpreis (Entscheidung Domenic 28.12.2026): NEUE Verträge zahlen 11,50 € pro Woche inkl. MwSt. = 966 netto (+184 USt. = 1150),
+  // wöchentlich abgebucht, zum Ende jeder Woche kündbar. Bestehende Studios (Datensatz ohne s.intervall) bleiben monatlich mit s.monatNetto.
+  // Stripe rechnet die 19 % exklusiv: 966 × 0,19 = 183,54 → 184 Cent, zusammen 1150 Cent.
+  wocheNetto: Number(env("WOCHE_NETTO_CENT", 966)),
+  // Intervall für NEUE Bestellungen: "woche" (Standard seit 28.12.2026) oder "monat" (Rückweg: altes Verhalten mit 49,90 € im Monat).
+  aboIntervall: env("ABO_INTERVALL", "woche") === "monat" ? "monat" : "woche",
   // Testwoche (Entscheidung Domenic 17.11.2026): Paket Monatlich im Web mit 7 Tagen zum Testen. Karte wird beim Abschluss hinterlegt,
   // die erste Monatszahlung bucht Stripe erst nach der Testwoche ab, außer das Studio kündigt vorher im Studio-Bereich. 0 = keine Testwoche.
   testTage: Math.max(0, Math.min(30, Number(env("TESTWOCHE_TAGE", 7)) || 0)),
@@ -83,7 +89,9 @@ export const CFG = {
   // die 7 Tage (aboSperrFristTage). Archiv /vertrag-2026-12f.html. Neue Fassungen auch in VERTRAG_FASSUNGEN eintragen.
   // 2026-12h (Entscheidung Domenic 25.12.2026, wartet auf sein OK, gilt ab dem Deploy): nur § 5 Abs. 5 Testzeitraum ohne Zahlungsmittel;
   // weitermachen nur mit Zahlungsmittel vor Ablauf, sonst endet der Vertrag ohne Kosten. Archiv /vertrag-2026-12g.html
-  vertragVersion: "2026-12h",
+  // 2026-12i (Entscheidung Domenic 28.12.2026, gilt ab Freischaltung): Paket für neue Verträge 11,50 € pro Woche inkl. USt. (9,66 € netto),
+  // wöchentlich im Voraus, Kündigung zum Ende der laufenden Woche. Bestandsverträge mit Monatspreis gelten unverändert. Archiv /vertrag-2026-12h.html
+  vertragVersion: "2026-12i",
   // Blatt „Deine rechtliche Lage“ und Leistungsbestätigung: Version bei inhaltlichen Änderungen hochzählen (wird mit der Zustimmung gespeichert)
   // rechtVersion bleibt bewusst 2026-12: Mit dem Aufsteller wurde nur ein Beispiel aus der Aufzählung „Das gilt auch für …“ gestrichen
   // (jetzt „alles, was du ausdruckst“), die Klarna-Pflicht selbst ist unverändert. Keine inhaltliche Änderung, keine neue Bestätigung nötig.
@@ -230,7 +238,7 @@ export function aboPflichtig(s) {
 // Admin-Sperren gelten immer sofort.
 export const ABO_SPERRFRIST_STANDARD = 7;
 // Alle Vertragsfassungen in zeitlicher Reihenfolge (nicht per Text vergleichen). Neue Fassung hier anhängen (Test in dev/betrieb.mjs prüft das).
-export const VERTRAG_FASSUNGEN = ["2026-10b", "2026-10c", "2026-10d", "2026-11", "2026-12", "2026-12b", "2026-12c", "2026-12d", "2026-12e", "2026-12f", "2026-12g", "2026-12h"];
+export const VERTRAG_FASSUNGEN = ["2026-10b", "2026-10c", "2026-10d", "2026-11", "2026-12", "2026-12b", "2026-12c", "2026-12d", "2026-12e", "2026-12f", "2026-12g", "2026-12h", "2026-12i"];
 export const VERTRAG_SOFORT_SPERRE_AB = "2026-12g";
 // Gilt für die Fassung v mindestens die Fassung ab? Unbekannte oder fehlende Fassung → false.
 export function vertragMindestens(v, ab) {
@@ -290,13 +298,47 @@ export function appleTestSchalter(ort) {
   }
   return { xcode, testRootPem: root || null };
 }
-export const PAKETE_NEU_TEXT = "Dieses Paket gibt es für neue Anmeldungen nicht mehr. Tattoofin kostet jetzt 49,90 € im Monat inkl. MwSt.";
+// ---------------------------------------------------------------------------------------------------------------------
+// Abo-Intervall je Studio (seit 28.12.2026). s.intervall === "woche" → Wochenpreis (s.wocheNetto), sonst (auch ohne Feld) Monat (s.monatNetto).
+// Neue Bestellungen bekommen CFG.aboIntervall. Die interne Paket-ID bleibt „monatlich“, nur die Anzeige heißt bei Wochen-Studios „Wöchentlich“.
+const bruttoCent = (n) => Math.round(n * (100 + CFG.ustProzent) / 100);
+const eurText = (cent) => (cent / 100).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+export const aboIntervall = (s) => (s?.intervall === "woche" ? "woche" : "monat");
+// Netto-Cent je Abbuchung eines Studios. fallbackMonat: Ersatz für Monats-Altdatensätze ohne s.monatNetto (je Stelle wie bisher)
+export const aboNetto = (s, fallbackMonat = CFG.monatNetto) => (aboIntervall(s) === "woche" ? Number(s.wocheNetto) || CFG.wocheNetto : s?.monatNetto || fallbackMonat);
+// Für neue Bestellungen (Anmeldung, Gratismonat „weiter“): Intervall + Preis + gespeicherte Felder
+export const neuIntervall = () => CFG.aboIntervall;
+export const neuNetto = () => (CFG.aboIntervall === "woche" ? CFG.wocheNetto : CFG.monatNetto);
+export const neueAboFelder = () => (CFG.aboIntervall === "woche" ? { intervall: "woche", wocheNetto: CFG.wocheNetto, monatNetto: null } : { monatNetto: CFG.monatNetto });
+export const stripeIntervall = (intervall) => (intervall === "woche" ? "week" : "month");
+// Zahlarten der Stripe-Kasse fürs Abo (Zentrale 28.12.2026): Wochen-Abos NUR Karte (Apple Pay / Google Pay laufen als Karte), kein SEPA,
+// weil eine SEPA-Lastschrift erst Tage später scheitern kann und die Woche dann schon vorbei ist. Bestand (Monat) unverändert: alles außer Klarna.
+export const aboZahlarten = (s) => (aboIntervall(s) === "woche" ? { payment_method_types: ["card"] } : { excluded_payment_method_types: ["klarna"] });
+// Pseudo-Studio für Texte zu neuen Bestellungen: aboText(NEU) usw.
+export const neuStudio = () => ({ ...neueAboFelder() });
+// Texte (alle Stellen gleich, Domenic 28.12.2026): groß inkl. MwSt., netto klein dahinter, beim Wochenpreis die ehrliche Monatsrechnung dazu
+export const aboPreisKurz = (s) => `${eurText(bruttoCent(aboNetto(s)))} ${aboIntervall(s) === "woche" ? "pro Woche" : "im Monat"}`;
+// „rund 50 €“ = Wochenbrutto × 52 / 12, auf ganze Euro gerundet
+export const rundMonatText = (s) => `rund ${Math.round(bruttoCent(aboNetto(s)) * 52 / 12 / 100)} € im Monat, wöchentlich abgebucht`;
+export const aboPreisText = (s, { netto = true, rund = true } = {}) => aboIntervall(s) === "woche"
+  ? `${aboPreisKurz(s)} inkl. MwSt.${netto ? ` (${eurText(aboNetto(s))} netto)` : ""}${rund ? `, ${rundMonatText(s)}` : ""}`
+  : `${aboPreisKurz(s)} inkl. MwSt.${netto ? ` (${eurText(aboNetto(s))} netto)` : ""}`;
+export const aboKuendbar = (s) => (aboIntervall(s) === "woche" ? "wöchentlich kündbar" : "monatlich kündbar");
+export const aboZahlungWort = (s) => (aboIntervall(s) === "woche" ? "Wochenzahlung" : "Monatszahlung");
+export const aboZeitraumWort = (s) => (aboIntervall(s) === "woche" ? "Woche" : "Monat");
+export const aboPaketName = (s) => (aboIntervall(s) === "woche" ? "Wöchentlich" : "Monatlich");
+export const aboBrutto = (s, fallbackMonat) => bruttoCent(aboNetto(s, fallbackMonat));
+// Monatsumsatz (netto, Cent) eines Abos für die Admin-Summe: Woche × 52 / 12
+export const aboMonatsNetto = (s, fallbackMonat = CFG.monatNettoAlt) => (aboIntervall(s) === "woche" ? Math.round(aboNetto(s) * 52 / 12) : s?.monatNetto || fallbackMonat);
+export const PAKETE_NEU_TEXT = `Dieses Paket gibt es für neue Anmeldungen nicht mehr. Tattoofin kostet jetzt ${aboPreisText(neuStudio(), { netto: false, rund: false })}`.replace(/\.?$/, ".");
 // URL-/Formular-Aliase: ?modell=provision → Risikofrei, ?modell=kauf → Einmalzahlung (auch alte Vorschau-Namen start/profi)
 export const PAKET_ALIAS = { provision: "risikofrei", kauf: "einmal", risikofrei: "risikofrei", monatlich: "monatlich", einmal: "einmal", einmalzahlung: "einmal", start: "risikofrei", profi: "einmal" };
 // Paket eines Studios. Ältere Datensätze ohne „paket“: provision → Risikofrei, kauf → Einmalzahlung (Altvertrag „Kauf“).
 export function paketVon(s) {
   if (s?.zahlart === "gratismonat") return { id: "gratismonat", name: "Gratismonat (Einladung)", modell: "kauf", einrichtungNetto: 0, einmalNetto: 0, monatNetto: 0, provisionProzent: 0 };
   if (s?.zahlart === "geschenk") return { id: "geschenk", name: s.sonderkondition || "Geschenk (eigenes Konto)", modell: "kauf", einrichtungNetto: 0, einmalNetto: 0, monatNetto: 0, provisionProzent: 0 };
+  // Wochen-Studios (seit 28.12.2026): gleiche Paket-ID „monatlich“, nur Anzeige-Name und Preis je Woche
+  if (s?.paket === "monatlich" && aboIntervall(s) === "woche") return { ...PAKETE.monatlich, name: "Wöchentlich", monatNetto: 0, wocheNetto: aboNetto(s), intervall: "woche" };
   return PAKETE[s?.paket] || (s?.modell === "kauf" ? PAKETE.einmal : PAKETE.risikofrei);
 }
 
@@ -331,8 +373,10 @@ export function publicConfig() {
     produkt: c.produkt, marke: c.marke, firma: c.firma, adresse: c.adresse, registergericht: c.registergericht,
     ustid: c.ustid, geschaeftsfuehrer: c.geschaeftsfuehrer, telefon: c.telefon, email: c.email,
     gerichtsstand: c.gerichtsstand, whatsapp: c.whatsapp, videoUrl: c.videoUrl,
-    kaufNetto: c.kaufNetto, monatNetto: c.monatNetto, testTage: c.testTage, nutzungJahre: c.nutzungJahre,
-    pakete: Object.values(PAKETE).filter((x) => paketNeuWaehlbar(x.id)).map(({ id, name, modell, einmalNetto, monatNetto, provisionProzent, empfohlen }) => ({ id, name, modell, einmalNetto, monatNetto, provisionProzent, empfohlen: Boolean(empfohlen) })),
+    kaufNetto: c.kaufNetto, monatNetto: c.monatNetto, wocheNetto: c.wocheNetto, aboIntervall: c.aboIntervall, testTage: c.testTage, nutzungJahre: c.nutzungJahre,
+    // Paket „monatlich“ trägt für neue Bestellungen das aktuelle Intervall (seit 28.12.2026 Woche): name „Wöchentlich“, wocheNetto, intervall
+    pakete: Object.values(PAKETE).filter((x) => paketNeuWaehlbar(x.id)).map(({ id, name, modell, einmalNetto, monatNetto, provisionProzent, empfohlen }) => ({ id, name, modell, einmalNetto, monatNetto, provisionProzent, empfohlen: Boolean(empfohlen),
+      ...(id === "monatlich" && c.aboIntervall === "woche" ? { name: "Wöchentlich", monatNetto: 0, wocheNetto: c.wocheNetto, intervall: "woche" } : id === "monatlich" ? { intervall: "monat" } : {}) })),
     provisionProzent: c.provisionProzent, ustProzent: c.ustProzent, garantieTage: c.garantieTage,
     setupSupportTage: c.setupSupportTage, vertragVersion: c.vertragVersion,
     minBetragCent: c.minBetragCent, maxBetragCent: c.maxBetragCent,
@@ -374,7 +418,8 @@ const tagText = (tag) => { const [j, m, d] = String(tag).split("-"); return `${d
 // Wortlaut der Sondervereinbarung (Entscheidung Ultron 03.12.2026: in der Einladung, keine neue allgemeine Vertragsfassung, keine Haftungsklausel).
 // Wird bei der Anmeldung angezeigt, mit dem Vertrag gespeichert (s.vertrag.sondervereinbarung) und in der Anmelde-Mail genannt.
 // Bei inhaltlicher Änderung Version hochzählen.
-export const SONDERVEREINBARUNG_VERSION = "gratismonat-v2";
+// gratismonat-v3 (28.12.2026): Weitermachen zum aktuellen Preis für neue Bestellungen (11,50 € pro Woche, wöchentlich kündbar)
+export const SONDERVEREINBARUNG_VERSION = CFG.aboIntervall === "woche" ? "gratismonat-v3" : "gratismonat-v2";
 // bisTag null = Fassung ohne Datum für die Einladungs-Mail (das Datum steht erst bei der Annahme fest)
 export const sondervereinbarungText = (bisTag) =>
   "Sondervereinbarung zu deiner Einladung (gilt vor § 5 des Vertrags): " +
@@ -382,6 +427,8 @@ export const sondervereinbarungText = (bisTag) =>
   "Du hinterlegst dafür kein Zahlungsmittel. Die Gebühren von Stripe für die Zahlungen deiner Kunden zahlst du auch im Gratismonat selbst, direkt an Stripe. " +
   "Die kostenlose Nutzung endet automatisch, ohne dass du kündigen musst, und Tattoofin berechnet dir dafür nichts. " +
   "Danach kannst du keine neuen Zahlungen mehr annehmen (Zahlungslinks, Zahlseite, QR-Code und Gutschein-Verkauf). Einloggen, Auszahlungen, Erstattungen " +
-  "und das Einlösen schon verkaufter Gutscheine bleiben möglich. Weiter geht es nur, wenn du selbst bestellst: Paket Monatlich zu " +
-  `${(Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100) / 100).toFixed(2).replace(".", ",")} € im Monat inkl. MwSt., monatlich kündbar. ` +
-  "Bestellst du schon im Gratismonat, zahlst du den ersten Monat erst nach dem Gratismonat.";
+  "und das Einlösen schon verkaufter Gutscheine bleiben möglich. Weiter geht es nur, wenn du selbst bestellst: " +
+  (CFG.aboIntervall === "woche"
+    ? `Paket Wöchentlich zu ${aboPreisText(neuStudio(), { netto: false })} und zum Ende jeder Woche kündbar. Bestellst du schon im Gratismonat, zahlst du die erste Woche erst nach dem Gratismonat.`
+    : `Paket Monatlich zu ${(Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100) / 100).toFixed(2).replace(".", ",")} € im Monat inkl. MwSt., monatlich kündbar. ` +
+      "Bestellst du schon im Gratismonat, zahlst du den ersten Monat erst nach dem Gratismonat.");

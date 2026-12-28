@@ -23,7 +23,7 @@
 //      Job ab. Rechnungen ohne Abo (Setup, Einmalzahlung, Provisions-Monatsrechnung) sperren nie.
 //   Secrets: STRIPE_WEBHOOK_SECRET (1) und STRIPE_CONNECT_WEBHOOK_SECRET (2)
 import { reservierungFreigeben } from "./_lib/gutschein-shop.mjs";
-import { CFG, istApple, aboPflichtig, aboGesperrt } from "./_lib/config.mjs";
+import { CFG, istApple, aboPflichtig, aboGesperrt, aboBrutto, aboPaketName, aboZahlungWort } from "./_lib/config.mjs";
 import { aboIdAus, istEigenesAbo, aboSperren, aboEntsperren, sperrPruefung, entsperrPruefung, ankuendigungMerken } from "./_lib/abo-sperre.mjs";
 import { json, fail, now, brutto, handler } from "./_lib/util.mjs";
 import { stripe, verifyWebhook } from "./_lib/stripe.mjs";
@@ -329,14 +329,14 @@ export default handler(async (req) => {
           if (testBis) {
             const ohneKarte = s.testKarte === false;
             await notify(s, mails.testwocheGestartet(s, { testBis, ohneKarte }));
-            await notifyAdmin("Neue Testwoche gestartet (Paket Monatlich) 🧪", s, { ...paketDetails(s), Testwoche_bis: testBis.slice(0, 10), Karte: ohneKarte ? "noch keine (Testwoche ohne Karte)" : "hinterlegt",
+            await notifyAdmin(`Neue Testwoche gestartet (Paket ${aboPaketName(s)}) 🧪`, s, { ...paketDetails(s), Testwoche_bis: testBis.slice(0, 10), Karte: ohneKarte ? "noch keine (Testwoche ohne Karte)" : "hinterlegt",
               Erste_Abbuchung: ohneKarte ? "nur wenn das Studio vor dem Ende eine Karte hinterlegt, sonst endet das Abo automatisch ohne Kosten" : "am Ende der Testwoche, außer das Studio kündigt vorher", Abo: s.stripe.subscriptionId,
               ...(s.quelle ? { Herkunft: Object.values(s.quelle).join(" · ") } : {}), ...rechnungsDetails });
             await log("abo.testwoche-gestartet", { studioId: s.id, subscriptionId: s.stripe.subscriptionId, testBis });
             break;
           }
-          await notify(s, mails.aboGestartet(s, { betragCent: o.amount_total ?? brutto(s.monatNetto || CFG.monatNettoAlt), rechnungUrl }));
-          await notifyAdmin("Neuer Abschluss (Paket Monatlich) 🎉", s, { ...paketDetails(s), Erste_Zahlung: euroText(o.amount_total || 0) + " brutto", Abo: s.stripe.subscriptionId, ...rechnungsDetails });
+          await notify(s, mails.aboGestartet(s, { betragCent: o.amount_total ?? aboBrutto(s, CFG.monatNettoAlt), rechnungUrl }));
+          await notifyAdmin(`Neuer Abschluss (Paket ${aboPaketName(s)}) 🎉`, s, { ...paketDetails(s), Erste_Zahlung: euroText(o.amount_total || 0) + " brutto", Abo: s.stripe.subscriptionId, ...rechnungsDetails });
           await log("abo.gestartet", { studioId: s.id, subscriptionId: s.stripe.subscriptionId });
           break;
         }
@@ -396,7 +396,7 @@ export default handler(async (req) => {
           s.stripe.invoiceId = o.id;
           await saveStudio(s);
           await notify(s, mails.aboGestartet(s, { betragCent: o.amount_paid, rechnungUrl: o.hosted_invoice_url || "" }));
-          await notifyAdmin("Testwoche vorbei: erste Monatszahlung bezahlt 🎉", s, { ...paketDetails(s), Betrag: euroText(o.amount_paid) + " brutto", Rechnung: o.number || o.id });
+          await notifyAdmin(`Testwoche vorbei: erste ${aboZahlungWort(s)} bezahlt 🎉`, s, { ...paketDetails(s), Betrag: euroText(o.amount_paid) + " brutto", Rechnung: o.number || o.id });
           await log("abo.erste-zahlung-nach-testwoche", { studioId: s.id, invoiceId: o.id });
           break;
         }

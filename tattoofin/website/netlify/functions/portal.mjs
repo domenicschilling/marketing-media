@@ -64,7 +64,7 @@ import { geraeteWiderrufen } from "./_lib/app-geraete.mjs";
 import { stripe, dashboardLink, accountSession, ensureConnectedAccount } from "./_lib/stripe.mjs";
 import { karteOderWeiterCheckout, testOhneKarte, testEndeOhneKarte, inTestwoche, aboZahlungsmittel } from "./_lib/domain.mjs";
 import { anzahlungAus, ANZAHLUNG_AUS_TEXT, hatUmstellungsangebot, umstellungCheckout, gratisWeiterCheckout, notify, notifyAdmin, connectUrl, connectUrlGehostet, darfKassieren, studioAdresseDa, provisionVerdient, kontoAbgleichen, eingebettet, klarnaFuer, provisionZahlung, aufstellerBezahlt, aufstellerLogoLoeschen, istAufstellerPruefStudio, kuendigungEinreichen, kuendigungZuruecknehmen, zahlungAbgleichen, gesamtCent } from "./_lib/domain.mjs";
-import { fuerStudio, oeffentlich, zahlungsLink, trinkgeldAn } from "./_lib/studio-ansicht.mjs";
+import { fuerStudio, oeffentlich, zahlungsLink, trinkgeldAn, preisAusgabe } from "./_lib/studio-ansicht.mjs";
 import { randomBytes } from "node:crypto";
 import { KLARNA_NAME, PFLICHTSATZ_STUDIO, gutscheinWort, GUTSCHEIN_HINWEIS } from "./_lib/klarna-texte.mjs";
 import { materialLinks, werbungMitKlarna, AUFSTELLER_ENTFALLEN, aufstellerFuerPruefApp } from "./_lib/werbung.mjs";
@@ -136,7 +136,7 @@ export const ABO_GESPERRT_TITEL = "Dein Abo ist nicht bezahlt";
 export const TESTENDE_GESPERRT_TITEL = "Deine Testwoche ist vorbei";
 const sperrAntwort = (s) => (s._app
   ? { error: ZUGANG_GESPERRT_TEXT, code: "zugang_gesperrt" }
-  : { error: testendeGesperrt(s) ? TESTENDE_GESPERRT_TITEL : ABO_GESPERRT_TITEL, code: "abo_gesperrt", ...(testendeGesperrt(s) ? { monatNetto: s.monatNetto || CFG.monatNetto } : {}), sperre: sperreOeffentlich(s), firma: s.firma || "", kuendigung: s.kuendigung ? { zum: s.kuendigung.zum || null } : null });
+  : { error: testendeGesperrt(s) ? TESTENDE_GESPERRT_TITEL : ABO_GESPERRT_TITEL, code: "abo_gesperrt", ...(testendeGesperrt(s) ? { monatNetto: s.monatNetto || CFG.monatNetto, ...preisAusgabe(s) } : {}), sperre: sperreOeffentlich(s), firma: s.firma || "", kuendigung: s.kuendigung ? { zum: s.kuendigung.zum || null } : null });
 
 // ---- Erstattung (Web und App) ----
 export const ERSTATTUNG_GRUENDE = { abgesagt: "Termin abgesagt", falscher_betrag: "Falscher Betrag", doppelt: "Doppelt bezahlt", anderer: "Anderer Grund" };

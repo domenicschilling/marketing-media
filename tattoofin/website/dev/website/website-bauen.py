@@ -34,7 +34,7 @@ def fn(text=FN_K):
     return f'<p class="raten-fn">{text}</p>'
 
 
-def seitenkopf(h1, satz, ort, stempel=None, krumen=None, unter="", zeile="Danach [[preis.monat]] im Monat · monatlich kündbar"):
+def seitenkopf(h1, satz, ort, stempel=None, krumen=None, unter="", zeile="Danach [[preis.woche]] pro Woche · [[preis.rund]]"):
     k = ""
     if krumen:
         k = '<p class="krumen"><a href="/">Start</a> › ' + " › ".join(f'<a href="{h}">{t}</a>' for t, h in krumen) + "</p>\n      "
@@ -104,7 +104,7 @@ def weiter(ort, titel, verwandt):
       <h2 id="weiter-titel">{titel}</h2>
       <div class="weiter">
         {R.knopf(ort + "-schluss")}
-        <p class="zeile">{"[[preis.testwoche]]"} testen, danach [[preis.monat]] [[preis.zusatz]] · monatlich kündbar · <a href="{wa}" data-umami-event="whatsapp-{ort}">Fragen? WhatsApp an [[kontakt.whatsapp]]</a>, wir antworten [[kontakt.antwortzeit]].</p>
+        <p class="zeile">{"[[preis.testwoche]]"} testen, danach [[preis.woche]] [[preis.zusatz]] ([[preis.rund]]) · [[preis.kuendbar]] · <a href="{wa}" data-umami-event="whatsapp-{ort}">Fragen? WhatsApp an [[kontakt.whatsapp]]</a>, wir antworten [[kontakt.antwortzeit]].</p>
       </div>
       <ul class="verwandt" aria-label="Weitere Seiten">{v}</ul>
     </section>'''
@@ -142,7 +142,7 @@ WA = html.escape(R.wa_link())
 ANKER = motiv("motiv-3", "Flash-Anker mit Banderole Termin", "tf-b2-z", "tf-s3")
 seite("/funktionen/anzahlung/",
       "Tattoo-Anzahlung per Link: erst bezahlt, dann Termin | Tattoofin",
-      "Anzahlung fürs Tattoo-Studio per WhatsApp-Link: Kunde zahlt an und bestätigt deine Bedingungen, dann blockst du den Termin. [[preis.monat]] im Monat, ohne Provision.",
+      "Anzahlung fürs Tattoo-Studio per WhatsApp-Link: Kunde zahlt an und bestätigt deine Bedingungen, dann blockst du den Termin. [[preis.woche]] pro Woche, ohne Provision.",
       "funktionen",
       seitenkopf("Erst Anzahlung. Dann&nbsp;Termin.", "Dein Kunde zahlt per Link an und bestätigt deine Bedingungen. Erst dann blockst du den&nbsp;Termin.",
                  "anzahlung", ANKER, KR_F),
@@ -166,7 +166,7 @@ seite("/funktionen/anzahlung/",
           ("An Tattoofin", "0&nbsp;€"), ("Bei dir", "[[beispielAnzahlung.rest]]")],
           "Stripe-Gebühr Karte [[gebuehr.karte]], Klarna [[gebuehr.klarna]]. Die Gebühr zahlst du direkt an Stripe.")
           + '''<div><p class="gross">[[beispielAnzahlung.satz]]</p>
-        <p>Tattoofin kostet [[preis.monat]] [[preis.zusatz]] Keine Provision, keine Einrichtungsgebühr, monatlich kündbar. Die erste Woche testest du ohne Kosten.</p>
+        <p>Tattoofin kostet [[preis.woche]] [[preis.zusatz]], [[preis.rund]]. Keine Provision, keine Einrichtungsgebühr, [[preis.kuendbar]]. Die erste Woche testest du ohne Kosten.</p>
         <a class="mehr-link" href="/preis/">Alles zum Preis →</a></div></div>''')
       + fragen_fuer("anzahlung", "Fragen zur Anzahlung.")
       + weiter("anzahlung", "Nächste Anfrage? Schick den Anzahlungs-Link.", [("Zahlungslink", "/funktionen/zahlungslink/"), ("Klarna im Studio", "/funktionen/ratenzahlung/"), ("Gutschein", "/funktionen/gutschein/"), ("Ratgeber Anzahlung", "/tattoo-anzahlung.html")]),
@@ -176,7 +176,7 @@ seite("/funktionen/anzahlung/",
 SCHWALBE = motiv("motiv-2", "Flash-Schwalbe mit Brief")
 seite("/funktionen/zahlungslink/",
       "Zahlungslink per WhatsApp fürs Tattoo-Studio | Tattoofin",
-      "Betrag eintippen, Link per WhatsApp schicken, bezahlt: ganzer Betrag oder Rest nach der Sitzung, ohne Kartengerät. [[preis.monat]] im Monat, ohne Provision.",
+      "Betrag eintippen, Link per WhatsApp schicken, bezahlt: ganzer Betrag oder Rest nach der Sitzung, ohne Kartengerät. [[preis.woche]] pro Woche, ohne Provision.",
       "funktionen",
       seitenkopf("Betrag rein. Link raus. Bezahlt.", "Für den ganzen Betrag oder den Rest nach der Sitzung. Dein Kunde zahlt am Handy, ohne Kartengerät.",
                  "zahlungslink", SCHWALBE, KR_F),
@@ -196,7 +196,7 @@ seite("/funktionen/zahlungslink/",
       + abschnitt("kosten", "Was es kostet.", '<div class="rechnung">' + zettel("Beispiel: [[beispielLink.betrag]] per Karte", [
           ("Dein Kunde zahlt", "[[beispielLink.betrag]]"), ("Stripe-Gebühr Karte", "[[beispielLink.gebuehr]]"), ("An Tattoofin", "0&nbsp;€"), ("Bei dir", "[[beispielLink.rest]]")],
           "Rechnung: [[gebuehr.karte]]. Klarna [[gebuehr.klarna]]. Die Gebühr zahlst du direkt an Stripe.")
-          + '<div><p>Tattoofin kostet [[preis.monat]] [[preis.zusatz]], egal wie viele Links du schickst.</p><a class="mehr-link" href="/preis/">Alles zum Preis →</a></div></div>')
+          + '<div><p>Tattoofin kostet [[preis.woche]] [[preis.zusatz]], egal wie viele Links du schickst.</p><a class="mehr-link" href="/preis/">Alles zum Preis →</a></div></div>')
       + fragen_fuer("zahlungslink", "Fragen zum Zahlungslink.")
       + weiter("zahlungslink", "Nächster Termin? Schick den Link.", [("Anzahlung", "/funktionen/anzahlung/"), ("Klarna im Studio", "/funktionen/ratenzahlung/"), ("iPhone-App", "/funktionen/app/")]),
       krumen=KR_F + [("Zahlungslink", "/funktionen/zahlungslink/")])
@@ -240,7 +240,7 @@ seite("/funktionen/ratenzahlung/",
       + abschnitt("kosten", "Was es kostet.", '<div class="rechnung">' + zettel("Dein Kunde zahlt [[beispielRaten.betrag]] per Klarna", [
           ("Stripe-Gebühr Klarna", "[[beispielRaten.gebuehrKlarna]]"), ("An Tattoofin", "0&nbsp;€"), ("Bei dir", "[[beispielRaten.rest]]")],
           "Klarna [[gebuehr.klarna]], mit Karte [[beispielRaten.gebuehrKarte]] Gebühr. Beispielrechnung ohne Gewähr. Die Gebühr zahlst du direkt an Stripe.")
-          + '<div><p>Tattoofin kostet [[preis.monat]] [[preis.zusatz]] Über Tattoofin bekommt dein Studio von Klarna keine Provision und keinen Vorteil für Raten*.</p>'
+          + '<div><p>Tattoofin kostet [[preis.woche]] [[preis.zusatz]] Über Tattoofin bekommt dein Studio von Klarna keine Provision und keinen Vorteil für Raten*.</p>'
           + fn() + '<a class="mehr-link" href="/preis/">Alles zum Preis →</a></div></div>')
       + abschnitt("regeln", "Was du beachten musst.", '''<ul class="text" style="padding-left:1.2em">
         <li><b>Nichts versprechen.</b> Keine Raten*, Zinsen oder Freigaben zusagen. Im Gespräch passt: „Beim Bezahlen siehst du, welche Zahlarten dir angeboten werden.“</li>
@@ -258,7 +258,7 @@ seite("/funktionen/ratenzahlung/",
 GUTSCHEIN = motiv("motiv-5", "Flash-Gutschein-Karte")
 seite("/funktionen/gutschein/",
       "Tattoo-Gutscheine online verkaufen | Tattoofin",
-      "Tattoo-Gutscheine per Link verkaufen: Dein Kunde zahlt am Handy und bekommt Code und PDF per E-Mail. [[preis.monat]] im Monat, ohne Provision.",
+      "Tattoo-Gutscheine per Link verkaufen: Dein Kunde zahlt am Handy und bekommt Code und PDF per E-Mail. [[preis.woche]] pro Woche, ohne Provision.",
       "funktionen",
       seitenkopf("Gutscheine per Link&nbsp;verkaufen.", "Dein Kunde zahlt am Handy und bekommt Code und PDF per E-Mail. Auch abends, am Wochenende, vor&nbsp;Weihnachten.",
                  "gutschein", GUTSCHEIN, KR_F),
@@ -295,7 +295,7 @@ seite("/funktionen/app/",
       </ul>''')
       + abschnitt("bekommen", "So bekommst du die App.", '<div class="schritte-bild"><div class="text">'
           '<p>Lade die App im App Store und melde dich mit der E-Mail-Adresse deines Studios an.</p>'
-          '<p>Noch kein Konto? Leg dein Studio direkt in der App an oder hier im Browser: 1 Woche testen, danach [[preis.monat]] im Monat inkl. MwSt.</p>'
+          '<p>Noch kein Konto? Leg dein Studio direkt in der App an oder hier im Browser: 1 Woche testen, danach [[preis.woche]] [[preis.zusatz]], [[preis.rund]].</p>'
           '<p>[[preis.kuendigungApp]]</p>'
           '<p class="app-store-zeile">' + R.app_store("app-seite") + '</p>'
           '<p>Die App ist im Preis enthalten. Eine eigene Android-App gibt es nicht.</p></div>' + FILM + "</div>")
@@ -327,7 +327,7 @@ karten = "".join(
     for slug, m, t, w, s, r in KARTEN)
 seite("/funktionen/",
       "Funktionen für dein Tattoo-Studio | Tattoofin",
-      "Anzahlung vorab, Zahlungslink per WhatsApp, Gutscheine per Link, Klarna für deine Kunden und die iPhone-App. [[preis.monat]] im Monat, ohne Provision.",
+      "Anzahlung vorab, Zahlungslink per WhatsApp, Gutscheine per Link, Klarna für deine Kunden und die iPhone-App. [[preis.woche]] pro Woche, ohne Provision.",
       "funktionen",
       seitenkopf("Für jede Zahlung ein&nbsp;Link.", "Anzahlung, Rest, Gutschein: Du schickst einen Link, dein Kunde zahlt am&nbsp;Handy.", "funktionen"),
       abschnitt("liste", "Was du damit machen kannst.", f'<ul class="karten karten-3">{karten}</ul>')
@@ -346,7 +346,7 @@ seite("/funktionen/",
 # ---------------------------------------------------------------- /so-gehts/
 seite("/so-gehts/",
       "So geht’s: Anmelden, Stripe-Konto, erster Link | Tattoofin",
-      "So fängst du an: anmelden, Stripe-Konto anlegen, mit unserem Team einrichten, ersten Link schicken. 1 Woche testen, danach [[preis.monat]] im Monat.",
+      "So fängst du an: anmelden, Stripe-Konto anlegen, mit unserem Team einrichten, ersten Link schicken. 1 Woche testen, danach [[preis.woche]] pro Woche.",
       "so-gehts",
       seitenkopf("So fängst du&nbsp;an.", "Anmelden, Stripe-Konto anlegen, einrichten. Unser Team hilft dir per&nbsp;WhatsApp.", "so-gehts",
                  motiv("herz-bezahlt", "Flash-Herz mit Banderole Bezahlt", "tf-b1-z", "tf-s1z")),
@@ -363,7 +363,7 @@ seite("/so-gehts/",
       </ul>''')
       + abschnitt("testwoche", "Die Testwoche.", '''<div class="text">
         <p>[[preis.testBedingung]]</p>
-        <p>Danach kostet Tattoofin [[preis.monat]] [[preis.zusatz]], [[preis.kuendigung]]. [[preis.kuendigungApp]]</p>
+        <p>Danach kostet Tattoofin [[preis.woche]] [[preis.zusatz]], [[preis.rund]], [[preis.kuendigung]]. [[preis.kuendigungApp]]</p>
         <p><a class="mehr-link" href="/vertrag.html" data-umami-event="vertrag-lesen">Vertrag vorab lesen</a></p>
       </div>''')
       + fragen_fuer("so-gehts", "Fragen zum Anfang.")
@@ -375,15 +375,15 @@ PREIS_BLOCK = '''
     <section class="preis" id="preis-schild" aria-labelledby="preis-titel">
       <div class="preis-innen">
         <h2 id="preis-titel">[[beispielAnzahlung.satz]]</h2>
-        <p class="preis-rechnung">Kunde kommt nicht? [[beispielAnzahlung.betrag]] Anzahlung, minus Stripe-Gebühr [[beispielAnzahlung.gebuehr]] =&nbsp;[[beispielAnzahlung.rest]]. Tattoofin kostet [[preis.monat]] im Monat.</p>
+        <p class="preis-rechnung">Kunde kommt nicht? [[beispielAnzahlung.betrag]] Anzahlung, minus Stripe-Gebühr [[beispielAnzahlung.gebuehr]] =&nbsp;[[beispielAnzahlung.rest]]. Tattoofin kostet [[preis.woche]] pro Woche.</p>
         <div class="preis-schild">
           <svg class="faden" viewBox="0 0 120 90" aria-hidden="true" focusable="false"><path d="M60 8 C42 30 78 52 60 86" fill="none" stroke="#fff7e3" stroke-width="4" stroke-linecap="round"/></svg>
           <span class="reisszwecke" aria-hidden="true"></span>
           <div class="anhaenger">
             <span class="loch" aria-hidden="true"></span>
             <strong class="betrag">[[preis.betrag]]<span class="eur">€</span></strong>
-            <span class="einheit">im Monat, inkl. MwSt.</span>
-            <span class="brutto">([[preis.netto]] netto) · [[preis.zielgruppe]].</span>
+            <span class="einheit">[[preis.einheit]]</span>
+            <span class="brutto">([[preis.netto]] netto) · Abbuchung jede Woche · kündbar zum Ende der Woche · [[preis.rundKurz]] · [[preis.zielgruppe]].</span>
           </div>
         </div>
         <div class="beleg">
@@ -401,7 +401,7 @@ PREIS_BLOCK = '''
           <ul class="sticker-reihe" aria-label="Das gehört dazu">
             <li>Keine Provision</li>
             <li>Keine Einrichtungsgebühr</li>
-            <li>Monatlich kündbar</li>
+            <li>Wöchentlich kündbar</li>
             <li>Unser Team richtet’s mit dir ein</li>
           </ul>
           <div class="wege">''' + R.knopf("preis-schild") + '''<a class="wa" href="/vertrag.html" data-umami-event="vertrag-lesen">Vertrag vorab lesen</a></div>
@@ -409,11 +409,11 @@ PREIS_BLOCK = '''
       </div>
     </section>'''
 seite("/preis/",
-      "Preis: [[preis.monat]] im Monat, keine Provision | Tattoofin",
-      "Tattoofin kostet [[preis.monat]] im Monat inkl. MwSt.: keine Provision, keine Einrichtungsgebühr, monatlich kündbar. Dazu die Stripe-Gebühr je Zahlung.",
+      "Preis: [[preis.woche]] pro Woche, keine Provision | Tattoofin",
+      "Tattoofin kostet [[preis.woche]] pro Woche inkl. MwSt. ([[preis.rund]]): keine Provision, keine Einrichtungsgebühr, [[preis.kuendbar]]. Dazu die Stripe-Gebühr je Zahlung.",
       "preis",
-      seitenkopf("Ein Preis. Keine&nbsp;Provision.", "[[preis.monat]] [[preis.zusatz]] Dazu nur die Gebühr von Stripe je Zahlung. Die erste Woche testest du ohne&nbsp;Kosten.", "preis",
-                 zeile="[[preis.zielgruppe]] · monatlich kündbar"),
+      seitenkopf("Ein Preis. Keine&nbsp;Provision.", "[[preis.woche]] [[preis.zusatz]], [[preis.rund]]. Dazu nur die Gebühr von Stripe je Zahlung. Die erste Woche testest du ohne&nbsp;Kosten.", "preis",
+                 zeile="[[preis.zielgruppe]] · [[preis.kuendbar]]"),
       "\n    </div>" + PREIS_BLOCK + '\n    <div class="seite">'
       + abschnitt("dabei", "Was dazugehört.", '''<ul class="karten karten-3">
         <li class="karte"><h3>Alle Funktionen</h3><p>Anzahlung, Zahlungslink, Gutschein, Klarna für deine Kunden. <a href="/funktionen/">Ansehen</a></p></li>
@@ -421,7 +421,7 @@ seite("/preis/",
         <li class="karte"><h3>QR-Code zum Ausdrucken</h3><p>Für die Theke. Dein Kunde scannt und zahlt.</p></li>
         <li class="karte"><h3>Einrichtung mit unserem Team</h3><p>Per WhatsApp, mit einer Testzahlung.</p></li>
         <li class="karte"><h3>Keine Provision</h3><p>Egal, wie viel du kassierst. Das Geld geht direkt auf dein Stripe-Konto.</p></li>
-        <li class="karte"><h3>Monatlich kündbar</h3><p>Im Portal, zum Ende des Abrechnungsmonats.</p></li>
+        <li class="karte"><h3>Wöchentlich kündbar</h3><p>Im Portal, zum Ende der laufenden Woche.</p></li>
       </ul>''')
       + abschnitt("gebuehren", "Was du an Stripe zahlst.", '<div class="rechnung rechnung-2">'
           + zettel("Anzahlung per Karte", [("Dein Kunde zahlt", "[[beispielAnzahlung.betrag]]"), ("Stripe-Gebühr", "[[beispielAnzahlung.gebuehr]]"), ("An Tattoofin", "0&nbsp;€"), ("Bei dir", "[[beispielAnzahlung.rest]]")])
@@ -430,17 +430,17 @@ seite("/preis/",
       + abschnitt("bedingungen", "Testwoche, Kündigung, Ablehnung.", '''<div class="text">
         <p><b>Testwoche:</b> [[preis.testBedingung]]</p>
         <p><b>Kündigung:</b> [[preis.kuendigung]]. [[preis.kuendigungApp]] Dein Stripe-Konto bleibt bei dir, Zahlungslinks und QR-Code enden.</p>
-        <p><b>Lehnt Stripe dein Studio endgültig ab,</b> bekommst du die gezahlten Monate zurück, außer bei falschen Angaben oder Pflichtverletzung.</p>
+        <p><b>Lehnt Stripe dein Studio endgültig ab,</b> bekommst du das an Tattoofin gezahlte Geld zurück, außer bei falschen Angaben oder Pflichtverletzung.</p>
         <p><b>[[preis.zielgruppe]].</b> Tattoofin ist für Studios und selbstständige Artists mit Gewerbe.</p>
         <p><a class="mehr-link" href="/vertrag.html" data-umami-event="vertrag-lesen">Vertrag vorab lesen</a></p>
       </div>''')
       + fragen_fuer("preis", "Fragen zum Preis.")
       + weiter("preis", "Eine Woche testen. Heute 0&nbsp;<span class=\"eur-z\">€</span>.", [("Funktionen", "/funktionen/"), ("So geht’s", "/so-gehts/"), ("Fragen", "/fragen/")]),
-      ld=[{"@type": "Product", "name": "Tattoofin Paket Monatlich", "brand": {"@id": LIVE + "/#org"},
-           "description": "Zahlungslinks, Anzahlungen, Gutscheine und Klarna für Tattoo-Studios. [[preis.testwoche]] testen, danach [[preis.monat]] im Monat inkl. MwSt., keine Provision, monatlich kündbar.",
-           "offers": {"@type": "Offer", "price": "[[preis.monatZahl]]", "priceCurrency": "EUR", "url": LIVE + "/preis/",
-                      "priceSpecification": {"@type": "UnitPriceSpecification", "price": "[[preis.monatZahl]]", "priceCurrency": "EUR", "valueAddedTaxIncluded": True,
-                                             "referenceQuantity": {"@type": "QuantitativeValue", "value": 1, "unitCode": "MON"}}}}],
+      ld=[{"@type": "Product", "name": "Tattoofin Paket Wöchentlich", "brand": {"@id": LIVE + "/#org"},
+           "description": "Zahlungslinks, Anzahlungen, Gutscheine und Klarna für Tattoo-Studios. [[preis.testwoche]] testen, danach [[preis.woche]] pro Woche inkl. MwSt. ([[preis.rund]]), keine Provision, [[preis.kuendbar]].",
+           "offers": {"@type": "Offer", "price": "[[preis.wocheZahl]]", "priceCurrency": "EUR", "url": LIVE + "/preis/",
+                      "priceSpecification": {"@type": "UnitPriceSpecification", "price": "[[preis.wocheZahl]]", "priceCurrency": "EUR", "valueAddedTaxIncluded": True, "unitText": "Woche",
+                                             "referenceQuantity": {"@type": "QuantitativeValue", "value": 1, "unitCode": "WEE"}}}}],
       krumen=[("Preis", "/preis/")])
 
 # ---------------------------------------------------------------- /fragen/
@@ -481,7 +481,7 @@ seite("/ueber-uns/",
       </div>''')
       + abschnitt("geld", "Wie das Geld läuft.", '''<div class="text">
         <p>Zahlungspartner ist <b>Stripe</b>. Jedes Studio hat sein eigenes Stripe-Konto, das Geld deiner Kunden geht direkt dorthin und von dort auf dein Bankkonto. Über unser Konto läuft es nicht.</p>
-        <p>Tattoofin nimmt keine Provision. Du zahlst [[preis.monat]] [[preis.zusatz]], die Gebühr je Zahlung zahlst du direkt an Stripe.</p>
+        <p>Tattoofin nimmt keine Provision. Du zahlst [[preis.woche]] [[preis.zusatz]], die Gebühr je Zahlung zahlst du direkt an Stripe.</p>
         <p>Zahlt dein Kunde mit Klarna in Raten*, ist Klarna sein Vertragspartner, nicht Tattoofin und nicht du. [[firma.hinweis]]</p>
       </div>''' + fn())
       + abschnitt("schriftlich", "Was du vorab lesen kannst.", '''<ul class="karten karten-3">

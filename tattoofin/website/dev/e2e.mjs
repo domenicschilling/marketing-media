@@ -156,7 +156,7 @@ try {
     const ds = fs.readFileSync(path.join(root, "public/datenschutz.html"), "utf8");
     check(!/aufsteller/i.test(ds), "Datenschutz: kein Absatz und kein Empfänger zum QR-Aufsteller mehr (Entscheidung Domenic 16.11.2026)");
     const cfgOeff = await (await fetch(BASE + "/api/config")).json();
-    check(!/aufsteller/i.test(JSON.stringify(cfgOeff)) && cfgOeff.vertragVersion === "2026-12h", "GET /api/config ohne Aufsteller-Preis/-Pakete, Vertrag 2026-12h");
+    check(!/aufsteller/i.test(JSON.stringify(cfgOeff)) && cfgOeff.vertragVersion === "2026-12i" && cfgOeff.wocheNetto === 966 && cfgOeff.aboIntervall === "woche", "GET /api/config ohne Aufsteller-Preis/-Pakete, Vertrag 2026-12i, Wochenpreis 966 netto");
   }
   const p0 = await neueSeite();
   await p0.goto(BASE + "/");
@@ -220,7 +220,7 @@ try {
     check(fehler.length === 0, "Hero = genau der erste Bildschirm auf 14 Geräten (inkl. 320×460 und Handy quer) (Start, /studios, Varianten No-Show und Gutschein): Unterkante = Fensterhöhe ±8 px, Knopf und Preiszeile sichtbar, nichts verdeckt, hochkant Knopf mittig (±4 px); untere Leiste beim Laden nie sichtbar, am Handy nach dem Hero-Knopf da; Cookie-Hinweis verdeckt nie Knopf/Preiszeile, nach dem Hero da, Knöpfe gleich groß", fehler.slice(0, 2).join(" ; ").slice(0, 400)); }
   check(await p0.locator("#preis").count() === 1 && await p0.locator("#r-monat").count() === 0, "Ein Preis auf der Startseite, kein Paket-Rechner");
   const preise = await p0.textContent("#preis");
-  check(preise.includes("49,90") && preise.includes("41,93") && !preise.includes("58,31") && !preise.includes("999") && !preise.includes("Einmalzahlung") && !/Gründer|Profi\b|Risikofrei|10 %|900 €|Grundge/.test(preise) && !/Raten\*|Klarna\*/.test(preise), "Preisbereich: nur 49,90 € inkl. MwSt. (klein 41,93 € netto), kein 58,31 €, keine Raten-Aussage (deshalb dort kein Warnsatz nötig)");
+  check(preise.includes("11,50") && preise.includes("9,66") && /pro Woche/.test(preise) && /rund 50.€ im Monat/.test(preise) && !preise.includes("49,90") && !preise.includes("58,31") && !preise.includes("999") && !preise.includes("Einmalzahlung") && !/Gründer|Profi\b|Risikofrei|10 %|900 €|Grundge/.test(preise) && !/Raten\*|Klarna\*/.test(preise), "Preisbereich: nur 11,50 € pro Woche inkl. MwSt. (klein 9,66 € netto, rund 50 € im Monat), kein 49,90 €, kein 58,31 €, keine Raten-Aussage (deshalb dort kein Warnsatz nötig)");
   // Seit 16.11.2026 auch im Nutzen-Block direkt unter dem Hero erlaubt, aber nur mit eigener Fußnote im selben Abschnitt ≤ 560 px unter jeder Aussage
   { const raten = await p0.evaluate(() => { const y = (e) => e.getBoundingClientRect().top + scrollY;
       const cl = [...document.querySelectorAll("main h1, main h2, main h3, main p, main li, main span, main div")].filter((e) => !e.closest("#fragen, .fragen, [hidden]") && e.getBoundingClientRect().height > 1 && e.children.length < 6 && /(Raten|Klarna|Ratenzahlung)\*/.test(e.textContent) && !/Achtung! Kreditaufnahme/.test(e.textContent));
@@ -232,12 +232,12 @@ try {
   { const domenic = (await p0.content()).match(/Domenic/g) || []; check(domenic.length === 0, "Startseite: spricht vom Team, nicht von Domenic"); }
   { const sichtbar = await p0.evaluate(() => document.body.innerText); check(!/Ich spar noch|Einmalzahlung|beiden Paketen|999 €/.test(sichtbar), "Startseite: kein „Ich spar noch.“, keine Einmalzahlung, keine zwei Pakete"); }
   const ld = await p0.textContent('script[type="application/ld+json"]');
-  check(/"price": "49\.90"/.test(ld) && /"valueAddedTaxIncluded": true/.test(ld) && !/"price": "49\.00"|58,31/.test(ld) && !/Einmalzahlung|999 €/.test(ld) && !/Risikofrei|10 %/.test(ld), "Strukturierte Daten: 49.90 inkl. MwSt., kein Risikofrei");
+  check(/"price": "11\.50"/.test(ld) && /"unitCode": "WEE"/.test(ld) && /"valueAddedTaxIncluded": true/.test(ld) && !/"price": "49\.(00|90)"|58,31/.test(ld) && !/Einmalzahlung|999 €/.test(ld) && !/Risikofrei|10 %/.test(ld), "Strukturierte Daten: 11.50 pro Woche (WEE) inkl. MwSt., kein Risikofrei");
   await p0.waitForTimeout(1000);
   await p0.screenshot({ path: path.join(shots, "landing.png"), fullPage: true });
   const pS = await neueSeite();
   await pS.goto(BASE + "/studios.html");
-  { const sh = await pS.content(); check((await pS.textContent("#preis")).includes("49,90") && !/58,31/.test(sh) && (await pS.locator("#preis .preis-schild").count()) === 1 && !/risikofrei|999&nbsp;|Einmalzahlung/i.test(sh), "/studios: ein Preis, kein Risikofrei, keine Einmalzahlung"); }
+  { const sh = await pS.content(); check((await pS.textContent("#preis")).includes("11,50") && !/49,90|58,31/.test(sh) && (await pS.locator("#preis .preis-schild").count()) === 1 && !/risikofrei|999&nbsp;|Einmalzahlung/i.test(sh), "/studios: ein Preis, kein Risikofrei, keine Einmalzahlung"); }
   { const sh = await pS.content(); check(/noindex/.test(sh) && /utm_source=studios&amp;utm_medium=seite&amp;utm_content=auftakt/.test(sh) && (await pS.locator("#anfrage #anfrage-form input[autocomplete=tel]").count()) === 1 && !/Domenic/.test(sh), "/studios: noindex, Start-Links mit utm, Anfrage-Formular (zugeklappt) mit Autofill, Team statt Domenic"); }
 
   // ---------------------------------------------------------------- A: Paket Start
@@ -313,16 +313,16 @@ try {
   check(kasse.includes("subscription"), "Stripe-Kasse im Abo-Modus (Testwoche: heute 0 €)");
   state = await mock("state");
   const sessAbo = Object.values(state.sessions).find((x) => x.mode === "subscription");
-  check(sessAbo?.line_items?.[0]?.price_data?.recurring?.interval === "month" && sessAbo?.metadata?.paket === "monatlich" && !sessAbo.account, "Abo monatlich auf dem DSX-Konto, Metadaten Paket");
+  check(sessAbo?.line_items?.[0]?.price_data?.recurring?.interval === "week" && sessAbo?.metadata?.paket === "monatlich" && sessAbo?.subscription_data?.metadata?.intervall === "woche" && !sessAbo.account, "Abo wöchentlich auf dem DSX-Konto, Metadaten Paket + Intervall");
   { const li = sessAbo?.line_items?.[0] || {}, n = Number(li.price_data?.unit_amount);
-    check(n === 4193 && li.tax_rates?.length === 1 && n + Math.round(n * 19 / 100) === 4990 && Number(sessAbo.subscription_data?.trial_period_days) === 7 && sessAbo.payment_method_collection === "if_required" && Number(sessAbo.amount_total) === 0, "Abo: 4193 netto + 797 USt. = 4990 brutto nach der Testwoche, 7 Tage Testwoche ohne Karte (payment_method_collection if_required, heute 0 €)"); }
+    check(n === 966 && li.tax_rates?.length === 1 && n + Math.round(n * 19 / 100) === 1150 && Number(sessAbo.subscription_data?.trial_period_days) === 7 && sessAbo.payment_method_collection === "if_required" && Number(sessAbo.amount_total) === 0, "Abo: 966 netto + 184 USt. = 1150 brutto pro Woche nach der Testwoche, 7 Tage Testwoche ohne Karte (payment_method_collection if_required, heute 0 €)"); }
   check(/USt-IdNr\. DE456133925/.test(Object.values(state.customers).find((c) => c.email === "abo@example.com")?.invoice_settings?.footer || ""), "Rechnungsfuß mit DSX + USt-IdNr.");
   await pD.click("#pay");
   await einrichtungEingebettet(pD);
   const aboStudio = await studioPer("abo@example.com");
-  check(aboStudio?.status === "einrichtung" && aboStudio?.paket === "Monatlich" && aboStudio?.provisionProzent === 0, "Abo-Studio in Einrichtung, Paket Monatlich, 0 % Provision");
+  check(aboStudio?.status === "einrichtung" && aboStudio?.paket === "Wöchentlich" && aboStudio?.provisionProzent === 0, "Abo-Studio in Einrichtung, Paket Wöchentlich, 0 % Provision");
   check(mailsAn("abo@example.com").some((m) => /Deine Testwoche läuft bis/.test(m.subject)), "E-Mail: Testwoche gestartet (läuft bis …)");
-  check(mailsAn("domenicschilling@gmail.com").some((m) => m.subject.includes("Paket Monatlich") && m.subject.includes("Ink Abo")) && !mailsAn("domenicschilling@gmail.com").some((m) => /Aufsteller|aufsteller\.html|Gravurdatei/.test(m.subject + m.html) && m.subject.includes("Ink Abo")), "Admin-Mail Monatlich: ohne QR-Aufsteller (eingestellt)");
+  check(mailsAn("domenicschilling@gmail.com").some((m) => m.subject.includes("Paket Wöchentlich") && m.subject.includes("Ink Abo")) && !mailsAn("domenicschilling@gmail.com").some((m) => /Aufsteller|aufsteller\.html|Gravurdatei/.test(m.subject + m.html) && m.subject.includes("Ink Abo")), "Admin-Mail Wöchentlich: ohne QR-Aufsteller (eingestellt)");
   check(!mailsAn("abo@example.com").some((m) => /Aufsteller/i.test(m.subject + m.html)), "Mails an das Abo-Studio: kein Aufsteller");
   check(Object.values((await mock("state")).accounts).find((a) => a.email === "abo@example.com")?.type === "standard", "Monatlich: eigenes Standard-Konto");
   const kAbo = await api(pD, "/api/portal/kuendigung", { method: "POST", body: { grund: "Test", garantie: true } });
@@ -335,7 +335,7 @@ try {
   const aboAdmin = await admin(`studio/${aboStudio.id}`);
   check(!("aufstellerLink" in aboAdmin) && aboAdmin.studio && !("aufsteller" in (aboAdmin.studio.vertrag || {})), "Admin: kein Gravur-Link mehr, neuer Vertrag ohne Aufsteller-Feld");
   const inklAbo = await api(pD, "/api/portal");
-  check(!("aufsteller" in inklAbo.data.studio) && !("aufstellerInklusive" in inklAbo.data.studio) && inklAbo.data.studio.paketName === "Monatlich", "Dashboard-Daten: Paket Monatlich ohne Aufsteller-Felder");
+  check(!("aufsteller" in inklAbo.data.studio) && !("aufstellerInklusive" in inklAbo.data.studio) && inklAbo.data.studio.paketName === "Wöchentlich", "Dashboard-Daten: Paket Wöchentlich ohne Aufsteller-Felder");
 
   // ---------------------------------------------------------------- D2: Einfache Anmeldung (16.11.2026)
   console.log("Einfache Anmeldung: ein Bildschirm, 4 Felder, kein Häkchen (Zustimmung per Knopf), 1 Knopf; Rechnungsdaten aus dem Checkout, Adresse aus dem Stripe-Konto bzw. der Karte");
@@ -391,7 +391,7 @@ try {
       check(sE.vertrag?.bestaetigung?.art === "knopf" && sE.vertrag.bestaetigung.version === "v2" && Boolean(satz) && sE.vertrag.bestaetigung.text === satz, "Vertragsannahme: Art „Knopf“ und Wortlaut mitgespeichert, gleichlautend mit dem Satz am Knopf auf /start", JSON.stringify({ gespeichert: sE.vertrag?.bestaetigung?.text, seite: satz })); }
     let st = await mock("state");
     const csE = st.sessions[sE.stripe.checkoutSessionId];
-    check(String(csE?.tax_id_collection?.enabled) === "true" && csE.customer_update?.address === "auto" && !csE.payment_method_types && !csE.name_collection && csE.billing_address_collection !== "required" && csE.excluded_payment_method_types?.includes("klarna") && /^Heute 0 €, keine Karte nötig: 7 Tage testen\. .*Ohne Karte endet der Test automatisch, es entstehen keine Kosten\.$/.test(csE.custom_text?.submit?.message || ""), "Abo-Checkout: USt-IdNr. optional, Adresse auto (keine Pflicht), keine festen Zahlarten, kein name_collection, Hinweis „Heute 0 €, keine Karte nötig: 7 Tage testen … ohne Karte keine Kosten“", JSON.stringify({ t: csE?.tax_id_collection, c: csE?.customer_update, m: csE?.custom_text }));
+    check(String(csE?.tax_id_collection?.enabled) === "true" && csE.customer_update?.address === "auto" && [].concat(csE.payment_method_types || []).join() === "card" && !csE.excluded_payment_method_types && !csE.name_collection && csE.billing_address_collection !== "required" && /^Heute 0 €, keine Karte nötig: 7 Tage testen\. .*Ohne Karte endet der Test automatisch, es entstehen keine Kosten\.$/.test(csE.custom_text?.submit?.message || ""), "Abo-Checkout: USt-IdNr. optional, Adresse auto (keine Pflicht), Wochen-Abo nur Karte (kein SEPA, kein Klarna), kein name_collection, Hinweis „Heute 0 €, keine Karte nötig: 7 Tage testen … ohne Karte keine Kosten“", JSON.stringify({ t: csE?.tax_id_collection, c: csE?.customer_update, m: csE?.custom_text }));
     const cusE = st.customers[sE.stripe.customerId];
     check(cusE && !("address" in cusE) && cusE.name === "Ink Einfach" && cusE.phone === "0151 7654321", "Stripe-Kunde: ohne leere Adresse angelegt (ensureCustomer schickt nur vorhandene Angaben)", JSON.stringify(cusE?.address));
     // Abbruch im Checkout → /start?resume…&abbruch=1: 4 Felder vorbelegt, Knopf erneut, gleicher Stripe-Kunde, nichts überschrieben
@@ -416,8 +416,8 @@ try {
     await pE.waitForURL(/app\.html/, { timeout: 30000 });
     const sE3 = await storeMod.studioBy("email", "einfach@example.com");
     check(sE3.status === "einrichtung" && sE3.ustid === "DE123456789" && sE3.rechnungsadresse?.strasse === "Rechnungsweg 7" && sE3.rechnungsadresse?.ort === "Bamberg" && sE3.rechnungsname === "Ink Einfach GmbH" && !sE3.strasse, "Webhook: USt-IdNr. und Rechnungsadresse aus dem Checkout übernommen, Studio-Adresse NICHT aus der Rechnungsadresse", JSON.stringify({ u: sE3.ustid, r: sE3.rechnungsadresse, s: sE3.strasse }));
-    const mE = mailsAn("domenicschilling@gmail.com").find((m) => m.subject.includes("Paket Monatlich") && m.subject.includes("Ink Einfach"));
-    check(Boolean(mE) && /DE123456789/.test(mE.html) && /Rechnungsweg 7/.test(mE.html), "Admin-Mail „Neuer Abschluss (Paket Monatlich)“ mit USt-IdNr. und Rechnungsadresse");
+    const mE = mailsAn("domenicschilling@gmail.com").find((m) => m.subject.includes("Paket Wöchentlich") && m.subject.includes("Ink Einfach"));
+    check(Boolean(mE) && /DE123456789/.test(mE.html) && /Rechnungsweg 7/.test(mE.html), "Admin-Mail „Neuer Abschluss (Paket Wöchentlich)“ mit USt-IdNr. und Rechnungsadresse");
     // Stripe-Konto ohne Adresse (Standard-Konto liefert keine) → Zahlseite noch nicht bereit, Karte „Adresse deiner Zahlseite“ leer
     await mock("konto-ohne-adresse?an=1");
     await pE.goto(BASE + "/app.html#einrichtung");
@@ -1253,7 +1253,7 @@ try {
   await sendeWebhook(`${BASE}/api/stripe-webhook`, "whsec_mock", "invoice.payment_failed", { id: "in_3ds_e2e", object: "invoice", customer: entCus, metadata: {}, amount_due: 4990, number: "TEST-3DS" });
   const u1 = await admin("uebersicht");
   const e1 = u1.entwuerfe.find((x) => x.id === ent.id);
-  check(e1 && e1.fehler?.dreiDS === true && e1.schritt === "Zahlung fehlgeschlagen" && e1.paket.name === "Monatlich" && e1.wann && u1.kennzahlen.zahlungFehlgeschlagen14 >= 1 && u1.kennzahlen.abgebrochen14 >= 1, "Entwürfe-Liste: Name, Paket, wann, „3-D-Secure nicht bestätigt“ (auch wenn invoice.payment_failed danach kommt)", JSON.stringify(e1).slice(0, 200));
+  check(e1 && e1.fehler?.dreiDS === true && e1.schritt === "Zahlung fehlgeschlagen" && e1.paket.name === "Wöchentlich" && e1.wann && u1.kennzahlen.zahlungFehlgeschlagen14 >= 1 && u1.kennzahlen.abgebrochen14 >= 1, "Entwürfe-Liste: Name, Paket, wann, „3-D-Secure nicht bestätigt“ (auch wenn invoice.payment_failed danach kommt)", JSON.stringify(e1).slice(0, 200));
   check(!(await admin(`studio/${kaufId}`)).studio.anmeldungFehler && u1.entwuerfe.every((x) => !["live", "einrichtung", "gekuendigt"].includes(u1.studios.find((y) => y.id === x.id)?.status)), "Fehlgeschlagene Zahlung eines aktiven Studios ändert nichts, Entwürfe-Liste nur Entwürfe");
   // Demo-Studio (Apple) getrennt, nie in den Kennzahlen
   const demoE = await admin("app-demo", { body: { email: "review@example.com" } });
@@ -1589,7 +1589,7 @@ try {
     const pR = await neueSeite({ viewport: { width: 390, height: 844 } });
     await pR.goto(`${BASE}/start.html?${q}`); await cookiesAblehnen(pR);
     const info = await pR.textContent("#alert");
-    check(/nicht mehr/.test(info) && /49,90 € im Monat inkl\. MwSt\./.test(info), `start.html?${q}: freundlicher Hinweis auf den Preis`);
+    check(/nicht mehr/.test(info) && /11,50 € pro Woche inkl\. MwSt\./.test(info), `start.html?${q}: freundlicher Hinweis auf den Preis`);
     check(await pR.locator("input[name=paket][value=risikofrei]").count() === 0 && await pR.locator("input[name=paket]").count() === 1 && await pR.locator("input[name=paket][value=monatlich]:checked").count() === 1, `start.html?${q}: nur Monatlich, vorgewählt`);
     await pR.context().close();
   }

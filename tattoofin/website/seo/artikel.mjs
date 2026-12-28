@@ -65,7 +65,7 @@ export const artikel = [
     faq: [
       ["Trägt mein Studio das Risiko, wenn ein Kunde seine Raten nicht zahlt?", "Nein, wenn die Ratenzahlung über einen Anbieter wie Klarna läuft. Der Kunde schließt den Vertrag mit dem Anbieter, dein Studio bekommt den Betrag nach Freigabe ausgezahlt. Das Ausfallrisiko der Raten liegt beim Anbieter."],
       ["Brauche ich eine Erlaubnis als Kreditvermittler?", "Nicht, solange du keine Kredite vermittelst oder berätst, sondern nur eine Zahlungsart anbietest, deren Bedingungen der Anbieter festlegt. Wichtig: keine eigenen Ratenpläne versprechen, keine Zinsen oder Raten zusagen und den Kunden für die Bedingungen auf den Checkout verweisen."],
-      ["Was kostet Ratenzahlung fürs Studio?", "Bei Tattoofin zahlst du 49,90 € im Monat inkl. MwSt., ohne Provision auf deine Zahlungen. Dazu kommen nur die Gebühren des Zahlungsanbieters, die du direkt an Stripe zahlst."],
+      ["Was kostet Ratenzahlung fürs Studio?", "Bei Tattoofin zahlst du 11,50 € pro Woche inkl. MwSt. (rund 50 € im Monat, wöchentlich abgebucht), ohne Provision auf deine Zahlungen. Dazu kommen nur die Gebühren des Zahlungsanbieters, die du direkt an Stripe zahlst."],
       ["Darf ich für Ratenzahlung einen Aufpreis verlangen?", "Nein. Für die Nutzung bestimmter Zahlungsarten darfst du von Verbrauchern grundsätzlich keinen Aufschlag verlangen, und auch die Bedingungen der Anbieter verbieten das in der Regel."],
       ["Was ändert sich ab 20.11.2026?", "Mit der neuen EU-Verbraucherkreditrichtlinie fallen auch kurze Ratenkäufe unter das Verbraucherkreditrecht. Die Pflichten (Prüfung, Informationen) liegen beim Anbieter. Für Studios wichtig: Werbung mit Raten braucht den Hinweis „Achtung! Kreditaufnahme kostet Geld.“ und konkrete Zahlen nur mit Pflichtangaben."],
     ],
@@ -91,12 +91,12 @@ export const artikel = [
 
 <h2 id="kosten">Was es kostet</h2>
 <table>
-<tr><th><span class="sr-nur">Was du bekommst</span></th><th>Monatlich</th></tr>
-<tr><td>An Tattoofin</td><td>49,90 € im Monat inkl. MwSt.</td></tr>
+<tr><th><span class="sr-nur">Was du bekommst</span></th><th>Wöchentlich</th></tr>
+<tr><td>An Tattoofin</td><td>11,50 € pro Woche inkl. MwSt.<br>(rund 50 € im Monat, wöchentlich abgebucht)</td></tr>
 <tr><td>Zahlungsgebühr</td><td>direkt an Stripe, ca. 1,5–3 % je nach Zahlart (z. B. Karte ab 1,5 % + 0,25 €, Klarna ab 2,99 % + 0,35 €)</td></tr>
 <tr><td>Beispiel 1.000 €</td><td>ca. 970–985 € an dich, 0 % Provision</td></tr>
 <tr><td>QR-Code der Zahlseite zum Ausdrucken (Aufkleber, Flyer)</td><td>inklusive</td></tr>
-<tr><td>Laufzeit</td><td>monatlich kündbar</td></tr>
+<tr><td>Laufzeit</td><td>zum Ende jeder Woche kündbar</td></tr>
 </table>
 
 <h2 id="recht">Rechtliches: Was Studios beachten müssen</h2>
@@ -202,7 +202,7 @@ export const artikel = [
 
 <h2 id="kosten">Kosten</h2>
 <ul>
-<li><b>Tattoofin:</b> keine Provision auf deine Zahlungen. Du zahlst 49,90 € im Monat inkl. MwSt., die Klarna-Gebühr (über Stripe ab 2,99 % + 0,35 €) zahlst du direkt an Stripe.</li>
+<li><b>Tattoofin:</b> keine Provision auf deine Zahlungen. Du zahlst 11,50 € pro Woche inkl. MwSt. (rund 50 € im Monat, wöchentlich abgebucht), die Klarna-Gebühr (über Stripe ab 2,99 % + 0,35 €) zahlst du direkt an Stripe.</li>
 </ul>
 
 <h2 id="regeln">Regeln, die du kennen musst</h2>

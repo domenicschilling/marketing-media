@@ -44,7 +44,7 @@
 //                                                 (nie „zweifel“) und entsperrt „frei“.
 //   POST   /api/admin/studio/:id/abo-pruefen      { ausfuehren? } ein Studio bei Stripe prüfen (ausfuehren:true: sperren bzw. entsperren)
 //   POST   /api/admin/studio/:id/abo-freischalten { grund } von Hand freischalten (gilt, bis sie aufgehoben wird); DELETE hebt sie auf
-import { CFG, netto, paketVon, provisionSatz, aboGesperrt, GRATIS_MONATE, gratisAbgelaufen } from "./_lib/config.mjs";
+import { CFG, netto, paketVon, provisionSatz, aboGesperrt, GRATIS_MONATE, gratisAbgelaufen, aboPaketName, aboPreisKurz, neuStudio } from "./_lib/config.mjs";
 import { aboUrteil, abosAbgleichen, aboSperren, aboEntsperren } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, now, handler } from "./_lib/util.mjs";
 import { allStudios, getStudio, saveStudio, zahlungenVon, abrechnungenVon, store, log, normEmail } from "./_lib/store.mjs";
@@ -94,7 +94,7 @@ export default handler(async (req) => {
       await log("einladung-gratismonat", { email, firma, code, gesendet: senden });
       return json({ ok: true, art: "gratismonat", code, link, gesendet: senden, mail: { betreff: m.subject, text: m.text } });
     }
-    return fail("Neue Einladungen mit 0 € Einrichtung und ohne Provision gibt es nicht mehr. Neue Studios melden sich im Paket Monatlich an (49,90 € im Monat inkl. MwSt.). Bereits ausgestellte Einladungs-Codes funktionieren weiter.", 410);
+    return fail(`Neue Einladungen mit 0 € Einrichtung und ohne Provision gibt es nicht mehr. Neue Studios melden sich im Paket ${aboPaketName(neuStudio())} an (${aboPreisKurz(neuStudio())} inkl. MwSt.). Bereits ausgestellte Einladungs-Codes funktionieren weiter.`, 410);
   }
 
   if (bereich === "einladungen" && req.method === "GET") {

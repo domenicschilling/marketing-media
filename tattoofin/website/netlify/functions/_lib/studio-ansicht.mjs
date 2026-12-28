@@ -1,9 +1,12 @@
 // Ausgabe von Studio und Zahlungen an das Studio selbst (Dashboard /api/portal und App /api/app). Ohne interne Werte.
-import { CFG, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, istApple, appleCfg, sandboxKasse, testKasse, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, jetzt } from "./config.mjs";
+import { CFG, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, istApple, appleCfg, sandboxKasse, testKasse, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, jetzt, aboIntervall, aboPreisText, aboPreisKurz, aboKuendbar, aboZahlungWort, neuStudio } from "./config.mjs";
 import { anzahlungAus, hatUmstellungsangebot, connectUrl, darfKassieren, studioAdresseDa, anzahlungsbedingungen, eingebettet, klarnaFuer, klarnaDauerhaft, STATUS, hatGarantie, inTestwoche, testLaeuft, testOhneKarte, testEndeOhneKarte } from "./domain.mjs";
 import { gutscheinStatus, gutscheinUrl, gutscheinWertCent, aktuellerWertCent } from "./gutschein.mjs";
 import { appAdminEmail } from "./auth.mjs";
 
+// Preis-Texte je Studio (seit 28.12.2026): Wochen-Studios „11,50 € pro Woche“, Bestand mit seinem Monatspreis. Gleiche Wörter wie in den Mails.
+export const preisAusgabe = (s) => ({ intervall: aboIntervall(s), preisKurz: aboPreisKurz(s), preisText: aboPreisText(s), kuendbarText: aboIntervall(s) === "woche" ? "zum Ende jeder Woche kündbar" : aboKuendbar(s), zahlungWort: aboZahlungWort(s),
+  ...(aboIntervall(s) === "woche" ? { wocheNetto: s.wocheNetto || CFG.wocheNetto } : {}) });
 // Trinkgeld-Einstellung des Studios (Standard an)
 export const trinkgeldAn = (s) => s?.trinkgeld !== false;
 export const zahlseite = (s) => `${CFG.siteUrl}/zahlen/${s.slug}`;
@@ -59,6 +62,8 @@ export const oeffentlich = (s) => ({
   stripe: s.demo ? DEMO_STRIPE : { klarnaAktiv: s.stripe?.klarnaAktiv, verbunden: Boolean(s.stripe?.accountId), freigegeben: Boolean(s.stripe?.chargesEnabled), auszahlungen: Boolean(s.stripe?.payoutsEnabled), express: s.stripe?.kontoTyp === "express", angabenGemacht: Boolean(s.stripe?.detailsSubmitted), kontoTyp: s.stripe?.kontoTyp || (s.modell === "provision" ? "express" : "standard") },
   klarna: klarnaFuer(s), klarnaDauerhaft: klarnaDauerhaft(s),
   paket: paketVon(s).id, paketName: paketVon(s).name, provisionProzent: provisionSatz(s), monatNetto: s.monatNetto || null,
+  // Seit 28.12.2026: Wochen-Studios (intervall "woche", wocheNetto). preis = fertige Texte je Studio (Bestand = Monat), damit Web und App gleich sprechen
+  ...(s.paket === "monatlich" ? { intervall: aboIntervall(s), wocheNetto: aboIntervall(s) === "woche" ? s.wocheNetto || CFG.wocheNetto : null, preis: preisAusgabe(s) } : {}),
   recht: s.recht ? { version: s.recht.version, am: s.recht.am, aktuell: s.recht.version === CFG.rechtVersion } : null,
   checkliste: s.checkliste || {}, extrasAngefragt: Object.keys(s.extras || {}), eingebettet: eingebettet(), simulation: BAUSTEINE_SIMULIERT,
   anzahlungsbedingungen: anzahlungsbedingungen(s),
@@ -76,9 +81,9 @@ export const oeffentlich = (s) => ({
   // Testwoche (Paket Monatlich, Web). Seit 25.12.2026 ohne Karte: karteFehlt = Hinweis + Knopf „Karte hinterlegen“ (POST /api/portal/karte).
   // beendetOhneKarte = Testwoche ohne Karte vorbei, Knopf „Mit Karte weitermachen“ (gleiche Adresse). monatNetto für den Preis im Text.
   // Testwoche ohne Karte schon vorbei, Stripes Meldung aber noch nicht da (!testLaeuft): gleich „Mit Karte weitermachen“ zeigen.
-  testwoche: inTestwoche(s) && (testLaeuft(s) || !testOhneKarte(s)) ? { bis: s.testBis, karteFehlt: testOhneKarte(s), karteHinterlegt: Boolean(s.karteHinterlegtAm), monatNetto: s.monatNetto || CFG.monatNetto }
-    : testEndeOhneKarte(s) || testOhneKarte(s) ? { bis: s.testBis, beendetOhneKarte: true, monatNetto: s.monatNetto || CFG.monatNetto } : null,
+  testwoche: inTestwoche(s) && (testLaeuft(s) || !testOhneKarte(s)) ? { bis: s.testBis, karteFehlt: testOhneKarte(s), karteHinterlegt: Boolean(s.karteHinterlegtAm), monatNetto: s.monatNetto || CFG.monatNetto, ...preisAusgabe(s) }
+    : testEndeOhneKarte(s) || testOhneKarte(s) ? { bis: s.testBis, beendetOhneKarte: true, monatNetto: s.monatNetto || CFG.monatNetto, ...preisAusgabe(s) } : null,
   // Einladung mit Gratismonat (03.12.2026): bis wann gratis, schon vorbei? „bald“ = Erinnerungszeit (7 Tage vorher). Preis für den Weiter-Knopf.
   gratismonat: istGratismonat(s) && s.gratismonat ? { bisTag: s.gratismonat.bisTag, ende: s.gratismonat.ende, abgelaufen: gratisAbgelaufen(s),
-    bald: !gratisAbgelaufen(s) && Date.parse(s.gratismonat.ende) - jetzt().getTime() <= GRATIS_ERINNERUNG_TAGE * 864e5, monatNetto: CFG.monatNetto } : null,
+    bald: !gratisAbgelaufen(s) && Date.parse(s.gratismonat.ende) - jetzt().getTime() <= GRATIS_ERINNERUNG_TAGE * 864e5, monatNetto: CFG.monatNetto, ...preisAusgabe(neuStudio()) } : null,
 });

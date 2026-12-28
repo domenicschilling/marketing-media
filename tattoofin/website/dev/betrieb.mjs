@@ -37,6 +37,11 @@ process.env.ADMIN_EMAIL = "admin@betrieb.test";
 // Testwoche (17.11.2026): Abschnitte 1–20 prüfen den Abschluss ohne Testwoche (Schalter TESTWOCHE_TAGE=0, gleicher Weg wie vor dem 17.11.);
 // Abschnitt 21 schaltet die Testwoche (7 Tage, Standard live) ein und prüft sie vollständig.
 process.env.TESTWOCHE_TAGE = "0";
+// Wochenpreis (28.12.2026): Die Abläufe hier (Abo-Sperre, Testwoche, Kündigung, Neustart …) prüfen weiter die Monats-Abrechnung, wie sie alle
+// Bestandsstudios haben (Datensatz ohne „intervall“). Darum legt dieser Lauf neue Studios wie vor dem 28.12. an (Rückweg ABO_INTERVALL=monat).
+// Den neuen Wochenpreis (Anmeldung, Karte, Testende, Wochenrechnungen, Sperre, Kündigung, Bestand bleibt Monat) prüft dev/wochenpreis-test.mjs.
+// Die öffentlichen Seiten und der Vertrag zeigen fest den Wochenpreis (Fassung 2026-12i); die Prüfungen dazu unten erwarten 11,50 €.
+process.env.ABO_INTERVALL = "monat";
 process.env.MAIL_TEST_TOKEN = "mailtest";
 await startDev({ port: PORT, mock: true, dataDir, quiet: true });
 const storeMod0 = await import("../netlify/functions/_lib/store.mjs");
@@ -975,7 +980,7 @@ await abschnitt("17 Recht (27.10.2026): Klarna-Stichtag 20.11.2026 für Risikofr
   const altVertrag = await holen("/vertrag-2026-10d.html");
   check(/kein Kreditvermittler/.test(altVertrag) && /archiviert/.test(altVertrag), "Alte Vertragsfassung 2026-10d bleibt unverändert als Archiv (nicht rückwirkend ändern)", "");
   const cfgV = (await json("/api/config")).data;
-  check(cfgV.vertragVersion === "2026-12h" && cfgV.rechtVersion === "2026-12", "Versionen hochgezählt: Vertrag 2026-12h (seit 30.11.2026 Sofort-Sperre bei unbezahltem Abo, seit 15.11.2026 ohne QR-Aufsteller, seit 16.11. Vertragsschluss wie die einfache Anmeldung, Web-Preis 49,90 € inkl. MwSt.) und Rechtsblatt 2026-12", `${cfgV.vertragVersion}/${cfgV.rechtVersion}`);
+  check(cfgV.vertragVersion === "2026-12i" && cfgV.rechtVersion === "2026-12", "Versionen hochgezählt: Vertrag 2026-12i (seit 28.12.2026 Wochenpreis für neue Verträge, seit 30.11.2026 Sofort-Sperre bei unbezahltem Abo, seit 15.11.2026 ohne QR-Aufsteller, seit 16.11. Vertragsschluss wie die einfache Anmeldung, Web-Preis 49,90 € inkl. MwSt.) und Rechtsblatt 2026-12", `${cfgV.vertragVersion}/${cfgV.rechtVersion}`);
   const ratenText = raten.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
   const kopfDaten = (raten.match(/<title>[\s\S]*?<\/title>/) || [""])[0] + (raten.match(/<meta name="description"[^>]*>/) || [""])[0] + (raten.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/) || [""])[0];
   check(!/zinsfrei|ohne Schufa|ohne Gebühr|0\s?%|monatlich ab|pro Monat/i.test(ratenText) && !/Raten|Klarna/.test(kopfDaten), "/raten: kein zinsfrei/ohne Schufa/Ratenbeträge; Titel, Meta und Schema ohne Raten/Klarna", "");
@@ -1218,7 +1223,7 @@ await abschnitt("18 Paket Risikofrei geschlossen (26.10.2026): Neukunden gesperr
     const lp = await (await fetch(BASE + "/")).text();
     check(/class="knopf" href="\/start\.html"[^>]*>1 Woche testen<\/a>/.test(lp) && !/Min\.<\/a>|\d&nbsp;Min/.test(lp), "Hero-Knopf: „1 Woche testen“ (seit 17.11.2026) → /start.html (keine ungemessene Minutenangabe)", "");
     const wann = await (await fetch(BASE + "/")).text();
-    check(/49,90(&nbsp;|\u00a0| )€ im Monat inkl\. MwSt\./.test(wann) && !/999 €/.test(wann) && /class="betrag">49,90<span class="eur">€/.test(wann) && /41,93(&nbsp;|\u00a0| )€ netto/.test(wann) && !/58,31|49&nbsp;€ netto/.test(wann) && /nur für Unternehmer/i.test(wann), "Preise auf der Startseite: 49,90 € im Monat inkl. MwSt. (auch in der Preis-Überschrift), klein 41,93 € netto, kein 58,31 €, nur für Unternehmer, keine 999 €", "");
+    check(/11,50(&nbsp;|\u00a0| )€ pro Woche inkl\. MwSt\./.test(wann) && /rund 50(&nbsp;|\u00a0| )€ im Monat, wöchentlich abgebucht/.test(wann) && !/999 €|49,90/.test(wann) && /class="betrag">11,50<span class="eur">€/.test(wann) && /9,66(&nbsp;|\u00a0| )€ netto/.test(wann) && !/58,31|49&nbsp;€ netto/.test(wann) && /nur für Unternehmer/i.test(wann), "Preise auf der Startseite: 11,50 € pro Woche inkl. MwSt. (auch in der Preis-Überschrift), rund 50 € im Monat, klein 9,66 € netto, kein 49,90 €, kein 58,31 €, nur für Unternehmer, keine 999 €", "");
     check(/Achtung! Kreditaufnahme kostet Geld\./.test(wann), "Pflicht-Warnhinweis steht weiter auf der Startseite", "");
     // --- Bestandsstudio läuft unverändert ---
     const pt = await json("/api/portal", {}, best.cookie);
@@ -1367,7 +1372,7 @@ await abschnitt("19 Altstudio stellt um: Zustimmung, 29 €, neues eigenes Konto
   const nach = await detail(a.id);
   const sn = nach.studio;
   check(sn.modell === "kauf" && sn.paket === "monatlich" && sn.monatNetto === 2900 && sn.status === "einrichtung" && sn.stripe.accountId === null && sn.stripe.altKonto?.accountId === altKonto && sn.stripe.subscriptionId, "Nach Zahlung: Monatlich 29 €, altes Konto vermerkt, neues Konto fehlt noch", JSON.stringify(sn.stripe.altKonto));
-  check(sn.vertrag.version === "2026-12h" && sn.vertrag.monatNetto === 2900 && sn.vertrag.kmu === true && sn.vertragAlt?.length === 1, "Neuer Vertrag gespeichert (Sonderpreis 29 € bleibt), alter bleibt nachvollziehbar", sn.vertrag.version);
+  check(sn.vertrag.version === "2026-12i" && sn.vertrag.monatNetto === 2900 && sn.vertrag.kmu === true && sn.vertragAlt?.length === 1, "Neuer Vertrag gespeichert (Sonderpreis 29 € bleibt), alter bleibt nachvollziehbar", sn.vertrag.version);
   check(mailsAn("umstellung@betrieb.test").some((m) => /Wechsel ist bestätigt/.test(m.subject)), "Bestätigung per Mail", "");
   const upNach = await admin(`studio/${a.id}/umstellung-upgrade`, { body: {} });
   check(upNach._status === 409, "Nach dem Upgrade: keine Upgrade-Mail mehr möglich", `HTTP ${upNach._status}`);
@@ -1477,7 +1482,7 @@ await abschnitt("20 Preis seit 15.11.2026: 49,90 € inkl. MwSt. (41,93 € nett
   const sd = cs?.subscription_data || {};
   check(sd.trial_period_days === undefined && sd.trial_end === undefined && cs?.trial_period_days === undefined && cs?.trial_end === undefined && !/trial/.test(JSON.stringify(cs || {})), "Keine Gratiszeit auf der Website (kein trial_period_days/trial_end)", JSON.stringify(sd).slice(0, 90));
   const st = (await detail(cs?.client_reference_id)).studio || {};
-  check(st.monatNetto === 4193 && st.vertrag?.monatNetto === 4193 && st.vertrag?.version === "2026-12h", "Studio speichert seinen Preis (4193) und die Vertragsfassung 2026-12h", `${st.monatNetto}/${st.vertrag?.monatNetto}/${st.vertrag?.version}`);
+  check(st.monatNetto === 4193 && st.vertrag?.monatNetto === 4193 && st.vertrag?.version === "2026-12i", "Studio speichert seinen Preis (4193) und die Vertragsfassung 2026-12i", `${st.monatNetto}/${st.vertrag?.monatNetto}/${st.vertrag?.version}`);
   const mo = mailAnMit("monatlich@betrieb.test", /Willkommen/) || {};
   check(/49,90 € im Monat inkl\. MwSt\. \(41,93 € netto\)/.test((mo.html || "") + (mo.text || "")) && !/58,31|49,00 € netto/.test((mo.html || "") + (mo.text || "")), "Willkommens-Mail (neues Studio): 49,90 € im Monat inkl. MwSt. (41,93 € netto)", (mo.subject || "").slice(0, 60));
 
@@ -1507,7 +1512,7 @@ await abschnitt("20 Preis seit 15.11.2026: 49,90 € inkl. MwSt. (41,93 € nett
   const pg = await ctx.newPage();
   const text = async (u) => { await pg.goto(BASE + u, { waitUntil: "networkidle" }); await wait(300); return pg.evaluate(() => document.body.innerText); };
   const v = await text("/vertrag.html");
-  check(/41,93 € netto zzgl\. Umsatzsteuer \(bei 19 % Umsatzsteuer 49,90 €\)/.test(v) && /41,93 € netto zzgl\. USt\. \(49,90 € inkl\. USt\.\)/.test(v) && /Fassung 2026-12h/.test(v) && !/Aufsteller/i.test(v) && /Knopf „1 Woche testen“ bzw. „Weiter zur Zahlung“/.test(v) && /direkt im Formular prüfen und korrigieren/.test(v) && /\(Firma, Name, E-Mail\)/.test(v) && !/Bestellknopf im letzten Schritt|Schaltfläche „Zurück“|Anschrift, Vertreter/.test(v), "vertrag.html: 41,93 € netto (49,90 € inkl. USt.), Fassung 2026-12g, ohne QR-Aufsteller, Vertragsschluss passend zur einfachen Anmeldung", "");
+  check(/9,66 € netto zzgl\. Umsatzsteuer \(bei 19 % Umsatzsteuer 11,50 €\) je Abrechnungswoche/.test(v) && /9,66 € netto zzgl\. USt\. \(11,50 € inkl\. USt\.\) je Abrechnungswoche/.test(v) && /Fassung 2026-12i/.test(v) && /Die Rechnungen werden elektronisch \(PDF\) im Kundenkonto bereitgestellt; der Kunde ist damit einverstanden\./.test(v) && /Bestandsverträge:/.test(v) && !/Aufsteller/i.test(v) && /Knopf „1 Woche testen“ bzw. „Weiter zur Zahlung“/.test(v) && /direkt im Formular prüfen und korrigieren/.test(v) && /\(Firma, Name, E-Mail\)/.test(v) && !/Bestellknopf im letzten Schritt|Schaltfläche „Zurück“|Anschrift, Vertreter/.test(v), "vertrag.html: 9,66 € netto (11,50 € inkl. USt.) je Abrechnungswoche, Fassung 2026-12i, Rechnungen elektronisch (PDF), Bestandsverträge unverändert, ohne QR-Aufsteller, Vertragsschluss passend zur einfachen Anmeldung", "");
   { const t12d = await text("/vertrag-2026-12d.html"), h12d = await (await fetch(BASE + "/vertrag-2026-12d.html")).text();
     check(/41,93 € netto zzgl\. Umsatzsteuer \(bei 19 % Umsatzsteuer 49,90 €\)/.test(t12d) && /Archivfassung 2026-12d/.test(t12d) && /noindex/.test(h12d) && /Bestellknopf im letzten Schritt/.test(t12d) && !/data-cfg="monatPreis/.test(h12d), "Archiv 2026-12d: abrufbar (noindex), Preis fest, alter Wortlaut zum Vertragsschluss", ""); }
   { const t12c = await text("/vertrag-2026-12c.html");
@@ -1537,7 +1542,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
   delete process.env.TF_JETZT;
   try {
     const cfg = (await json("/api/config")).data;
-    check(cfg.testTage === 7 && cfg.vertragVersion === "2026-12h", "Konfiguration: Testwoche 7 Tage, Vertrag 2026-12h", `${cfg.testTage}/${cfg.vertragVersion}`);
+    check(cfg.testTage === 7 && cfg.vertragVersion === "2026-12i", "Konfiguration: Testwoche 7 Tage, Vertrag 2026-12i", `${cfg.testTage}/${cfg.vertragVersion}`);
 
     // Abschluss mit Testwoche
     const EM = "testwoche@betrieb.test";
@@ -1553,7 +1558,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     { const idem = Object.entries((await mockState()).idem || {}).filter(([k, v]) => k.startsWith("cs-abo-" + a.id) && v?.id === cs.id).map(([k]) => k);
       check(idem.length === 1 && /-t7-ok$/.test(idem[0]), "Kasse: neuer Idempotenz-Schlüssel (…-t7-ok), alte Sitzungen mit Kartenpflicht werden nicht wiederverwendet", idem[0]); }
     const s0 = (await detail(a.id)).studio || {};
-    check(s0.testTage === 7 && s0.vertrag?.testTage === 7 && s0.vertrag?.version === "2026-12h" && s0.quelle?.content === "d2-sieger", "Studio speichert Testwoche (7) im Vertrag 2026-12h und die Herkunft (UTM)", `${s0.testTage}/${s0.vertrag?.version}/${JSON.stringify(s0.quelle)}`);
+    check(s0.testTage === 7 && s0.vertrag?.testTage === 7 && s0.vertrag?.version === "2026-12i" && s0.quelle?.content === "d2-sieger", "Studio speichert Testwoche (7) im Vertrag 2026-12i und die Herkunft (UTM)", `${s0.testTage}/${s0.vertrag?.version}/${JSON.stringify(s0.quelle)}`);
 
     await stripeBezahlen(a.r.data.url, "card");
     await wait(400);
@@ -1702,11 +1707,11 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
       "/start (390×844): „1 Woche testen.“, „Heute 0 €. Danach 49,90 € im Monat“, Knopf „1 Woche testen · heute 0 €“ im ersten Bildschirm, Hinweis „keine Karte nötig“, kein Querscrollen", JSON.stringify(st).slice(0, 160));
     await pg.goto(BASE + "/", { waitUntil: "networkidle" }); await wait(300);
     const lp = await pg.evaluate(() => ({ knopf: document.querySelector(".auftakt-knopf .knopf")?.textContent.trim(), zeile: document.querySelector(".auftakt-fuss .preiszeile")?.textContent.replace(/ /g, " "), unten: document.querySelector(".auftakt-knopf .knopf")?.getBoundingClientRect().bottom }));
-    check(lp.knopf === "1 Woche testen" && /Danach 49,90 € im Monat · monatlich kündbar/.test(lp.zeile || "") && lp.unten <= 844, "Startseite: Hero-Knopf „1 Woche testen“, darunter „Danach 49,90 € im Monat · monatlich kündbar“, im ersten Bildschirm", JSON.stringify(lp));
+    check(lp.knopf === "1 Woche testen" && /Danach 11,50 € pro Woche · rund 50 € im Monat, wöchentlich abgebucht/.test(lp.zeile || "") && lp.unten <= 844, "Startseite: Hero-Knopf „1 Woche testen“, darunter „Danach 11,50 € pro Woche · rund 50 € im Monat, wöchentlich abgebucht“, im ersten Bildschirm", JSON.stringify(lp));
     await pg.goto(BASE + "/vertrag.html", { waitUntil: "networkidle" }); await wait(300);
     const v = await pg.evaluate(() => document.body.innerText);
-    check(/Fassung 2026-12h/.test(v) && /Testzeitraum: Wird in der Online-Bestellung ein Testzeitraum angezeigt/.test(v) && /ohne dass eine Vergütung anfällt/.test(v) && /nur einmal gewährt/.test(v) && /Knopf „1 Woche testen“/.test(v) && /Für Kündigungen im Testzeitraum gilt § 5 Abs\. 5/.test(v),
-      "Vertrag 2026-12h: § 5 Abs. 5 Testzeitraum (unentgeltlich, erste Abbuchung danach, Kündigung kostenlos, einmal je Kunde), § 7 verweist darauf", "");
+    check(/Fassung 2026-12i/.test(v) && /Testzeitraum: Wird in der Online-Bestellung ein Testzeitraum angezeigt/.test(v) && /ohne dass eine Vergütung anfällt/.test(v) && /nur einmal gewährt/.test(v) && /Knopf „1 Woche testen“/.test(v) && /Für Kündigungen im Testzeitraum gilt § 5 Abs\. 5/.test(v),
+      "Vertrag 2026-12i: § 5 Abs. 5 Testzeitraum (unentgeltlich, erste Abbuchung danach, Kündigung kostenlos, einmal je Kunde), § 7 verweist darauf", "");
     // Fassung 2026-12h (Domenic 25.12.2026): Testzeitraum ohne Zahlungsmittel; Archiv 2026-12g mit „hinterlegt bei Vertragsschluss“
     check(/Ein Zahlungsmittel ist für den Testzeitraum nicht nötig\. Möchte der Kunde nach dem Testzeitraum weitermachen, hinterlegt er vor dessen Ablauf ein Zahlungsmittel über Stripe; ohne Zahlungsmittel endet der Vertrag mit Ablauf des Testzeitraums ohne Kosten\./.test(v)
       && /von dem dann hinterlegten Zahlungsmittel eingezogen/.test(v) && !/Der Kunde hinterlegt bei Vertragsschluss ein Zahlungsmittel über Stripe/.test(v) && !/Haftung/.test(v.split("§ 5")[1]?.split("§ 6")[0] || ""),

@@ -1,4 +1,4 @@
-// Einladung mit Gratismonat (03.12.2026): Knopf „Weiter für 49,90 € im Monat“ aus den Mails (7 Tage vor dem Ende und nach dem Ende).
+// Einladung mit Gratismonat (03.12.2026): Knopf „Weiter für 11,50 € pro Woche“ (bis 28.12.2026: 49,90 € im Monat) aus den Mails (7 Tage vor dem Ende und nach dem Ende).
 //   GET /api/weiter?id=<studioId>&t=<token>  → Stripe-Checkout Paket Monatlich (Abo, ohne Testwoche), danach zurück ins Dashboard
 // Sicherheit wie /api/connect: nur mit Sitzung GENAU dieses Studios oder mit signiertem Link (Zweck „weiter“, 60 Tage, an die Studio-ID gebunden,
 // kommt nur per Mail an die hinterlegte Adresse). Ohne beides → Login-Seite. Der Abschluss läuft im Webhook (domain.gratismonatWeiterAbschliessen).

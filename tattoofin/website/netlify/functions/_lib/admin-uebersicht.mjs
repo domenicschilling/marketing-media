@@ -9,7 +9,7 @@
 //   demo         Demo-Studios (App-Prüfung bei Apple), getrennt und NIE in den Kennzahlen
 // Test-Studios aus Apple-Sandbox/TestFlight (s.sandbox) stehen in der Liste (Karte test: true), zählen aber nicht in den Kennzahlen.
 // Jede Karte trägt zahlend (gleiche Regel wie kennzahlen.zahlend), damit Kachel und Filter dieselbe Zahl zeigen.
-import { CFG, paketVon, provisionSatz, istApple, berlinMitternacht, netto, aboGesperrt, gratisAbgelaufen, testendeGesperrt } from "./config.mjs";
+import { CFG, aboIntervall, aboNetto, aboMonatsNetto, paketVon, provisionSatz, istApple, berlinMitternacht, netto, aboGesperrt, gratisAbgelaufen, testendeGesperrt } from "./config.mjs";
 import { allStudios, zahlungenVon, store, normEmail, AKTIV } from "./store.mjs";
 import { STATUS, provisionVerdient } from "./domain.mjs";
 import { stripe } from "./stripe.mjs";
@@ -63,6 +63,8 @@ export function paketInfo(s) {
   }
   if (s.zahlart === "geschenk") return mit({ name: "Einladung", preis: s.sonderkondition || "0 € Einrichtung, keine Provision", abrechnung: "web" }, "einladung");
   if (s.paket === "monatlich" || s.zahlart === "abo") {
+    // Wochen-Studios (seit 28.12.2026): „11,50 €/Woche“, Kategorie normal beim aktuellen Wochenpreis
+    if (aboIntervall(s) === "woche") { const w = aboNetto(s); return mit({ name: "Wöchentlich", preis: `${eur(brutto(w))}/Woche`, netto: `${eur(w)} netto`, abrechnung: "web" }, w === CFG.wocheNetto ? "normal" : "sonder"); }
     const n = s.monatNetto || CFG.monatNettoAlt;
     return mit({ name: "Monatlich", preis: `${eur(brutto(n))}/Monat`, netto: `${eur(n)} netto`, abrechnung: "web" }, n === CFG.monatNetto ? "normal" : n === CFG.monatNettoAlt ? "altpreis" : "sonder");
   }
@@ -211,7 +213,8 @@ export async function adminUebersicht({ monat } = {}) {
       umsatzStudios: { cent: studioZahlungenMonat.reduce((a, z) => a + z.betragCent - (z.erstattetCent || 0), 0), zahlungen: studioZahlungenMonat.length },
       einnahmen: {
         stripe: await stripeEinnahmen(g, kundenIds, piIds),
-        aboVertragNettoCent: webAbos.reduce((a, s) => a + (s.monatNetto || CFG.monatNettoAlt), 0), webAbos: webAbos.length,
+        // Monatswert netto: Wochen-Abos × 52 / 12 (seit 28.12.2026), Monats-Abos mit ihrem Preis
+        aboVertragNettoCent: webAbos.reduce((a, s) => a + aboMonatsNetto(s, CFG.monatNettoAlt), 0), webAbos: webAbos.length, wochenAbos: webAbos.filter((s) => aboIntervall(s) === "woche").length,
         apple: { abos: apple.length, preise: Object.entries(preiseApple).map(([preis, anzahl]) => ({ preis, anzahl })) },
       },
       tests: echte.filter((s) => s.sandbox).length,

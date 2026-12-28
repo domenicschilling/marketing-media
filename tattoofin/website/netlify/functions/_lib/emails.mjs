@@ -1,5 +1,5 @@
 // Alle automatischen E-Mails (an Studios, Endkunden und intern). Jede Funktion liefert { subject, html, text }.
-import { CFG, provisionSatz, paketVon, aboSperrLetzterTag, sondervereinbarungText } from "./config.mjs";
+import { CFG, provisionSatz, paketVon, aboSperrLetzterTag, sondervereinbarungText, aboIntervall, aboPreisText, aboPreisKurz, aboKuendbar, aboZahlungWort, aboPaketName, aboBrutto, neuStudio } from "./config.mjs";
 import { PFLICHTSATZ_HTML } from "./klarna-texte.mjs";
 // Zyklischer Import (domain.mjs importiert emails.mjs): klarnaDauerhaft wird nur beim Aufruf benutzt, nicht beim Laden
 import { klarnaDauerhaft } from "./domain.mjs";
@@ -13,6 +13,13 @@ const verfuegbarSatz = (z) => (z.verfuegbarAb ? " Voraussichtlich verfügbar ab 
 // Testwoche (17.11.2026): „1 Woche“ bei 7 Tagen, sonst „N Tage“
 const testDauer = (tage) => (Number(tage) === 7 ? "1 Woche" : `${tage} Tage`);
 const monatPreisText = (nettoCent) => `${euro(brutto(nettoCent))} im Monat inkl. MwSt. (${euro(nettoCent)} netto)`;
+// Seit 28.12.2026 je Studio: Wochen-Studios (s.intervall "woche") „11,50 € pro Woche inkl. MwSt. (9,66 € netto), rund 50 € im Monat, wöchentlich
+// abgebucht“, alle anderen wie bisher mit ihrem Monatspreis (fb = Ersatz für Altdatensätze ohne s.monatNetto). NEU() = Preis für neue Bestellungen.
+const preisText = (s, fb = CFG.monatNetto) => (aboIntervall(s) === "woche" ? aboPreisText(s) : monatPreisText(s?.monatNetto || fb));
+const NEU = () => neuStudio();
+const istWoche = (s) => aboIntervall(s) === "woche";
+// „monatlich kündbar“ bzw. „zum Ende jeder Woche kündbar“
+const kuendbar = (s) => (istWoche(s) ? "zum Ende jeder Woche kündbar" : "monatlich kündbar");
 
 const gelb = "#ffbd16", navy = "#13243d";
 // Kalendertag „JJJJ-MM-TT“ → „TT.MM.JJJJ“ (Gratismonat: bisTag)
@@ -110,12 +117,12 @@ const APPLE_KUENDIGEN = "Wichtig: Dein Abo läuft über Apple. Kündige es zusä
 const modellText = (s) => {
   const p = paketVon(s);
   if (istAppAbo(s)) return "Tattoofin über die App: Abo über deinen Apple-Account zum Preis aus dem App Store. Verkäufer des Abos ist Apple, den Beleg mit ausgewiesener Umsatzsteuer bekommst du von Apple (Kaufhistorie deines Apple-Accounts), von Tattoofin kommt dafür keine eigene Rechnung. Keine Tattoofin-Provision. Die Gebühren für Kundenzahlungen zahlst du direkt an Stripe. Kündigen kannst du in den Einstellungen deines Apple-Accounts.";
-  if (p.id === "gratismonat") return `Einladung mit Gratismonat: kostenlos bis einschließlich ${tagDatum(s.gratismonat?.bisTag)}, endet automatisch, ohne Kündigung (Sondervereinbarung). Weiter nur, wenn du selbst bestellst: Paket Monatlich zu ${monatPreisText(CFG.monatNetto)}. Die Gebühren von Stripe für Kundenzahlungen zahlst du immer selbst, direkt an Stripe.`;
+  if (p.id === "gratismonat") return `Einladung mit Gratismonat: kostenlos bis einschließlich ${tagDatum(s.gratismonat?.bisTag)}, endet automatisch, ohne Kündigung (Sondervereinbarung). Weiter nur, wenn du selbst bestellst: Paket ${aboPaketName(NEU())} zu ${preisText(NEU())}. Die Gebühren von Stripe für Kundenzahlungen zahlst du immer selbst, direkt an Stripe.`;
   if (p.id === "geschenk" && s.sonderkondition) return `${s.sonderkondition}: keine Einrichtungsgebühr, keine Grundgebühr, keine Provision. Du zahlst nur die normalen Zahlungsgebühren von Stripe (bzw. Klarna) direkt an Stripe, Tattoofin verdient nichts daran.`;
   if (p.id === "geschenk") return "Geschenk: keine Einrichtungsgebühr, keine Grundgebühr, keine Provision. Du zahlst nur die normalen Gebühren von Stripe (bzw. Klarna) direkt an Stripe, Tattoofin verdient nichts daran.";
   // Seit 15.11.2026 ohne QR-Aufsteller aus Holz (eingestellt): in allen Paketen nur noch der digitale QR-Code
   const inkl = "Digitaler QR-Code inklusive.";
-  if (p.id === "monatlich") return `Paket Monatlich: ${monatPreisText(s.monatNetto || CFG.monatNettoAlt)}, danach nur die Zahlungsgebühren, die du direkt an Stripe zahlst. Keine Tattoofin-Provision, monatlich kündbar. ${inkl}`;
+  if (p.id === "monatlich") return `Paket ${aboPaketName(s)}: ${preisText(s, CFG.monatNettoAlt)}, danach nur die Zahlungsgebühren, die du direkt an Stripe zahlst. Keine Tattoofin-Provision, ${kuendbar(s)}. ${inkl}`;
   if (p.id === "einmal" && s.paket === "einmal") return `Paket Einmalzahlung: ${euro(s.preisNetto)} netto einmalig (${euro(brutto(s.preisNetto))} inkl. USt.), danach keine Tattoofin-Gebühr mehr, nur die Zahlungsgebühren, die du direkt an Stripe zahlst. ${inkl}`;
   if (s.modell === "kauf") return `Kauf: Einrichtung ${euro(s.preisNetto)} netto einmalig (${euro(brutto(s.preisNetto))} brutto), keine monatliche Grundgebühr, keine Provision`;
   return `Paket Risikofrei: ${CFG.provisionProzent} % vom Zahlbetrag jeder Zahlung über Tattoofin, alles inklusive (Zahlungsgebühren und USt.), keine Einrichtungs- und keine Grundgebühr, monatlich kündbar. Digitaler QR-Code inklusive.`;
@@ -181,13 +188,13 @@ export const mails = {
 
   // Gratismonat: 7 Tage vor dem Ende (täglicher Job, einmal je Studio). Kopie (Bcc) an den Admin.
   gratismonatEndetBald: (s, { weiterUrl }) => mk(`Dein Gratismonat bei Tattoofin endet am ${tagDatum(s.gratismonat?.bisTag)}`, {
-    preheader: `Danach endet er automatisch. Weitermachen geht zum normalen Preis von ${euro(brutto(CFG.monatNetto))} im Monat.`,
+    preheader: `Danach endet er automatisch. Weitermachen geht zum normalen Preis von ${aboPreisKurz(NEU())}.`,
     title: "Dein Gratismonat endet bald",
     body: hallo(s) + p(`dein Gratismonat bei Tattoofin geht bis einschließlich <b>${tagDatum(s.gratismonat?.bisTag)}</b>. Danach endet er automatisch. Du musst nichts kündigen.`) +
-      box(`<b>Du willst weitermachen?</b><br>Dann bestell Tattoofin zum normalen Preis: ${monatPreisText(CFG.monatNetto)}, monatlich kündbar. Du hinterlegst deine Karte bei Stripe. Bezahlt wird erst nach dem Gratismonat, ab dem ${tagDanach(s.gratismonat?.bisTag)}. Alles, was du eingerichtet hast, bleibt.`) +
+      box(`<b>Du willst weitermachen?</b><br>Dann bestell Tattoofin zum normalen Preis: ${preisText(NEU())}, ${kuendbar(NEU())}. Du hinterlegst deine Karte bei Stripe. Bezahlt wird erst nach dem Gratismonat, ab dem ${tagDanach(s.gratismonat?.bisTag)}. Alles, was du eingerichtet hast, bleibt.`) +
       p(`Wenn du nicht weitermachst, kannst du ab dem ${tagDanach(s.gratismonat?.bisTag)} keine neuen Zahlungen mehr annehmen (${GRATIS_ZU}). ${GRATIS_BLEIBT} gehen weiter.`) +
       gruss(),
-    cta: `Weiter für ${euro(brutto(CFG.monatNetto))} im Monat`, ctaUrl: weiterUrl,
+    cta: `Weiter für ${aboPreisKurz(NEU())}`, ctaUrl: weiterUrl,
   }),
 
   // 1) direkt nach dem Online-Abschluss
@@ -215,13 +222,13 @@ export const mails = {
       box(`<b>Zufriedenheitsgarantie:</b> ${CFG.garantieTage} Tage ab Go-live. Passt es nicht, bekommst du dein Geld zurück.`),
   }),
 
-  aboGestartet: (s, { betragCent, rechnungUrl }) => mk("Dein Paket Monatlich läuft. Danke!", {
-    preheader: "Deine erste Monatszahlung ist eingegangen.",
-    title: "Paket Monatlich gestartet ✅",
-    body: hallo(s) + p(`danke! Deine erste Monatszahlung über <b>${euro(betragCent)}</b> (inkl. USt.) ist da. Ab jetzt zahlst du ${monatPreisText(s.monatNetto || CFG.monatNettoAlt)} und sonst nur die Zahlungsgebühren deiner Kunden-Zahlungen, direkt an Stripe. Tattoofin nimmt keine Provision.`) +
-      (rechnungUrl ? p(`Deine Rechnung: <a href="${esc(rechnungUrl)}">ansehen / herunterladen</a>. Jeden Monat bekommst du automatisch eine neue Rechnung per E-Mail.`) : "") +
+  aboGestartet: (s, { betragCent, rechnungUrl }) => mk(`Dein Paket ${aboPaketName(s)} läuft. Danke!`, {
+    preheader: `Deine erste ${aboZahlungWort(s)} ist eingegangen.`,
+    title: `Paket ${aboPaketName(s)} gestartet ✅`,
+    body: hallo(s) + p(`danke! Deine erste ${aboZahlungWort(s)} über <b>${euro(betragCent)}</b> (inkl. USt.) ist da. Ab jetzt zahlst du ${preisText(s, CFG.monatNettoAlt)} und sonst nur die Zahlungsgebühren deiner Kunden-Zahlungen, direkt an Stripe. Tattoofin nimmt keine Provision.`) +
+      (rechnungUrl ? p(`Deine Rechnung: <a href="${esc(rechnungUrl)}">ansehen / herunterladen</a>. ${istWoche(s) ? "Jede Woche" : "Jeden Monat"} bekommst du automatisch eine neue Rechnung per E-Mail.`) : "") +
       box("<b>Dein QR-Code</b> ist dabei: im Portal unter Werbung als Bild speichern und ausdrucken, zum Beispiel als Aufkleber für die Theke.") +
-      p("Kündigen kannst du jederzeit zum Ende des laufenden Monats, mit einem Klick im Studio-Portal."),
+      p(`Kündigen kannst du jederzeit zum Ende ${istWoche(s) ? "der laufenden Woche" : "des laufenden Monats"}, mit einem Klick im Studio-Portal.`),
   }),
 
   // Testwoche gestartet (Paket Monatlich, 17.11.2026): heute 0 €. Seit 25.12.2026 ohne Karte (ohneKarte): Karte erst vor dem Ende, sonst endet
@@ -232,8 +239,8 @@ export const mails = {
     body: hallo(s) + p(`schön, dass du Tattoofin testest! Deine Testwoche läuft bis <b>${datum(testBis)}</b>. Bis dahin zahlst du nichts.`) +
       p("Am besten richtest du jetzt gleich dein Auszahlungskonto bei Stripe ein. Dann kannst du in der Testwoche schon echte Anzahlungen per Link annehmen.") +
       (ohneKarte
-        ? box(`<b>Nach der Testwoche:</b><br>Willst du weitermachen, hinterlegst du vor dem ${datum(testBis)} deine Karte, mit einem Klick im Studio-Bereich. Dann kostet Tattoofin ${monatPreisText(s.monatNetto || CFG.monatNetto)}. Ohne Provision, monatlich kündbar.<br>Ohne Karte endet dein Test am ${datum(testBis)} automatisch. Es entstehen keine Kosten.`)
-        : box(`<b>Nach der Testwoche:</b><br>${monatPreisText(s.monatNetto || CFG.monatNetto)}, abgebucht von deiner hinterlegten Karte. Ohne Provision, monatlich kündbar.<br>Wenn es nicht passt: Kündige vor dem ${datum(testBis)} mit einem Klick im Studio-Bereich. Dann zahlst du nichts.`)) +
+        ? box(`<b>Nach der Testwoche:</b><br>Willst du weitermachen, hinterlegst du vor dem ${datum(testBis)} deine Karte, mit einem Klick im Studio-Bereich. Dann kostet Tattoofin ${preisText(s)}. Ohne Provision, ${kuendbar(s)}.<br>Ohne Karte endet dein Test am ${datum(testBis)} automatisch. Es entstehen keine Kosten.`)
+        : box(`<b>Nach der Testwoche:</b><br>${preisText(s)}, abgebucht von deiner hinterlegten Karte. Ohne Provision, ${kuendbar(s)}.<br>Wenn es nicht passt: Kündige vor dem ${datum(testBis)} mit einem Klick im Studio-Bereich. Dann zahlst du nichts.`)) +
       p("Zwei Tage vor dem Ende erinnern wir dich noch einmal per E-Mail.") +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
     cta: "Zum Studio-Bereich", ctaUrl: `${CFG.siteUrl}/app.html`,
@@ -241,10 +248,10 @@ export const mails = {
 
   // Erinnerung kurz vor dem Ende der Testwoche (täglicher Job, einmal je Studio)
   testwocheEndetBald: (s, { testBis }) => mk(`Deine Testwoche endet am ${datum(testBis)}`, {
-    preheader: `Danach kostet Tattoofin ${euro(brutto(s.monatNetto || CFG.monatNetto))} im Monat inkl. MwSt.`,
+    preheader: `Danach kostet Tattoofin ${aboPreisKurz(s)} inkl. MwSt.`,
     title: "Deine Testwoche endet bald",
     body: hallo(s) + p(`deine Testwoche endet am <b>${datum(testBis)}</b>.`) +
-      p(`Wenn du nichts tust, läuft Tattoofin einfach weiter. Dann buchen wir am ${datum(testBis)} den ersten Monat ab: ${monatPreisText(s.monatNetto || CFG.monatNetto)}. Danach jeden Monat, monatlich kündbar.`) +
+      p(`Wenn du nichts tust, läuft Tattoofin einfach weiter. Dann buchen wir am ${datum(testBis)} ${istWoche(s) ? "die erste Woche" : "den ersten Monat"} ab: ${preisText(s)}. Danach ${istWoche(s) ? "jede Woche" : "jeden Monat"}, ${kuendbar(s)}.`) +
       box(`<b>Passt es nicht?</b><br>Kündige vor dem ${datum(testBis)} im Studio-Bereich unter „Vertrag“. Dann zahlst du nichts.`) +
       p(`Fragen oder hakt etwas beim Einrichten? Schreib uns per WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a>. Wir helfen dir gern.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
@@ -256,7 +263,7 @@ export const mails = {
     preheader: `Willst du weitermachen? Hinterlege vor dem ${datum(testBis)} deine Karte. Sonst endet der Test ohne Kosten.`,
     title: "Deine Testwoche endet bald",
     body: hallo(s) + p(`deine Testwoche endet am <b>${datum(testBis)}</b>.`) +
-      p(`Willst du mit Tattoofin weitermachen? Dann hinterlege jetzt deine Karte. Abgebucht wird erst am ${datum(testBis)}: ${monatPreisText(s.monatNetto || CFG.monatNetto)}. Ohne Provision, monatlich kündbar.`) +
+      p(`Willst du mit Tattoofin weitermachen? Dann hinterlege jetzt deine Karte. Abgebucht wird erst am ${datum(testBis)}: ${preisText(s)}. Ohne Provision, ${kuendbar(s)}.`) +
       box(`<b>Ohne Karte</b> endet dein Test am ${datum(testBis)} automatisch und dein Zugang wird pausiert. Es entstehen keine Kosten, du musst nichts kündigen.`) +
       p(`Fragen oder hakt etwas beim Einrichten? Schreib uns per WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a>. Wir helfen dir gern.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
@@ -268,7 +275,7 @@ export const mails = {
     preheader: `Tattoofin läuft nach deiner Testwoche weiter. Erste Abbuchung am ${datum(testBis)}.`,
     title: "Karte hinterlegt ✅",
     body: hallo(s) + p(`danke! Deine Karte ist hinterlegt. Deine Testwoche läuft weiter bis <b>${datum(testBis)}</b>.`) +
-      p(`Danach geht es mit Paket Monatlich weiter: ${monatPreisText(s.monatNetto || CFG.monatNetto)}, die erste Abbuchung am ${datum(testBis)}. Ohne Provision, monatlich kündbar im Studio-Bereich.`) +
+      p(`Danach geht es mit Paket ${aboPaketName(s)} weiter: ${preisText(s)}, die erste Abbuchung am ${datum(testBis)}. Ohne Provision, ${kuendbar(s)} im Studio-Bereich.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
     cta: "Zum Studio-Bereich", ctaUrl: `${CFG.siteUrl}/app.html`,
   }),
@@ -279,7 +286,7 @@ export const mails = {
     preheader: "Es entstehen keine Kosten. Mit Karte geht es sofort weiter.",
     title: "Zugang pausiert, mit Karte sofort weiter",
     body: hallo(s) + p("deine Testwoche bei Tattoofin ist vorbei. Weil keine Karte hinterlegt war, ist dein Zugang jetzt pausiert: Zahlungslinks, Zahlseite, Theken-QR-Code und Gutschein-Verkauf sind gesperrt. Es entstehen keine Kosten.") +
-      p(`Mit Karte geht es sofort weiter, alles ist noch da: ${monatPreisText(s.monatNetto || CFG.monatNetto)}, die erste Monatszahlung gleich beim Weitermachen. Ohne Provision, monatlich kündbar.`) +
+      p(`Mit Karte geht es sofort weiter, alles ist noch da: ${preisText(s)}, die erste ${aboZahlungWort(s)} gleich beim Weitermachen. Ohne Provision, ${kuendbar(s)}.`) +
       box("Geld, das deine Kunden schon bezahlt haben, wird dir wie gewohnt ausgezahlt. Erstattungen an Kunden machst du weiter in deinem Stripe-Konto.") +
       p(`Fragen? Schreib uns per WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a>.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
@@ -387,7 +394,7 @@ export const mails = {
     title: "Kündigung und Löschanfrage bestätigt",
     body: hallo(s) + p(`du hast in der Tattoofin-App dein Konto gekündigt und die Löschung deiner Daten angefordert. Dein Vertrag endet zum <b>${datum(zum)}</b>. Bis dahin funktionieren Zahlungslinks und Zahlseite ganz normal.`) +
       p(`Ab dem <b>${datum(loeschungAb)}</b> löschen wir deine Daten bei Tattoofin. Rechnungen und Zahlungsbelege müssen wir nach Handels- und Steuerrecht aufbewahren; die löschen wir erst nach Ablauf dieser Fristen.`) +
-      (istAppAbo(s) ? box(`<b>${APPLE_KUENDIGEN}</b>`) : s.paket === "monatlich" ? p("Dein Monatsbetrag wird ab dem Vertragsende nicht mehr abgebucht. Bereits gezahlte Monate werden nicht anteilig erstattet.") : "") +
+      (istAppAbo(s) ? box(`<b>${APPLE_KUENDIGEN}</b>`) : s.paket === "monatlich" ? p(istWoche(s) ? "Dein Wochenbetrag wird ab dem Vertragsende nicht mehr abgebucht. Bereits gezahlte Wochen werden nicht anteilig erstattet." : "Dein Monatsbetrag wird ab dem Vertragsende nicht mehr abgebucht. Bereits gezahlte Monate werden nicht anteilig erstattet.") : "") +
       box("Dein Stripe-Konto gehört deinem Studio und bleibt bestehen. Das löschst du bei Bedarf selbst bei Stripe. Bitte entferne nach dem Vertragsende Aufkleber und QR-Codes, die auf die Tattoofin-Zahlseite zeigen.") +
       p("Falls du es dir anders überlegst: Im Dashboard kannst du die Kündigung bis zum Stichtag mit einem Klick zurücknehmen. Damit ist auch die Löschanfrage zurückgenommen."),
     cta: "Kündigung zurücknehmen", ctaUrl: `${CFG.siteUrl}/portal.html#vertrag`,
@@ -410,7 +417,7 @@ export const mails = {
       s.zahlart === "geschenk" ? ["Abrechnung", "Keine Tattoofin-Gebühr. Zahlungsgebühren zahlst du direkt an Stripe."] :
       s.zahlart === "gratismonat" ? ["Abrechnung", `Gratismonat bis einschließlich ${tagDatum(s.gratismonat?.bisTag)}, danach endet er automatisch. Zahlungsgebühren zahlst du direkt an Stripe.`] :
       istAppAbo(s) ? ["Abrechnung", "Abo über deinen Apple-Account, kündbar in den Einstellungen deines Apple-Accounts. Zahlungsgebühren zahlst du direkt an Stripe."] :
-      s.paket === "monatlich" ? ["Abrechnung", `${monatPreisText(s.monatNetto || CFG.monatNettoAlt)}, die Rechnung kommt automatisch per E-Mail. Zahlungsgebühren zahlst du direkt an Stripe.`] :
+      s.paket === "monatlich" ? ["Abrechnung", `${preisText(s, CFG.monatNettoAlt)}, die Rechnung kommt automatisch per E-Mail. Zahlungsgebühren zahlst du direkt an Stripe.`] :
       [s.modell === "kauf" && s.zahlart !== "geschenk" && s.paket !== "monatlich" ? "Geld-zurück-Garantie" : "Abrechnung", s.modell === "kauf" && s.zahlart !== "geschenk" && s.paket !== "monatlich" ? `bis ${datum(new Date(Date.now() + CFG.garantieTage * 864e5).toISOString())}` : `Stripe zahlt dir automatisch ${100 - provisionSatz(s)} % jeder Zahlung aus, die Rechnung über die ${provisionSatz(s)} % kommt einmal im Monat`],
     ]) + box("Wichtig fürs Team: keine Raten oder Zinsen versprechen. Einfach sagen: „Du kannst beim Bezahlen schauen, welche Zahlungsoptionen dir angeboten werden.“"),
     cta: "Zur Tattoofin-App", ctaUrl: `${CFG.siteUrl}/app.html`,
@@ -614,7 +621,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     const knopf = `<p style="margin:4px 0 22px"><a href="${esc(loginUrl)}" style="background:${gelb};color:${navy};text-decoration:none;font-weight:700;padding:13px 22px;border-radius:99px;display:inline-block">Jetzt upgraden</a></p>`;
     const grund = p("<b>Warum sich etwas ändert:</b> Am 20.11.2026 tritt ein neues Gesetz zu Verbraucherkrediten in Kraft. Ratenzahlung und späteres Bezahlen über Klarna gelten dann als Kredit. In deinem jetzigen Paket läuft das Geld deiner Kunden über unser Konto bei Stripe, und wir bekommen 10 % von jeder Zahlung. Damit könnten wir ab dann als Vermittler von Krediten gelten, und dafür bräuchten wir eine eigene Erlaubnis. Deshalb führen wir das Modell mit Provision nicht weiter.");
     const preis = [[zugestimmtAm ? "Dein Sonderpreis" : "Dein Bestandskunden-Preis", `<b>${euro(brutto(monatNetto))} im Monat</b> inkl. 19 % USt. (${euro(monatNetto)} netto)`]];
-    if (!zugestimmtAm) preis.push(["Neue Studios zahlen", `${euro(brutto(CFG.monatNetto))} im Monat inkl. USt.`]);
+    if (!zugestimmtAm) preis.push(["Neue Studios zahlen", `${aboPreisKurz(NEU())} inkl. USt.`]);
     preis.push(["Provision", "keine mehr"], ["Dazu", "nur die Gebühren von Stripe je Zahlung, direkt an Stripe"], ["Laufzeit", "monatlich kündbar"]);
     const ohne = box("<b>Ohne Upgrade ab dem 20.11.:</b> Zahlungslinks und Zahlseite laufen erst einmal weiter, aber nur noch mit Karte, Apple Pay und Google Pay, ohne Klarna. Das alte Modell beenden wir später mit der vertraglichen Frist. Dazu bekommst du vorher eine eigene Nachricht.");
     const werbung = p("<b>Wichtig für deine Werbung:</b> Wenn du nach dem Upgrade mit Raten wirbst, muss ab dem 20.11. direkt daneben stehen: <b>Achtung! Kreditaufnahme kostet Geld.</b> Ohne Upgrade nimm die Raten-Werbung bitte bis dahin heraus.");
@@ -668,7 +675,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     body: hallo(s) + p(`wir bestätigen deine Kündigung zum <b>${datum(zum)}</b>. Bis dahin funktionieren Zahlungslinks und Zahlseite ganz normal.`) +
       (istAppAbo(s) ? box(`<b>${APPLE_KUENDIGEN}</b>`)
         : s.paket === "monatlich" && s.testBis && !s.bezahltAm && Date.parse(zum) <= Date.parse(s.testBis) + 3600e3 ? box("<b>Du hast in der Testwoche gekündigt.</b> Es wird nichts abgebucht.")
-        : s.paket === "monatlich" ? p("Dein Monatsbetrag wird ab dann nicht mehr abgebucht. Bereits gezahlte Monate werden nicht anteilig erstattet.") : "") +
+        : s.paket === "monatlich" ? p(istWoche(s) ? "Dein Wochenbetrag wird ab dann nicht mehr abgebucht. Bereits gezahlte Wochen werden nicht anteilig erstattet." : "Dein Monatsbetrag wird ab dann nicht mehr abgebucht. Bereits gezahlte Monate werden nicht anteilig erstattet.") : "") +
       box(s.modell === "provision" ? "Offene Auszahlungen bekommst du auch nach dem Ende, abzüglich späterer Rückbuchungen. Bitte entferne nach dem Vertragsende Aufkleber und QR-Codes, die auf die Tattoofin-Zahlseite zeigen." : "Dein Stripe-Konto gehört deinem Studio und bleibt bestehen. Nach Vertragsende trennen wir nur die Verbindung zu Tattoofin. Bitte entferne dann Aufkleber und QR-Codes, die auf die Tattoofin-Zahlseite zeigen.") +
       p("Falls du es dir anders überlegst: Im Portal kannst du die Kündigung bis zum Stichtag mit einem Klick zurücknehmen."),
     cta: "Kündigung zurücknehmen", ctaUrl: `${CFG.siteUrl}/portal.html#vertrag`,
@@ -701,7 +708,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
   anmeldungAbgebrochen: (s, { resumeUrl }) => mk("Fast geschafft: dein Abschluss ist noch offen", {
     title: "Du warst fast fertig 🙂", preheader: "Mit einem Klick weitermachen.",
     body: hallo(s) + p("du hast gestern angefangen, Tattoofin für dein Studio abzuschließen, aber die Zahlung ist noch offen.") +
-      p(`Falls etwas unklar war: Antworte einfach auf diese E-Mail, wir helfen dir gern weiter. ${CFG.testTage > 0 ? `Du kannst Tattoofin ${testDauer(CFG.testTage)} testen, danach kostet es` : "Tattoofin kostet"} ${monatPreisText(CFG.monatNetto)}.`),
+      p(`Falls etwas unklar war: Antworte einfach auf diese E-Mail, wir helfen dir gern weiter. ${CFG.testTage > 0 ? `Du kannst Tattoofin ${testDauer(CFG.testTage)} testen, danach kostet es` : "Tattoofin kostet"} ${preisText(NEU())}.`),
     cta: "Abschluss fortsetzen", ctaUrl: resumeUrl,
   }),
 
@@ -714,8 +721,8 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
       p("War etwas unklar oder hat nicht geklappt? Sag einfach Bescheid. Wir helfen dir gern, auch beim Einrichten.") +
       box(`<b>Fragen?</b><br>WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a><br>oder einfach auf diese Mail antworten.`) +
       p(CFG.testTage > 0
-        ? `<b>Gut zu wissen:</b><br>Du kannst Tattoofin ${testDauer(CFG.testTage)} testen. Heute 0 €, keine Karte nötig. Willst du danach weitermachen, kostet es ${monatPreisText(CFG.monatNetto)}.<br>Ohne Karte endet der Test automatisch, es entstehen keine Kosten. Ohne Provision, monatlich kündbar.`
-        : `<b>Gut zu wissen:</b><br>Seit dem 15.11. kostet Tattoofin ${monatPreisText(CFG.monatNetto)}.<br>Ohne Provision, monatlich kündbar.`) +
+        ? `<b>Gut zu wissen:</b><br>Du kannst Tattoofin ${testDauer(CFG.testTage)} testen. Heute 0 €, keine Karte nötig. Willst du danach weitermachen, kostet es ${preisText(NEU())}.<br>Ohne Karte endet der Test automatisch, es entstehen keine Kosten. Ohne Provision, ${kuendbar(NEU())}.`
+        : `<b>Gut zu wissen:</b><br>Tattoofin kostet ${preisText(NEU())}.<br>Ohne Provision, ${kuendbar(NEU())}.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),
     cta: "Anmeldung fortsetzen", ctaUrl: resumeUrl,
   }),
@@ -725,7 +732,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     title: `Jetzt ${testDauer(CFG.testTage || 7)} testen`, preheader: "Heute 0 €, keine Karte nötig. Ohne Karte endet der Test automatisch, ohne Kosten.",
     body: hallo(s) + p(`kurze Info: Du kannst Tattoofin jetzt ${testDauer(CFG.testTage || 7)} testen.`) +
       p("Heute 0 €, keine Karte nötig. Die Karte hinterlegst du erst, wenn du weitermachen willst. Ohne Karte endet der Test automatisch, es entstehen keine Kosten.") +
-      box(`<b>Danach:</b><br>${monatPreisText(CFG.monatNetto)}.<br>Ohne Provision, monatlich kündbar.`) +
+      box(`<b>Danach:</b><br>${preisText(NEU())}.<br>Ohne Provision, ${kuendbar(NEU())}.`) +
       p("Deine Angaben von der Anmeldung sind noch gespeichert. Mit dem Knopf geht es direkt weiter.") +
       p(`Fragen? WhatsApp an <a href="https://wa.me/${CFG.whatsapp}" style="color:${navy};font-weight:700">0162 4502375</a> oder einfach auf diese Mail antworten.`) +
       p("Viele Grüße<br>Dein Tattoofin-Team"),

@@ -45,7 +45,7 @@ const einMail = mailsAn(EMAIL, /Einladung zu Tattoofin/);
 check(ein.status === 200 && ein.data.gesendet === true && einMail.length === 1, "Einladung gesendet (E-Mail klein geschrieben)", ein.data);
 check([].concat(einMail[0]?.bcc || []).includes(ADMIN), "Einladung: Kopie (Bcc) an den Admin", einMail[0]?.bcc);
 const eh = einMail[0]?.html || "";
-check(eh.includes(config.sondervereinbarungText(null).replace(/^Sondervereinbarung zu deiner Einladung \(gilt vor § 5 des Vertrags\): /, "")) && /49,90/.test(eh) && /ohne dass du kündigen musst/.test(eh) && /auch im Gratismonat selbst/.test(eh),
+check(eh.includes(config.sondervereinbarungText(null).replace(/^Sondervereinbarung zu deiner Einladung \(gilt vor § 5 des Vertrags\): /, "")) && /11,50 € pro Woche/.test(eh) && /rund 50 € im Monat, wöchentlich abgebucht/.test(eh) && !/49,90/.test(eh) && /ohne dass du kündigen musst/.test(eh) && /auch im Gratismonat selbst/.test(eh),
   "Einladungs-Mail: Sondervereinbarung vollständig (Preis danach, endet ohne Kündigung, Stripe-Gebühren immer selbst)");
 check(["Ratenzahlung mit Klarna*", "Anzahlungen", "Zahlungslinks per WhatsApp", "QR-Code", "Gutschein-Shop", "iPhone-App"].every((x) => eh.includes(x)) && eh.includes("Achtung! Kreditaufnahme kostet Geld.") && eh.includes("Vertragspartner der Raten ist Klarna"),
   "Einladungs-Mail: alle Funktionen (Klarna*, Anzahlung, Links, QR, Gutscheine, App) + Klarna-Fußnote mit Warnsatz");
@@ -109,7 +109,7 @@ await admin("jobs", {});
 const erin = mailsAn(EMAIL, /endet am/);
 check(erin.length === 1 && [].concat(erin[0].bcc || []).includes(ADMIN), "Erinnerung an das Studio, Kopie an den Admin", erin.map((m) => m.subject));
 const weiterLink = (/href="([^"]*\/api\/weiter\?[^"]+)"/.exec(erin[0]?.html || "") || [])[1]?.replace(/&amp;/g, "&");
-check(Boolean(weiterLink) && /Weiter für 49,90/.test(erin[0]?.html || "") && erin[0].html.includes(bisTag.split("-").reverse().join(".")), "Erinnerung: Datum und Knopf „Weiter für 49,90 € im Monat“", weiterLink);
+check(Boolean(weiterLink) && /Weiter für 11,50 € pro Woche/.test(erin[0]?.html || "") && erin[0].html.includes(bisTag.split("-").reverse().join(".")), "Erinnerung: Datum und Knopf „Weiter für 11,50 € pro Woche“", weiterLink);
 await admin("jobs", {});
 check(mailsAn(EMAIL, /endet am/).length === 1, "Erinnerung nur einmal");
 const portal2 = await req("/api/portal", {}, cookie);
@@ -146,16 +146,16 @@ const sessions = Object.values((await mockState()).sessions);
 const cs = sessions.at(-1);
 check(w.status === 302 && w.location.startsWith(`${STRIPE}/pay/`), "Link aus der Mail → Stripe-Checkout", w.location);
 check(cs?.mode === "subscription" && !cs.subscription_data?.trial_period_days && cs.metadata?.gratismonat === "1" && cs.customer === s.stripe.customerId &&
-  Number(cs.line_items?.[0]?.price_data?.unit_amount) === config.CFG.monatNetto && [].concat(cs.excluded_payment_method_types || []).includes("klarna"),
-  "Checkout: Abo 41,93 € netto (+ USt. = 49,90 €), keine Testwoche, kein Klarna, gleicher Kunde", { mode: cs?.mode, trial: cs?.subscription_data, meta: cs?.metadata });
+  Number(cs.line_items?.[0]?.price_data?.unit_amount) === config.CFG.wocheNetto && cs.line_items?.[0]?.price_data?.recurring?.interval === "week" && [].concat(cs.payment_method_types || []).join() === "card",
+  "Checkout: Abo 9,66 € netto pro Woche (+ USt. = 11,50 €), keine Testwoche, nur Karte (kein Klarna, kein SEPA), gleicher Kunde", { mode: cs?.mode, trial: cs?.subscription_data, meta: cs?.metadata });
 await fetch(w.location, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ pm: "card" }) });
 await wait(400);
 s = await getStudio(s.id);
-check(s.zahlart === "abo" && s.paket === "monatlich" && s.monatNetto === config.CFG.monatNetto && s.stripe.subscriptionId && s.stripe.accountId === acct.id && s.gratismonat.weiterAm,
-  "Nach Zahlung: Paket Monatlich mit Abo, Stripe-Konto des Studios unverändert", { zahlart: s.zahlart, paket: s.paket, sub: s.stripe.subscriptionId, acct: s.stripe.accountId });
-check(s.vertrag.art === "checkout-weiter" && s.vertrag.monatNetto === config.CFG.monatNetto && s.vertragAlt?.at(-1)?.sondervereinbarung, "Vertrag: neue Bestellung gespeichert, alte Einladung mit Sondervereinbarung im Verlauf");
+check(s.zahlart === "abo" && s.paket === "monatlich" && s.intervall === "woche" && s.wocheNetto === config.CFG.wocheNetto && !s.monatNetto && s.stripe.subscriptionId && s.stripe.accountId === acct.id && s.gratismonat.weiterAm,
+  "Nach Zahlung: Paket Wöchentlich (Wochenpreis für neue Bestellungen) mit Abo, Stripe-Konto des Studios unverändert", { zahlart: s.zahlart, paket: s.paket, sub: s.stripe.subscriptionId, acct: s.stripe.accountId });
+check(s.vertrag.art === "checkout-weiter" && s.vertrag.intervall === "woche" && s.vertrag.wocheNetto === config.CFG.wocheNetto && s.vertragAlt?.at(-1)?.sondervereinbarung, "Vertrag: neue Bestellung gespeichert, alte Einladung mit Sondervereinbarung im Verlauf");
 check(domain.darfKassieren(s) && config.aboPflichtig(s) && !config.istGratismonat(s), "Kassieren geht wieder; ab jetzt gilt die normale Abo-Sperre");
-check(mailsAn(EMAIL, /Paket Monatlich läuft/).length === 1 && mailsAn(ADMIN, /Paket Monatlich bestellt/).length === 1, "Mails: „Dein Paket Monatlich läuft“ + Admin-Meldung");
+check(mailsAn(EMAIL, /Paket Wöchentlich läuft/).length === 1 && mailsAn(ADMIN, /Paket Wöchentlich bestellt/).length === 1, "Mails: „Dein Paket Wöchentlich läuft“ + Admin-Meldung");
 const portal4 = await req("/api/portal", {}, cookie);
 check(portal4.data.studio.gratismonat === null && portal4.data.studio.kannKassieren === true, "Dashboard: keine Gratismonat-Karte mehr");
 check((await post("/api/portal/weiter", {}, cookie)).status === 409, "Zweites „Weiter“ → 409 (kein zweites Abo)");
@@ -179,18 +179,18 @@ const cs3 = Object.values((await mockState()).sessions).at(-1);
 let s3 = await getStudio(s3id);
 check(w3.status === 200 && Number(cs3.subscription_data?.trial_end) === Math.floor(Date.parse(s3.gratismonat.ende) / 1000) && !cs3.subscription_data?.trial_period_days && cs3.payment_method_collection === "always",
   "Checkout im Gratismonat: Abo startet erst am Gratisende (trial_end = Ende), keine Testwoche, Karte wird hinterlegt", cs3?.subscription_data);
-check(/heute 0 €, die erste Monatszahlung am /.test(cs3.custom_text?.submit?.message || ""), "Checkout-Text: heute 0 €, erste Zahlung nach dem Gratismonat", cs3.custom_text?.submit?.message);
+check(/heute 0 €, die erste Wochenzahlung am /.test(cs3.custom_text?.submit?.message || ""), "Checkout-Text: heute 0 €, erste Zahlung nach dem Gratismonat", cs3.custom_text?.submit?.message);
 await fetch(w3.data.url, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ pm: "card" }) });
 await wait(400);
 s3 = await getStudio(s3id);
 check(s3.zahlart === "abo" && s3.stripe.subscriptionId && s3.testBis === s3.gratismonat.ende && !s3.bezahltAm && s3.testErinnert, "Bestellt: Abo läuft ab Gratisende, noch nichts bezahlt, keine Testwochen-Erinnerung", { testBis: s3.testBis, ende: s3.gratismonat.ende });
-check(!mailsAn("frueh@example.com", /Paket Monatlich läuft/).length && domain.darfKassieren({ ...s3, stripe: { ...s3.stripe, accountId: "a", chargesEnabled: true }, strasse: "x", ort: "y", status: "live" }), "Noch keine „läuft“-Mail; Kassieren geht weiter");
+check(!mailsAn("frueh@example.com", /Paket (Monatlich|Wöchentlich) läuft/).length && domain.darfKassieren({ ...s3, stripe: { ...s3.stripe, accountId: "a", chargesEnabled: true }, strasse: "x", ort: "y", status: "live" }), "Noch keine „läuft“-Mail; Kassieren geht weiter");
 const jobs3 = await admin("jobs", {});
 check(!mailsAn("frueh@example.com", /Testwoche/).length, "Keine Testwochen-Mails", jobs3.data);
-await fetch(`${STRIPE}/mock/abo-rechnung/${s3.stripe.subscriptionId}?ergebnis=bezahlt&betrag=4990`, { method: "POST" });
+await fetch(`${STRIPE}/mock/abo-rechnung/${s3.stripe.subscriptionId}?ergebnis=bezahlt&betrag=1150`, { method: "POST" });
 await wait(400);
 s3 = await getStudio(s3id);
-check(s3.bezahltAm && mailsAn("frueh@example.com", /Paket Monatlich läuft/).length === 1, "Erste Zahlung nach dem Gratismonat → „Paket Monatlich läuft“", { bezahltAm: s3.bezahltAm });
+check(s3.bezahltAm && mailsAn("frueh@example.com", /Paket Wöchentlich läuft/).length === 1, "Erste Zahlung nach dem Gratismonat → „Paket Wöchentlich läuft“", { bezahltAm: s3.bezahltAm });
 
 console.log("Kündigung im Gratismonat");
 const ein2 = await admin("einladen", { art: "gratismonat", email: "kuendiger@example.com", firma: "Kündiger", senden: false });

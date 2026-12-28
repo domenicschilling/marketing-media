@@ -197,8 +197,10 @@
     stripeSitzung().then(function (s) { if (s.modus !== "weiterleitung" && s.modus !== "ansicht") TFStripe.zeige($("stripe-banner"), "notification-banner", { offen: !D.studio.stripe.freigegeben && D.studio.stripe.angabenGemacht }); }).catch(function () {});
   }
 
-  // Einladung mit Gratismonat (03.12.2026): „gratis bis …“, ab 7 Tage vorher und nach dem Ende mit Knopf „Weiter für 49,90 € im Monat“
-  function gratisPreis() { var g = D.studio.gratismonat; return TF.euro(Math.round(((g && g.monatNetto) || 4193) * 1.19), true); }
+  // Einladung mit Gratismonat (03.12.2026): „gratis bis …“, ab 7 Tage vorher und nach dem Ende mit Knopf „Weiter für 11,50 € pro Woche“
+  // (seit 28.12.2026 der Preis für neue Bestellungen vom Server: preisKurz/preisText/kuendbarText; ältere Antworten ohne Felder = Monatspreis)
+  function gratisPreis() { var g = D.studio.gratismonat; return g && g.preisKurz ? g.preisKurz : TF.euro(Math.round(((g && g.monatNetto) || 4193) * 1.19), true) + " im Monat"; }
+  function gratisPreisLang() { var g = D.studio.gratismonat; return (g && g.preisText ? g.preisText : gratisPreis() + " inkl. MwSt.") + ", " + (g && g.kuendbarText ? g.kuendbarText : "monatlich kündbar"); }
   function gratisTag(t) { return String(t || "").split("-").reverse().join("."); }
   function gratisKarte(s) {
     var g = s.gratismonat, k = $("gratis-karte");
@@ -206,11 +208,11 @@
     if (!g) return;
     $("gratis-titel").textContent = g.abgelaufen ? "Dein Gratismonat ist vorbei" : "Dein Gratismonat";
     $("gratis-text").textContent = g.abgelaufen
-      ? "Er ging bis " + gratisTag(g.bisTag) + ". Neue Zahlungen kannst du gerade nicht annehmen (Zahlungslinks, Zahlseite, QR-Code und Gutschein-Verkauf). Einloggen, Auszahlungen, Erstattungen und das Einlösen schon verkaufter Gutscheine gehen weiter. Weitermachen kannst du zum normalen Preis von " + gratisPreis() + " im Monat inkl. MwSt., monatlich kündbar."
+      ? "Er ging bis " + gratisTag(g.bisTag) + ". Neue Zahlungen kannst du gerade nicht annehmen (Zahlungslinks, Zahlseite, QR-Code und Gutschein-Verkauf). Einloggen, Auszahlungen, Erstattungen und das Einlösen schon verkaufter Gutscheine gehen weiter. Weitermachen kannst du zum normalen Preis von " + gratisPreisLang() + "."
       : "Tattoofin ist für dich kostenlos bis einschließlich " + gratisTag(g.bisTag) + ". Danach endet der Gratismonat automatisch, ohne Kündigung und ohne Kosten." +
-        (g.bald ? " Willst du weitermachen? Dann bestell zum normalen Preis von " + gratisPreis() + " im Monat inkl. MwSt., monatlich kündbar. Bezahlt wird erst nach dem Gratismonat." : " Eine Woche vorher erinnern wir dich per E-Mail.");
+        (g.bald ? " Willst du weitermachen? Dann bestell zum normalen Preis von " + gratisPreisLang() + ". Bezahlt wird erst nach dem Gratismonat." : " Eine Woche vorher erinnern wir dich per E-Mail.");
     var b = $("gratis-weiter");
-    b.textContent = "Weiter für " + gratisPreis() + " im Monat";
+    b.textContent = "Weiter für " + gratisPreis();
     b.classList.toggle("hidden", !(g.abgelaufen || g.bald) || Boolean(D.adminAnsicht));
   }
   // Testwoche ohne Karte (25.12.2026): Hinweis + Knopf „Karte hinterlegen“, solange keine Karte da ist; nach dem Testende „Mit Karte weitermachen“
@@ -219,25 +221,27 @@
     var zeigen = Boolean(t && (t.karteFehlt || t.karteHinterlegt || t.beendetOhneKarte));
     k.classList.toggle("hidden", !zeigen);
     if (!zeigen) return;
-    var preis = TF.euro(Math.round((t.monatNetto || 4193) * 1.19), true) + " im Monat inkl. MwSt.";
+    // Preis DES STUDIOS vom Server (Wochen-Studios 11,50 € pro Woche, Bestand mit Monatspreis)
+    var preis = t.preisText || TF.euro(Math.round((t.monatNetto || 4193) * 1.19), true) + " im Monat inkl. MwSt.";
+    var kuendbar = t.kuendbarText || "monatlich kündbar", paketName = t.intervall === "woche" ? "Wöchentlich" : "Monatlich";
     var bis = TF.datum(t.bis);
     k.classList.toggle("warn", Boolean(t.karteFehlt));
     if (t.beendetOhneKarte) {
       $("tw-titel").textContent = "Deine Testwoche ist beendet";
-      $("tw-text").textContent = "Es war keine Karte hinterlegt, darum endete sie automatisch. Es sind keine Kosten entstanden. Du kannst jederzeit mit Karte weitermachen: " + preis + ", monatlich kündbar.";
+      $("tw-text").textContent = "Es war keine Karte hinterlegt, darum endete sie automatisch. Es sind keine Kosten entstanden. Du kannst jederzeit mit Karte weitermachen: " + preis + ", " + kuendbar + ".";
     } else if (t.karteFehlt) {
       $("tw-titel").textContent = "Deine Testwoche läuft bis " + bis;
-      $("tw-text").textContent = "Willst du danach weitermachen? Hinterlege vor dem Ende deine Karte. Abgebucht wird erst am " + bis + ": " + preis + ", monatlich kündbar. Ohne Karte endet dein Test automatisch, es entstehen keine Kosten.";
+      $("tw-text").textContent = "Willst du danach weitermachen? Hinterlege vor dem Ende deine Karte. Abgebucht wird erst am " + bis + ": " + preis + ", " + kuendbar + ". Ohne Karte endet dein Test automatisch, es entstehen keine Kosten.";
     } else {
       $("tw-titel").textContent = "Karte hinterlegt ✓";
-      $("tw-text").textContent = "Deine Testwoche läuft bis " + bis + ". Danach geht es mit Paket Monatlich weiter: " + preis + ", monatlich kündbar.";
+      $("tw-text").textContent = "Deine Testwoche läuft bis " + bis + ". Danach geht es mit Paket " + paketName + " weiter: " + preis + ", " + kuendbar + ".";
     }
     var b = $("tw-knopf");
     b.textContent = t.beendetOhneKarte ? "Mit Karte weitermachen" : "Karte hinterlegen";
     b.classList.toggle("hidden", !(t.karteFehlt || t.beendetOhneKarte) || Boolean(D.adminAnsicht));
   }
   function gratisVorbei(s) { return Boolean(s.gratismonat && s.gratismonat.abgelaufen); }
-  function gratisSperrKarte(was) { return '<div class="card-a"><b>Dein Gratismonat ist vorbei.</b><p class="klein muted">' + TF.esc(was) + " wieder, sobald du weitermachst (" + gratisPreis() + ' im Monat inkl. MwSt., monatlich kündbar).</p><a class="btn gold small" href="#start">Zum Weitermachen</a></div>'; }
+  function gratisSperrKarte(was) { return '<div class="card-a"><b>Dein Gratismonat ist vorbei.</b><p class="klein muted">' + TF.esc(was) + " wieder, sobald du weitermachst (" + gratisPreisLang() + ').</p><a class="btn gold small" href="#start">Zum Weitermachen</a></div>'; }
   // ---------- Start ----------
   function start() {
     var s = D.studio;
@@ -280,7 +284,7 @@
     var s = D.studio, c = s.checkliste || {};
     var frei = s.stripe.freigegeben, ab = frei ? null : "ab Freigabe";
     var punkte = [
-      { ok: true, t: "Vertrag abgeschlossen", s: "Paket " + s.paketName + (s.provisionProzent ? " · " + s.provisionProzent + " % pro Zahlung, alles inklusive" : s.paket === "monatlich" ? " · " + TF.monatPreis(s.monatNetto || 4900) + ", keine Provision" : " · keine Provision") },
+      { ok: true, t: "Vertrag abgeschlossen", s: "Paket " + s.paketName + (s.provisionProzent ? " · " + s.provisionProzent + " % pro Zahlung, alles inklusive" : s.paket === "monatlich" ? " · " + (s.preis && s.preis.preisText ? s.preis.preisText : TF.monatPreis(s.monatNetto || 4900)) + ", keine Provision" : " · keine Provision") },
       { ok: s.stripe.freigegeben, warte: s.stripe.angabenGemacht && !s.stripe.freigegeben, t: "Zahlungskonto einrichten",
         s: s.stripe.freigegeben ? "Freigegeben. Stripe zahlt das Geld deiner Kunden auf dein Bankkonto aus. Bei neuen Konten wird es erst 7 Tage nach der Zahlung freigegeben." : s.stripe.angabenGemacht ? "Stripe prüft deine Angaben, meist 1 bis 3 Werktage." : "Ca. 10 Minuten. Ausweis und IBAN bereithalten. Das ist der nächste Schritt, danach geht alles andere.",
         knopf: s.stripe.freigegeben || s.stripe.angabenGemacht ? null : ["#einrichtung", "Jetzt einrichten", "gold"], inhaber: true },
@@ -672,7 +676,7 @@
     var s = D.studio;
     $("mehr-recht").textContent = s.recht && s.recht.aktuell ? "Gelesen am " + dat(s.recht.am) + " ✓" : "Wer trägt welches Risiko? Einfach erklärt.";
     $("mehr-fb").textContent = s.fragebogenAm ? "Ausgefüllt am " + dat(s.fragebogenAm) : "Hilft uns bei der Einrichtung";
-    $("mehr-paket").textContent = "Dein Paket: " + s.paketName + (s.provisionProzent ? " · " + s.provisionProzent + " % pro Zahlung, alles inklusive" : s.paket === "monatlich" ? " · " + TF.monatPreis(s.monatNetto || 4900) + ", keine Provision" : " · keine Provision") + " · Angemeldet als " + s.email;
+    $("mehr-paket").textContent = "Dein Paket: " + s.paketName + (s.provisionProzent ? " · " + s.provisionProzent + " % pro Zahlung, alles inklusive" : s.paket === "monatlich" ? " · " + (s.preis && s.preis.preisText ? s.preis.preisText : TF.monatPreis(s.monatNetto || 4900)) + ", keine Provision" : " · keine Provision") + " · Angemeldet als " + s.email;
   }
 
   // ---------- Recht ----------

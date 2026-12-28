@@ -15,7 +15,9 @@ PUB = ROOT / "public"
 F = json.loads((HIER / "fakten.json").read_text(encoding="utf-8"))
 MOTIVE = (ROOT / "dev" / "vorlage" / "motive.html").read_text(encoding="utf-8")
 LIVE = "https://tattoofin.de"
-CSS_V = "20261123a"
+CSS_V = "20261217a"
+# werte.css und menue.js wurden am 17.12.2026 nicht geändert und behalten ihren Stand (gleich wie die Live-Seiten)
+CSS_V_ALT = "20261123a"
 
 
 def fakt(pfad):
@@ -26,15 +28,15 @@ def fakt(pfad):
 
 
 def nbsp(t):
-    """Kein Umbruch zwischen Zahl und Einheit (49,90 €, 1,5 % + 0,25 €, 3 Werktage, 0162 …)."""
-    t = re.sub(r"(\d) (€|%|Tage|Tagen|Werktage|Monate|Monat\b)", "\\1\u00a0\\2", t)
+    """Kein Umbruch zwischen Zahl und Einheit (11,50 €, 1,5 % + 0,25 €, 3 Werktage, 0162 …)."""
+    t = re.sub(r"(\d) (€|%|Tage|Tagen|Werktage|Wochen|Woche\b|Monate|Monat\b)", "\\1\u00a0\\2", t)
     t = t.replace("% + ", "%\u00a0+\u00a0")
     t = re.sub(r"\b0162 4502375\b", "0162\u00a04502375", t)
     return t
 
 
 def fuellen(text):
-    """[[preis.monat]] usw. aus fakten.json einsetzen (geht in f-Strings, %-Strings und JSON-LD).
+    """[[preis.woche]] usw. aus fakten.json einsetzen (geht in f-Strings, %-Strings und JSON-LD).
     Im eingesetzten Wert stehen Zahl und Einheit ohne Umbruch. Unbekannter Platzhalter = Abbruch."""
     def ein(m):
         return nbsp(str(fakt(m.group(1))))
@@ -165,17 +167,17 @@ SCHRIFTEN = """<link rel="preload" href="/assets/start/fonts/LuckiestGuy.woff2" 
 <link rel="preload" href="/assets/start/fonts/DMSans.woff2" as="font" type="font/woff2" crossorigin>"""
 
 # Reihenfolge: Werte → Marke/Startseite → Rahmen (Kopf/Fuß) → Unterseiten-Bausteine
-CSS_SEITE = f"""<link rel="stylesheet" href="/assets/site/werte.css?v={CSS_V}">
+CSS_SEITE = f"""<link rel="stylesheet" href="/assets/site/werte.css?v={CSS_V_ALT}">
 <link rel="stylesheet" href="/assets/start/style.css?v={CSS_V}">
 <link rel="stylesheet" href="/assets/site/rahmen.css?v={CSS_V}">"""
 CSS_UNTERSEITE = CSS_SEITE + f'\n<link rel="stylesheet" href="/assets/site/seiten.css?v={CSS_V}">'
 # Ratgeber/Recht behalten ihr site.css, bekommen Werte + Rahmen dazu
-CSS_ALT = f"""<link rel="stylesheet" href="/assets/site/werte.css?v={CSS_V}">
+CSS_ALT = f"""<link rel="stylesheet" href="/assets/site/werte.css?v={CSS_V_ALT}">
 <link rel="stylesheet" href="/assets/site/rahmen.css?v={CSS_V}">"""
 
 UMAMI = '<script defer src="https://cloud.umami.is/script.js" data-website-id="507b740f-264e-4ba1-a7d0-9dbe49db75af" data-domains="tattoofin.de"></script>'
 TRACK = '<script src="/js/tf-track.js?v=20261118a"></script>'
-MENUE_JS = f'<script src="/assets/site/menue.js?v={CSS_V}" defer></script>'
+MENUE_JS = f'<script src="/assets/site/menue.js?v={CSS_V_ALT}" defer></script>'
 
 
 def kopfdaten(titel, beschreibung, pfad, ld=None, robots=None, og_bild="/assets/og.jpg"):

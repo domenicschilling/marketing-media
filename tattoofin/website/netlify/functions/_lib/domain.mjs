@@ -1,6 +1,6 @@
 // Geschäftslogik: Benachrichtigungen, Zahlungslinks, Kündigung, Monatsabrechnung.
 import crypto from "node:crypto";
-import { CFG, plattformgebuehr, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt, TESTENDE_GRUND, testendeGesperrt } from "./config.mjs";
+import { CFG, plattformgebuehr, aboZahlarten, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt, TESTENDE_GRUND, testendeGesperrt, aboIntervall, aboNetto, aboBrutto, aboPreisText, aboKuendbar, aboZahlungWort, aboPaketName, aboZeitraumWort, neueAboFelder, stripeIntervall } from "./config.mjs";
 import { sendMail } from "./mail.mjs";
 import { mails, rahmenB } from "./emails.mjs";
 import { stripe, taxRateId, ensureCustomer, TATTOOFIN_BRANDING } from "./stripe.mjs";
@@ -895,6 +895,9 @@ export async function notifyKopie(s, mail) {
 // Knopf „Weiter für 49,90 €“ in den Mails: signierter Link (60 Tage), legt den Stripe-Checkout an (netlify/functions/weiter.mjs)
 export const gratisWeiterUrl = (s) => `${CFG.siteUrl}/api/weiter?id=${s.id}&t=${zweckToken(s.id, "weiter", 60 * 24)}`;
 const PAKET_MONATLICH = "Tattoofin Paket Monatlich";
+// Produktname und Beschreibung im Stripe-Checkout je Intervall (Woche seit 28.12.2026: „Tattoofin Paket Wöchentlich“)
+const paketProdukt = (s) => `Tattoofin Paket ${aboPaketName(s)}`;
+const produktBeschreibung = (s) => `Zahlungsstruktur, Studio-Portal, Studio Kit und Betreuung. Keine Provision, ${aboIntervall(s) === "woche" ? "wöchentlich abgebucht, zum Ende jeder Woche kündbar" : "monatlich kündbar"}.`;
 // Weitermachen nach (oder im) Gratismonat: Abo Paket Monatlich auf dem DSX-Konto, OHNE Testwoche. Bestellung im Gratismonat: erste Abbuchung
 // erst am Ende des Gratismonats (Domenic 03.12.2026: „erst nach gratis“), technisch Stripe-Abo mit trial_end = Gratisende. Stripe verlangt
 // dafür mindestens 48 Stunden Vorlauf → in den letzten 2 Tagen beginnt die Bezahlung 49 Stunden nach der Bestellung (nie früher als das Ende).
@@ -905,28 +908,31 @@ export async function gratisWeiterCheckout(s) {
   const kunde = await ensureCustomer(s);
   if (s.stripe.customerId !== kunde.id) { s.stripe.customerId = kunde.id; await saveStudio(s); }
   await stripe("POST", `/customers/${s.stripe.customerId}`, { invoice_settings: { footer: `${CFG.firma} · ${CFG.adresse} · USt-IdNr. ${CFG.ustid}` } });
-  const preis = `${euro(Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100))} im Monat inkl. MwSt.`;
+  // Gratismonat-Studios bestellen beim Weitermachen NEU → aktueller Preis für neue Bestellungen (seit 28.12.2026: Woche)
+  const neu = neueAboFelder();
+  const preis = aboPreisText(neu, { netto: false });
   const ende = Date.parse(s.gratismonat?.ende || "");
   const start = ende > jetzt().getTime() ? Math.max(ende, jetzt().getTime() + 49 * 3600e3) : 0;
   const startTag = start ? new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(start)) : "";
   const session = await stripe("POST", "/checkout/sessions", {
     // Klarna ist für B2B-Käufe laut Klarna-Regeln nicht erlaubt (Studios kaufen als Unternehmer).
-    excluded_payment_method_types: ["klarna"],
+    // Wochen-Abos nur Karte (inkl. Apple/Google Pay), kein SEPA; Monat wie bisher alles außer Klarna
+    ...aboZahlarten(neu),
     mode: "subscription", customer: s.stripe.customerId, locale: "de", client_reference_id: s.id,
     branding_settings: TATTOOFIN_BRANDING,
     line_items: [{
       quantity: 1, tax_rates: [await taxRateId()],
       price_data: {
-        currency: "eur", unit_amount: CFG.monatNetto, recurring: { interval: "month" },
-        product_data: { name: PAKET_MONATLICH, description: "Zahlungsstruktur, Studio-Portal, Studio Kit und Betreuung. Keine Provision, monatlich kündbar." },
+        currency: "eur", unit_amount: aboNetto(neu), recurring: { interval: stripeIntervall(aboIntervall(neu)) },
+        product_data: { name: paketProdukt(neu), description: produktBeschreibung(neu) },
       },
     }],
-    subscription_data: { description: PAKET_MONATLICH, metadata: { studioId: s.id, typ: "abo", paket: "monatlich", gratismonat: "1" },
+    subscription_data: { description: paketProdukt(neu), metadata: { studioId: s.id, typ: "abo", paket: "monatlich", gratismonat: "1", intervall: aboIntervall(neu) },
       ...(start ? { trial_end: Math.floor(start / 1000), trial_settings: { end_behavior: { missing_payment_method: "cancel" } } } : {}) },
     ...(start ? { payment_method_collection: "always" } : {}),
     customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true },
-    custom_text: { submit: { message: `Du bestellst Tattoofin Paket Monatlich: ${preis}, ${start ? `heute 0 €, die erste Monatszahlung am ${startTag} nach deinem Gratismonat` : "die erste Monatszahlung heute"}. Monatlich kündbar. Die Gebühren von Stripe für Kundenzahlungen zahlst du direkt an Stripe. Es gilt der Vertrag auf ${CFG.siteUrl.replace(/^https?:\/\//, "")}/vertrag.html. Dein Zahlungskonto bei Stripe bleibt, wie es ist.` } },
-    metadata: { studioId: s.id, typ: "abo", paket: "monatlich", gratismonat: "1" },
+    custom_text: { submit: { message: `Du bestellst Tattoofin Paket ${aboPaketName(neu)}: ${preis}, ${start ? `heute 0 €, die erste ${aboZahlungWort(neu)} am ${startTag} nach deinem Gratismonat` : `die erste ${aboZahlungWort(neu)} heute`}. ${aboIntervall(neu) === "woche" ? "Zum Ende jeder Woche kündbar." : "Monatlich kündbar."} Die Gebühren von Stripe für Kundenzahlungen zahlst du direkt an Stripe. Es gilt der Vertrag auf ${CFG.siteUrl.replace(/^https?:\/\//, "")}/vertrag.html. Dein Zahlungskonto bei Stripe bleibt, wie es ist.` } },
+    metadata: { studioId: s.id, typ: "abo", paket: "monatlich", gratismonat: "1", intervall: aboIntervall(neu) },
     success_url: `${CFG.siteUrl}/app.html?weiter=1#start`,
     cancel_url: `${CFG.siteUrl}/app.html#start`,
   }, { idempotencyKey: `cs-gratis-weiter-${s.id}-${new Date().toISOString().slice(0, 13)}${start ? "-t" : ""}` });
@@ -939,11 +945,13 @@ export async function gratismonatWeiterAbschliessen(s, session) {
   const subId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
   const vorher = s.vertrag || null;
   s.vertragAlt = [...(s.vertragAlt || []), ...(vorher ? [vorher] : [])];
+  // Intervall so, wie es im Checkout bestellt wurde (metadata.intervall; ältere Sitzungen ohne Feld = Monat)
+  const abo = session.metadata?.intervall === "woche" ? { intervall: "woche", wocheNetto: CFG.wocheNetto, monatNetto: null } : { monatNetto: CFG.monatNetto };
   s.vertrag = {
     version: CFG.vertragVersion, akzeptiertAm: now(), name: vorher?.name || s.inhaber || "", art: "checkout-weiter", vertrag: true, avv: true, unternehmer: true, kmu: true,
-    modell: "kauf", paket: "monatlich", preisNetto: null, monatNetto: CFG.monatNetto, testTage: null, provisionProzent: null, checkoutSessionId: session.id || null,
+    modell: "kauf", paket: "monatlich", preisNetto: null, ...abo, testTage: null, provisionProzent: null, checkoutSessionId: session.id || null,
   };
-  s.paket = "monatlich"; s.zahlart = "abo"; s.monatNetto = CFG.monatNetto; s.testTage = null;
+  s.paket = "monatlich"; s.zahlart = "abo"; delete s.intervall; delete s.wocheNetto; Object.assign(s, abo); s.testTage = null;
   // Bestellt im Gratismonat: Abo startet „trialing“ bis zum Gratisende (0 € heute). Wie die Testwoche als testBis ohne bezahltAm vermerkt, damit
   // invoice.paid die erste echte Zahlung erkennt (Mail „Paket Monatlich läuft“). testErinnert sofort gesetzt: keine Testwochen-Erinnerung.
   let zahltAb = null;
@@ -963,8 +971,8 @@ export async function gratismonatWeiterAbschliessen(s, session) {
   }
   await saveStudio(s);
   // Sofort bezahlt: Standard-Mail „Paket Monatlich läuft“. Bezahlung erst nach dem Gratismonat: die Mail kommt mit der ersten Zahlung (invoice.paid).
-  if (!zahltAb) await notify(s, mails.aboGestartet(s, { betragCent: session.amount_total ?? Math.round(CFG.monatNetto * (100 + CFG.ustProzent) / 100), rechnungUrl }));
-  await notifyAdmin("Gratismonat → Paket Monatlich bestellt 🎉", s, { Preis: euro(CFG.monatNetto) + " netto im Monat", Abo: s.stripe.subscriptionId, Gratis_bis: s.gratismonat.bisTag, Erste_Abbuchung: zahltAb ? zahltAb.slice(0, 10) : "sofort" });
+  if (!zahltAb) await notify(s, mails.aboGestartet(s, { betragCent: session.amount_total ?? aboBrutto(s), rechnungUrl }));
+  await notifyAdmin(`Gratismonat → Paket ${aboPaketName(s)} bestellt 🎉`, s, { Preis: euro(aboNetto(s)) + ` netto ${aboIntervall(s) === "woche" ? "pro Woche" : "im Monat"}`, Abo: s.stripe.subscriptionId, Gratis_bis: s.gratismonat.bisTag, Erste_Abbuchung: zahltAb ? zahltAb.slice(0, 10) : "sofort" });
   await log("gratismonat-weiter", { studioId: s.id, subscriptionId: s.stripe.subscriptionId });
   return true;
 }
@@ -1022,12 +1030,12 @@ export async function karteErinnern(s, { quelle = "job" } = {}) {
 export async function karteCheckout(s) {
   if (!testLaeuft(s)) throw new HttpError(409, "Für dein Studio läuft gerade keine Testwoche.");
   const bis = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(s.testBis));
-  const preis = `${euro(Math.round((s.monatNetto || CFG.monatNetto) * (100 + CFG.ustProzent) / 100))} im Monat inkl. MwSt.`;
+  const preis = aboPreisText(s, { netto: false });
   const session = await stripe("POST", "/checkout/sessions", {
     mode: "setup", customer: s.stripe.customerId, locale: "de", client_reference_id: s.id,
     payment_method_types: ["card"], branding_settings: TATTOOFIN_BRANDING,
     setup_intent_data: { metadata: { studioId: s.id, typ: "karte", subscriptionId: s.stripe.subscriptionId } },
-    custom_text: { submit: { message: `Heute wird nichts abgebucht. Deine Testwoche läuft bis ${bis}. Danach ${preis} von dieser Karte, monatlich kündbar im Studio-Bereich.` } },
+    custom_text: { submit: { message: `Heute wird nichts abgebucht. Deine Testwoche läuft bis ${bis}. Danach ${preis} von dieser Karte, ${aboKuendbar(s)} im Studio-Bereich.` } },
     metadata: { studioId: s.id, typ: "karte", subscriptionId: s.stripe.subscriptionId },
     success_url: `${CFG.siteUrl}/app.html?karte=1#start`,
     cancel_url: `${CFG.siteUrl}/app.html#start`,
@@ -1075,7 +1083,7 @@ export async function karteHinterlegtAbschliessen(s, session) {
   await log("karte-hinterlegt", { studioId: s.id, subscriptionId: subId, wiederholt: schonHinterlegt });
   if (schonHinterlegt) return true;
   if (s.testBis && !s.bezahltAm) await notify(s, mails.karteHinterlegt(s, { testBis: s.testBis }));
-  await notifyAdmin("Karte hinterlegt: Testwoche geht in Paket Monatlich über 💳", s, { Abo: subId, Testwoche_bis: (s.testBis || "").slice(0, 10), Erste_Abbuchung: "am Ende der Testwoche" });
+  await notifyAdmin(`Karte hinterlegt: Testwoche geht in Paket ${aboPaketName(s)} über 💳`, s, { Abo: subId, Testwoche_bis: (s.testBis || "").slice(0, 10), Erste_Abbuchung: "am Ende der Testwoche" });
   return true;
 }
 
@@ -1108,29 +1116,31 @@ export async function testendeOhneKarteAbschliessen(s, sub, { quelle = "webhook"
   return true;
 }
 
-// Weitermachen nach einer Testwoche ohne Karte: neues Abo Paket Monatlich, erste Monatszahlung sofort (keine zweite Testwoche).
+// Weitermachen nach einer Testwoche ohne Karte: neues Abo zum Preis DES STUDIOS (Woche bzw. Bestand Monat), erste Zahlung sofort (keine zweite Testwoche).
 // Abschluss im Webhook (metadata.neustart = "1") → neustartAbschliessen.
 export async function neustartCheckout(s) {
   if (!testEndeOhneKarte(s)) throw new HttpError(409, "Für dein Studio gibt es gerade nichts zum Weitermachen.");
   const kunde = await ensureCustomer(s);
   if (s.stripe.customerId !== kunde.id) { s.stripe.customerId = kunde.id; await saveStudio(s); }
-  const monatNetto = s.monatNetto || CFG.monatNetto;
+  // Preis und Intervall DES STUDIOS (Bestand ohne s.intervall = Monat mit s.monatNetto, Wochen-Studios = Woche)
+  const aboNettoCent = aboNetto(s);
   await stripe("POST", `/customers/${s.stripe.customerId}`, { invoice_settings: { footer: RECHNUNG_FUSS } });
   const session = await stripe("POST", "/checkout/sessions", {
     // Klarna ist für B2B-Käufe laut Klarna-Regeln nicht erlaubt (Studios kaufen als Unternehmer).
-    excluded_payment_method_types: ["klarna"],
+    // Wochen-Abos nur Karte (inkl. Apple/Google Pay), kein SEPA; Monat wie bisher alles außer Klarna
+    ...aboZahlarten(s),
     mode: "subscription", customer: s.stripe.customerId, locale: "de", client_reference_id: s.id,
     branding_settings: TATTOOFIN_BRANDING,
     line_items: [{
       quantity: 1, tax_rates: [await taxRateId()],
       price_data: {
-        currency: "eur", unit_amount: monatNetto, recurring: { interval: "month" },
-        product_data: { name: PAKET_MONATLICH, description: "Zahlungsstruktur, Studio-Portal, Studio Kit und Betreuung. Keine Provision, monatlich kündbar." },
+        currency: "eur", unit_amount: aboNettoCent, recurring: { interval: stripeIntervall(aboIntervall(s)) },
+        product_data: { name: paketProdukt(s), description: produktBeschreibung(s) },
       },
     }],
-    subscription_data: { description: PAKET_MONATLICH, metadata: { studioId: s.id, typ: "abo", paket: "monatlich", neustart: "1" } },
+    subscription_data: { description: paketProdukt(s), metadata: { studioId: s.id, typ: "abo", paket: "monatlich", neustart: "1", ...(aboIntervall(s) === "woche" ? { intervall: "woche" } : {}) } },
     customer_update: { address: "auto", name: "auto" }, tax_id_collection: { enabled: true },
-    custom_text: { submit: { message: `Du machst mit Tattoofin Paket Monatlich weiter: ${euro(Math.round(monatNetto * (100 + CFG.ustProzent) / 100))} im Monat inkl. MwSt., die erste Monatszahlung heute. Monatlich kündbar im Studio-Bereich.` } },
+    custom_text: { submit: { message: `Du machst mit Tattoofin Paket ${aboPaketName(s)} weiter: ${aboPreisText(s, { netto: false })}, die erste ${aboZahlungWort(s)} heute. ${aboIntervall(s) === "woche" ? "Zum Ende jeder Woche kündbar" : "Monatlich kündbar"} im Studio-Bereich.` } },
     metadata: { studioId: s.id, typ: "abo", paket: "monatlich", neustart: "1" },
     success_url: `${CFG.siteUrl}/app.html?weiter=1#start`,
     cancel_url: `${CFG.siteUrl}/app.html#start`,
@@ -1157,8 +1167,8 @@ export async function neustartAbschliessen(s, session, { quelle = "webhook" } = 
   await saveStudio(s);
   const { aboEntsperren } = await import("./abo-sperre.mjs");
   await aboEntsperren(s, "neustart_mit_karte", quelle);
-  await notify(s, mails.aboGestartet(s, { betragCent: session.amount_total ?? Math.round((s.monatNetto || CFG.monatNetto) * (100 + CFG.ustProzent) / 100), rechnungUrl }));
-  await notifyAdmin("Nach Testwoche ohne Karte: Paket Monatlich gestartet, Sperre aufgehoben 🎉", s, { Abo: s.stripe.subscriptionId, Altes_Abo: altesAbo || "–", Erste_Zahlung: euro(session.amount_total || 0) + " brutto" });
+  await notify(s, mails.aboGestartet(s, { betragCent: session.amount_total ?? aboBrutto(s), rechnungUrl }));
+  await notifyAdmin(`Nach Testwoche ohne Karte: Paket ${aboPaketName(s)} gestartet, Sperre aufgehoben 🎉`, s, { Abo: s.stripe.subscriptionId, Altes_Abo: altesAbo || "–", Erste_Zahlung: euro(session.amount_total || 0) + " brutto" });
   await log("neustart", { studioId: s.id, subscriptionId: s.stripe.subscriptionId, quelle });
   return true;
 }

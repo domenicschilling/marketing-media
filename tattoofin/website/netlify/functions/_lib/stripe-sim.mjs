@@ -10,6 +10,8 @@ export const leereDb = () => ({ payouts: {}, balances: {}, subscriptions: {}, cu
 // Stripe-Gebühren im Nachbau: Karte EWR 1,5 % + 0,25 €, Klarna 2,99 % + 0,35 €
 const gebuehr = (betrag, pm) => (pm === "klarna" ? Math.round(betrag * 0.0299) + 35 : Math.round(betrag * 0.015) + 25);
 const rid = (p) => p + "_" + crypto.randomBytes(6).toString("hex");
+// Länge einer Abo-Periode in Sekunden: week = 7 Tage (seit 28.12.2026), sonst (month) 30 Tage
+const periodeS = (intervall) => (intervall === "week" ? 7 : 30) * 86400;
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const seite = (titel, inhalt) => `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=robots content=noindex><title>${titel}</title>
 <body style="font:16px system-ui;max-width:440px;margin:40px auto;padding:0 16px;color:#1f3d5c">
@@ -314,8 +316,13 @@ export function createSim({ load, save, pageBase, webhook }) {
           const jetztS = Math.floor(Date.now() / 1000);
           // Fester Start (trial_end als Zeitpunkt, z. B. Gratismonat bis Monatsende) wie bei Stripe: „trialing“ bis dahin
           const trialEnde = testTage ? jetztS + testTage * 86400 : Number(s.subscription_data?.trial_end) > jetztS ? Number(s.subscription_data.trial_end) : 0;
+          // Intervall und Betrag wie bei Stripe am Abo (items.data[0].price), Woche seit 28.12.2026: Periode 7 Tage, sonst 30 Tage
+          const li0 = [].concat(s.line_items)[0] || {};
+          const intervall = li0.price_data?.recurring?.interval === "week" ? "week" : "month";
+          const preis = { unit_amount: Number(li0.price_data?.unit_amount) || 0, currency: "eur", recurring: { interval: intervall } };
           const sub = { id: rid("sub"), object: "subscription", customer: s.customer, status: trialEnde ? "trialing" : "active", cancel_at_period_end: false, metadata: s.subscription_data?.metadata || {},
-            ...(trialEnde ? { trial_start: jetztS, trial_end: trialEnde } : {}), current_period_end: trialEnde || jetztS + 30 * 86400,
+            items: { data: [{ price: preis, quantity: 1 }] }, plan: { amount: preis.unit_amount, interval: intervall }, sim_brutto: li0.tax_rates ? Math.round(preis.unit_amount * 1.19) : preis.unit_amount,
+            ...(trialEnde ? { trial_start: jetztS, trial_end: trialEnde } : {}), current_period_end: trialEnde || jetztS + periodeS(intervall),
             // Wie Stripe: mit payment_method_collection "if_required" und 0 € heute wird keine Zahlungsmethode abgefragt (Testwoche ohne Karte)
             default_payment_method: s.payment_method_collection === "if_required" && !(s.amount_total > 0) ? null : rid("pm") };
           db.subscriptions = db.subscriptions || {}; db.subscriptions[sub.id] = sub;
@@ -464,14 +471,16 @@ export function createSim({ load, save, pageBase, webhook }) {
         const zuAbo = (i) => i.subscription === sub.id || i.parent?.subscription_details?.subscription === sub.id;
         let inv = query.get("ergebnis") === "bezahlt" ? Object.values(db.invoices).find((i) => zuAbo(i) && i.status === "open") : null;
         if (!inv) {
-          inv = { id: rid("in"), object: "invoice", created: Math.floor(Date.now() / 1000), customer: sub.customer, number: "TEST-" + db.invoiceNr++, status: "open", amount_due: Number(query.get("betrag")) || 4990, amount_paid: 0,
-            amount_remaining: Number(query.get("betrag")) || 4990, hosted_invoice_url: `${pageBase}/invoice/${db.invoiceNr}`, billing_reason: query.get("billing_reason") || "subscription_cycle", metadata: {},
+          inv = { id: rid("in"), object: "invoice", created: Math.floor(Date.now() / 1000), customer: sub.customer, number: "TEST-" + db.invoiceNr++, status: "open", amount_due: Number(query.get("betrag")) || sub.sim_brutto || 4990, amount_paid: 0,
+            amount_remaining: Number(query.get("betrag")) || sub.sim_brutto || 4990, hosted_invoice_url: `${pageBase}/invoice/${db.invoiceNr}`, billing_reason: query.get("billing_reason") || "subscription_cycle", metadata: {},
             ...(basil ? { parent: { type: "subscription_details", subscription_details: { subscription: sub.id, metadata: sub.metadata || {} } } } : { subscription: sub.id }) };
           db.invoices[inv.id] = inv;
         }
         sub.latest_invoice = inv.id;
         if (query.get("ergebnis") === "bezahlt") {
           inv.status = "paid"; inv.amount_paid = inv.amount_due; inv.amount_remaining = 0; sub.status = "active";
+          // Neue Periode (Woche: +7 Tage, Monat: +30 Tage), wie Stripe bei subscription_cycle
+          if (inv.billing_reason === "subscription_cycle") sub.current_period_end = Math.max(Number(sub.current_period_end) || 0, Math.floor(Date.now() / 1000)) + periodeS(sub.plan?.interval);
           emit("invoice.paid", inv);
         } else { sub.status = "past_due"; emit("invoice.payment_failed", inv); }
         return { ok: true, invoice: inv.id, status: sub.status };
@@ -489,7 +498,9 @@ export function createSim({ load, save, pageBase, webhook }) {
           if (query.get("ereignis") !== "0") emit("customer.subscription.deleted", sub);
           return { ok: true, status: sub.status };
         }
-        const inv = { id: rid("in"), object: "invoice", created: Math.floor(Date.now() / 1000), customer: sub.customer, subscription: sub.id, number: "TEST-" + db.invoiceNr++, status: "paid", amount_due: 4990, amount_paid: 4990, hosted_invoice_url: `${pageBase}/invoice`, billing_reason: "subscription_cycle", metadata: {} };
+        const betrag = sub.sim_brutto || 4990;
+        sub.current_period_end = (Number(sub.trial_end) || Math.floor(Date.now() / 1000)) + periodeS(sub.plan?.interval);
+        const inv = { id: rid("in"), object: "invoice", created: Math.floor(Date.now() / 1000), customer: sub.customer, subscription: sub.id, number: "TEST-" + db.invoiceNr++, status: "paid", amount_due: betrag, amount_paid: betrag, hosted_invoice_url: `${pageBase}/invoice`, billing_reason: "subscription_cycle", metadata: {} };
         db.invoices[inv.id] = inv; sub.latest_invoice = inv.id; sub.status = "active";
         emit("invoice.paid", inv);
         return { ok: true, status: sub.status, invoice: inv.id };

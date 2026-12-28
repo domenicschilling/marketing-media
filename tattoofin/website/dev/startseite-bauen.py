@@ -73,7 +73,7 @@ d.classList.add('hero-ok');})();</script>
 
 
 def nbsp_zahlen(t):
-    """1,5 % / 49,90 € / 0,25 € ohne Umbruch zwischen Zahl und Einheit."""
+    """1,5 % / 11,50 € / 0,25 € ohne Umbruch zwischen Zahl und Einheit."""
     t = re.sub(r"(\d) (€|%)", "\\1&nbsp;\\2", t)
     t = t.replace("% + ", "%&nbsp;+&nbsp;")
     return t
@@ -95,11 +95,11 @@ def jsonld(seite):
          "serviceType": "Zahlungslinks, QR-Zahlseite, Anzahlungen und Ratenzahlung über externe Anbieter für Tattoo-Studios",
          "provider": {"@id": "https://tattoofin.de/#org"}, "areaServed": {"@type": "Country", "name": "Deutschland"},
          "audience": {"@type": "BusinessAudience", "name": "Tattoo-Studios"},
-         "offers": [{"@type": "Offer", "name": "Paket Monatlich",
-                     "description": "1 Woche testen, danach [[preis.monat]] im Monat inkl. MwSt. ([[preis.netto]] netto), keine Provision, danach nur die Zahlungsgebühren von Stripe. QR-Code zum Ausdrucken im Paket. Monatlich kündbar.",
-                     "price": "[[preis.monatZahl]]", "priceCurrency": "EUR",
-                     "priceSpecification": {"@type": "UnitPriceSpecification", "price": "[[preis.monatZahl]]", "priceCurrency": "EUR", "valueAddedTaxIncluded": True, "unitText": "Monat",
-                                            "referenceQuantity": {"@type": "QuantitativeValue", "value": 1, "unitCode": "MON"}}}]},
+         "offers": [{"@type": "Offer", "name": "Paket Wöchentlich",
+                     "description": "1 Woche testen, danach [[preis.woche]] pro Woche inkl. MwSt. ([[preis.netto]] netto), [[preis.rund]], keine Provision, danach nur die Zahlungsgebühren von Stripe. QR-Code zum Ausdrucken im Paket. Zum Ende jeder Woche kündbar.",
+                     "price": "[[preis.wocheZahl]]", "priceCurrency": "EUR",
+                     "priceSpecification": {"@type": "UnitPriceSpecification", "price": "[[preis.wocheZahl]]", "priceCurrency": "EUR", "valueAddedTaxIncluded": True, "unitText": "Woche",
+                                            "referenceQuantity": {"@type": "QuantitativeValue", "value": 1, "unitCode": "WEE"}}}]},
         {"@type": "FAQPage", "mainEntity": faq},
     ]
     if seite == "studios":
@@ -223,22 +223,22 @@ def bauen(seite):
 
     if studios:
         kopf_meta = """<title>Tattoofin für Tattoo-Studios – Zahlungslinks, Anzahlungen und mehr Zahlarten für deine Kunden</title>
-<meta name="description" content="Zahlungslink per WhatsApp, Anzahlung vorab per Link gegen No-Shows und mehrere Zahlarten für dein Tattoo-Studio. Keine Provision: [[preis.monat]] im Monat inkl. MwSt., keine Einrichtungsgebühr.">
+<meta name="description" content="Zahlungslink per WhatsApp, Anzahlung vorab per Link gegen No-Shows und mehrere Zahlarten für dein Tattoo-Studio. Keine Provision: [[preis.woche]] pro Woche inkl. MwSt., keine Einrichtungsgebühr.">
 <meta name="robots" content="noindex,follow">
 <meta name="theme-color" content="#f5ead2">
 <link rel="canonical" href="https://tattoofin.de/studios">
 <meta property="og:type" content="website"><meta property="og:locale" content="de_DE"><meta property="og:site_name" content="Tattoofin">
 <meta property="og:title" content="Tattoofin – Zahlungslinks, Anzahlungen und mehr Zahlarten für deine Kunden">
-<meta property="og:description" content="Zahlungslink per WhatsApp, Anzahlung vorab per Link gegen No-Shows und mehrere Zahlarten für Tattoo-Studios. Keine Provision: [[preis.monat]] im Monat inkl. MwSt.">
+<meta property="og:description" content="Zahlungslink per WhatsApp, Anzahlung vorab per Link gegen No-Shows und mehrere Zahlarten für Tattoo-Studios. Keine Provision: [[preis.woche]] pro Woche inkl. MwSt.">
 <meta property="og:url" content="https://tattoofin.de/studios"><meta property="og:image" content="https://tattoofin.de/assets/og.jpg">"""
     else:
         kopf_meta = """<title>Tattoofin – Zahlungslinks, Anzahlungen &amp; Raten* für Tattoo-Studios</title>
-<meta name="description" content="Software für Tattoo-Studios: Zahlungslink per WhatsApp, QR-Zahlseite an der Theke, Anzahlung mit Bedingungen, Gutscheine. [[preis.monat]] im Monat inkl. MwSt.">
+<meta name="description" content="Software für Tattoo-Studios: Zahlungslink per WhatsApp, QR-Zahlseite an der Theke, Anzahlung mit Bedingungen, Gutscheine. [[preis.woche]] pro Woche inkl. MwSt.">
 <meta name="theme-color" content="#f5ead2">
 <link rel="canonical" href="https://tattoofin.de/">
 <meta property="og:type" content="website"><meta property="og:locale" content="de_DE"><meta property="og:site_name" content="Tattoofin">
 <meta property="og:title" content="Tattoofin für Tattoo-Studios: Zahlungslink, Anzahlung, Raten*">
-<meta property="og:description" content="Zahlungslink per WhatsApp, QR-Zahlseite, Anzahlung vorab und Raten* über Klarna. [[preis.monat]] im Monat inkl. MwSt., ohne Provision.">
+<meta property="og:description" content="Zahlungslink per WhatsApp, QR-Zahlseite, Anzahlung vorab und Raten* über Klarna. [[preis.woche]] pro Woche inkl. MwSt., ohne Provision.">
 <meta property="og:url" content="https://tattoofin.de/"><meta property="og:image" content="https://tattoofin.de/assets/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">"""
 
@@ -301,7 +301,7 @@ def bauen(seite):
 
     # /studios ist noindex: keine strukturierten Daten (sonst doppelt zur Startseite)
     ld = "" if studios else '<script type="application/ld+json">%s</script>\n' % jsonld(seite)
-    css = (f'<link rel="stylesheet" href="/assets/site/werte.css?v={rahmen.CSS_V}">\n<link rel="stylesheet" href="/assets/start/style.css?v={rahmen.CSS_V}">'
+    css = (f'<link rel="stylesheet" href="/assets/site/werte.css?v={rahmen.CSS_V_ALT}">\n<link rel="stylesheet" href="/assets/start/style.css?v={rahmen.CSS_V}">'
            if studios else rahmen.CSS_SEITE)
     if not studios:
         skripte = rahmen.MENUE_JS + "\n" + skripte
@@ -331,7 +331,7 @@ def bauen(seite):
   </header>
 
   <main id="inhalt">
-  <section class="auftakt">
+  <section class="auftakt"{"" if studios else " data-hero"}>
     <div class="auftakt-kopf">
       <h1 data-hero="h">Ganzer&nbsp;Rücken? [[beispielRaten.betragZahl]]&nbsp;€ auf&nbsp;einmal.</h1>
       <p class="unterzeile" data-hero="s">Link per WhatsApp schicken – dein Kunde zahlt am Handy, auch per&nbsp;Klarna.</p>
@@ -354,7 +354,7 @@ def bauen(seite):
     </div>
     <div class="auftakt-fuss">
       <div class="auftakt-knopf">{start("auftakt")}</div>
-      <p class="preiszeile">Danach [[preis.monat]] im Monat · monatlich kündbar</p>
+      <p class="preiszeile">Danach [[preis.woche]] pro Woche · [[preis.rund]]</p>
       <p class="hero-wa"><a href="{wa}" data-umami-event="whatsapp-auftakt">Fragen? WhatsApp an [[kontakt.whatsapp]]</a></p>
     </div>
   </section>
@@ -389,16 +389,16 @@ def bauen(seite):
 
   <section class="preis" id="preis" aria-labelledby="preis-titel">
     <div class="preis-innen">
-      <h2 id="preis-titel">Eine Anzahlung zahlt Tattoofin fast 3&nbsp;Monate.</h2>
-      <p class="preis-rechnung">Kunde kommt nicht? [[beispielAnzahlung.betrag]] Anzahlung, minus Stripe-Gebühr [[beispielAnzahlung.gebuehr]] =&nbsp;[[beispielAnzahlung.rest]]. Tattoofin kostet [[preis.monat]] im Monat.</p>
+      <h2 id="preis-titel">[[beispielAnzahlung.satz]]</h2>
+      <p class="preis-rechnung">Kunde kommt nicht? [[beispielAnzahlung.betrag]] Anzahlung, minus Stripe-Gebühr [[beispielAnzahlung.gebuehr]] =&nbsp;[[beispielAnzahlung.rest]]. Tattoofin kostet [[preis.woche]] pro Woche.</p>
       <div class="preis-schild">
         <svg class="faden" viewBox="0 0 120 90" aria-hidden="true" focusable="false"><path d="M60 8 C42 30 78 52 60 86" fill="none" stroke="#fff7e3" stroke-width="4" stroke-linecap="round"/></svg>
         <span class="reisszwecke" aria-hidden="true"></span>
         <div class="anhaenger">
           <span class="loch" aria-hidden="true"></span>
           <strong class="betrag">[[preis.betrag]]<span class="eur">€</span></strong>
-          <span class="einheit">im Monat, inkl. MwSt.</span>
-          <span class="brutto">([[preis.netto]] netto) · Nur für Unternehmer.</span>
+          <span class="einheit">[[preis.einheit]]</span>
+          <span class="brutto">([[preis.netto]] netto) · Abbuchung jede Woche · kündbar zum Ende der Woche · [[preis.rundKurz]] · Nur für Unternehmer.</span>
         </div>
       </div>
       {beleg_an}<div class="beleg">
@@ -416,7 +416,7 @@ def bauen(seite):
         <ul class="sticker-reihe" aria-label="Das gehört dazu">
           <li>Keine Provision</li>
           <li>Keine Einrichtungsgebühr</li>
-          <li>Monatlich kündbar</li>
+          <li>Wöchentlich kündbar</li>
           <li>Unser Team richtet’s mit dir ein</li>
         </ul>
         <div class="wege">{start("preis")}{mehr_preis}<a class="wa" href="/vertrag.html" data-umami-event="vertrag-lesen">Vertrag vorab lesen</a></div>
@@ -435,7 +435,7 @@ def bauen(seite):
   <section class="schluss">
     <div class="schluss-kopf">
       <h2>Nächster Termin? Schick den Link.</h2>
-      <p class="zeile">1 Woche testen, danach [[preis.monat]] im Monat inkl. MwSt. · monatlich kündbar <span class="b2b">· nur für Unternehmer</span></p>
+      <p class="zeile">1 Woche testen, danach [[preis.woche]] pro Woche inkl. MwSt. ([[preis.rund]]) · [[preis.kuendbar]] <span class="b2b">· nur für Unternehmer</span></p>
       <div class="wege">{start("schluss")}<a class="wa" href="{wa}" data-umami-event="whatsapp-schluss">Fragen? WhatsApp an [[kontakt.whatsapp]]</a></div>
     </div>
     <div class="hausherr-rahmen">
@@ -461,7 +461,7 @@ def bauen(seite):
   </footer>
 
   <aside class="leiste" id="leiste" aria-label="Schnellzugriff">
-    <span class="leiste-preis">[[preis.monat]] im Monat<br>inkl. MwSt.</span>
+    <span class="leiste-preis">[[preis.woche]] pro Woche<br>inkl. MwSt.</span>
     {start("leiste").replace('class="knopf"', 'class="knopf"')}
     <a class="leiste-wa" href="{wa}" aria-label="WhatsApp an das Tattoofin-Team" data-umami-event="whatsapp-leiste">{wa_icon}</a>
   </aside>

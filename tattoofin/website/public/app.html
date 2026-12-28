@@ -51,7 +51,7 @@
       <button class="btn gold hidden nur-inhaber" id="tw-knopf" type="button">Karte hinterlegen</button></div>
     <div class="card-a hidden" id="gratis-karte"><h2 id="gratis-titel">Dein Gratismonat</h2>
       <p class="klein" id="gratis-text"></p>
-      <button class="btn gold hidden nur-inhaber" id="gratis-weiter" type="button">Weiter für 49,90 € im Monat</button></div>
+      <button class="btn gold hidden nur-inhaber" id="gratis-weiter" type="button">Weiter für 11,50 € pro Woche</button></div>
     <div class="card-a hidden nur-inhaber" id="umst-karte"><h2>Neu ab 20.11.: dein eigenes Stripe-Konto</h2>
       <p class="klein">Am 20.11. ändert sich das Gesetz. Klarna bleibt nur möglich, wenn das Geld direkt auf dein eigenes Stripe-Konto läuft. Dann zahlst du keine 10 % mehr, sondern <b id="umst-brutto"></b> im Monat inkl. USt. <span id="umst-brutto-zeile">(<span id="umst-preis"></span> netto)</span>, dazu die Zahlungsgebühren direkt an Stripe. Monatlich kündbar.</p>
       <p class="klein">Bei einem eigenen Konto laufen auch Streitfälle (z. B. Rückbuchungen) über dein Konto. Wie Klarna dich dabei schützt, können wir dir nicht zusagen.</p>
@@ -125,7 +125,7 @@
     <div class="card-a"><h2>1. Link schicken</h2><p class="klein">Unter <b>+ Zahlungslink</b> Betrag und Projekt eintragen und den Link per WhatsApp schicken oder den QR-Code im Studio scannen lassen. Anzahlungen zahlt dein Kunde am besten ganz normal per Karte.</p></div>
     <div class="card-a"><h2>2. Fertiger WhatsApp-Text</h2><p class="muted klein">Steht automatisch im Text, wenn du einen Zahlungslink erstellst. Zum Selbst-Schreiben hier zum Kopieren ([…] ersetzen):</p><pre class="caption" id="raten-text"></pre><div class="row-a"><button class="btn dark small" id="raten-kopieren">Text kopieren</button></div></div>
     <div class="card-a" data-klarna><h2>Wenn Klarna nicht zustimmt</h2><p class="klein">Das entscheidet allein Klarna. Dein Kunde sieht dann: mit Karte zahlen oder – wenn du es unter Einstellungen einschaltest – Anzahlung per Karte, Rest direkt bei dir im Studio. Du bekommst eine E-Mail.</p><a class="btn ghost small" href="#einstellungen">Zu den Einstellungen</a></div>
-    <div class="card-a hidden" data-ohne-klarna><h2>Zahlarten bei deinem Paket</h2><p class="klein">Bei deinem Paket zahlen deine Kunden per Karte, Apple Pay oder Google Pay. Klarna gibt es nur bei Studios mit eigenem Stripe-Konto (Paket Monatlich). Du schickst einfach den Zahlungslink oder lässt den QR-Code scannen.</p></div>
+    <div class="card-a hidden" data-ohne-klarna><h2>Zahlarten bei deinem Paket</h2><p class="klein">Bei deinem Paket zahlen deine Kunden per Karte, Apple Pay oder Google Pay. Klarna gibt es nur bei Studios mit eigenem Stripe-Konto (Paket Wöchentlich oder Monatlich). Du schickst einfach den Zahlungslink oder lässt den QR-Code scannen.</p></div>
   </section>
 
   <!-- GUTSCHEIN VERKAUFEN -->
@@ -206,7 +206,7 @@
     </div>
     <div id="kit"></div>
     <!-- Seit 10.12.2026 (Domenic: Creatives immer bei Werbung, Pflichtsatz bleibt): Video und Beiträge für jedes Studio; ohne Klarna dauerhaft nur dieser Hinweis -->
-    <div class="card-a hidden" data-ohne-klarna-dauer><h2>Gut zu wissen</h2><p class="klein">Bei deinem Paket zahlen deine Kunden per Karte, Apple Pay oder Google Pay. Klarna gibt es nur bei Studios mit eigenem Stripe-Konto (Paket Monatlich). Deine Zahlseite und den QR-Code findest du unten.</p></div>
+    <div class="card-a hidden" data-ohne-klarna-dauer><h2>Gut zu wissen</h2><p class="klein">Bei deinem Paket zahlen deine Kunden per Karte, Apple Pay oder Google Pay. Klarna gibt es nur bei Studios mit eigenem Stripe-Konto (Paket Wöchentlich oder Monatlich). Deine Zahlseite und den QR-Code findest du unten.</p></div>
     <div class="card-a"><h2>Deine Zahlseite</h2><p class="muted klein">Für Theke, Flyer und Bio-Link. Kunden scannen, tragen den abgesprochenen Betrag ein und bezahlen. Tipp: QR-Code speichern und ausdrucken, zum Beispiel als Aufkleber für die Theke.</p>
       <div class="zs"><div class="qr" id="zs-qr"></div><div><input type="text" id="zs-url" readonly aria-label="Link zu deiner Zahlseite"><div class="row-a"><button class="btn dark small" data-copy="zs-url">Link kopieren</button><a class="btn ghost small" id="zs-open" target="_blank" rel="noopener">Ansehen</a><button class="btn ghost small" id="zs-png">QR-Code speichern (PNG)</button></div></div></div>
     </div>

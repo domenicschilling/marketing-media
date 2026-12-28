@@ -15,6 +15,24 @@ window.Ted = window.TF = (function () {
     var u = ustProzent == null ? 19 : ustProzent;
     return euro(Math.round(nettoCent * (100 + u) / 100), true) + " im Monat inkl. MwSt. (" + euro(nettoCent, true) + " netto)";
   }
+  // Wochenpreis (seit 28.12.2026): „11,50 € pro Woche inkl. MwSt. (9,66 € netto), rund 50 € im Monat, wöchentlich abgebucht“
+  function wochePreis(nettoCent, ustProzent) {
+    var u = ustProzent == null ? 19 : ustProzent, b = Math.round(nettoCent * (100 + u) / 100);
+    return euro(b, true) + " pro Woche inkl. MwSt. (" + euro(nettoCent, true) + " netto), rund " + Math.round(b * 52 / 12 / 100) + " € im Monat, wöchentlich abgebucht";
+  }
+  // Preis für NEUE Bestellungen aus /api/config (aboIntervall „woche“ → Wochenpreis, sonst Monatspreis)
+  function neuPreis(c) {
+    c = c || {};
+    if (c.aboIntervall === "woche" && c.wocheNetto) return wochePreis(c.wocheNetto, c.ustProzent);
+    return c.monatNetto ? monatPreis(c.monatNetto, c.ustProzent) : "49,90 € im Monat inkl. MwSt.";
+  }
+  // Preis eines Studios aus der Studio-Ansicht (preisText vom Server, sonst Wochen-/Monatsfelder)
+  function studioPreis(d) {
+    d = d || {};
+    if (d.preisText) return d.preisText;
+    if (d.intervall === "woche") return wochePreis(Number(d.wocheNetto) || 966);
+    return monatPreis(Number(d.monatNetto) || 4193);
+  }
   function datum(iso) {
     if (!iso) return "–";
     return new Date(iso).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -65,7 +83,7 @@ window.Ted = window.TF = (function () {
     return '<div style="padding:0 16px"><div class="sperre" role="alert" style="max-width:520px;margin:24px auto;padding:20px;border-radius:16px;background:#fff;color:#13243d;text-align:left;box-shadow:0 2px 12px rgba(0,0,0,.08)">' +
       '<h2 style="margin:0 0 10px;font-size:22px">Deine Testwoche ist vorbei. Karte hinterlegen und weitermachen</h2>' +
       '<p style="margin:0 0 10px">Weil keine Karte hinterlegt war, ist dein Zugang pausiert: Zahlungslinks, Zahlseite und Gutschein-Verkauf sind gesperrt. Es sind keine Kosten entstanden.</p>' +
-      '<p style="margin:0 0 16px">Mit Karte geht es sofort weiter, alles ist noch da. Paket Monatlich: ' + esc(monatPreis(Number(d.monatNetto) || 4193)) + ', ohne Provision, monatlich kündbar. Die erste Monatszahlung ist gleich beim Weitermachen.</p>' +
+      '<p style="margin:0 0 16px">Mit Karte geht es sofort weiter, alles ist noch da. Paket ' + (d.intervall === "woche" ? "Wöchentlich" : "Monatlich") + ': ' + esc(studioPreis(d)) + ', ohne Provision, ' + (d.intervall === "woche" ? "zum Ende jeder Woche kündbar. Die erste Wochenzahlung" : "monatlich kündbar. Die erste Monatszahlung") + ' ist gleich beim Weitermachen.</p>' +
       '<div style="display:flex;flex-direction:column;gap:10px">' +
         knopf("karte", "gold", "Karte hinterlegen und weitermachen") +
         knopf("stripe", "", "Stripe-Konto öffnen (Auszahlungen und Erstattungen)") +
@@ -116,5 +134,5 @@ window.Ted = window.TF = (function () {
       } catch (err) { if (w) w.close(); b.disabled = false; meld(err.message); }
     });
   }
-  return { config: config, euro: euro, monatPreis: monatPreis, datum: datum, api: api, esc: esc, fill: fill, sperrBox: sperrBox, sperrKnoepfe: sperrKnoepfe };
+  return { config: config, euro: euro, monatPreis: monatPreis, wochePreis: wochePreis, neuPreis: neuPreis, studioPreis: studioPreis, datum: datum, api: api, esc: esc, fill: fill, sperrBox: sperrBox, sperrKnoepfe: sperrKnoepfe };
 })();
