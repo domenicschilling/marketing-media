@@ -25,6 +25,8 @@
   var HINWEIS_RISIKOFREI = "Das Paket Risikofrei gibt es für neue Anmeldungen nicht mehr. Tattoofin kostet jetzt 11,50 € pro Woche inkl. MwSt.";
   // Wochenpreis für neue Bestellungen? (/api/config aboIntervall, seit 28.12.2026 „woche“; Rückweg ABO_INTERVALL=monat → alte Monats-Ansicht)
   function woche() { return C.aboIntervall === "woche" && C.wocheNetto; }
+  // Vertragsfassung für neue Bestellungen (/api/config vertragUrl): Woche /vertrag.html, Rückweg Monat /vertrag-2026-12h.html
+  function vertragUrl() { return C.vertragUrl || "/vertrag.html"; }
   function kurzPreis() { var n = woche() ? C.wocheNetto : C.monatNetto; return TF.euro(Math.round(n * (100 + (C.ustProzent || 19)) / 100), true) + (woche() ? " pro Woche" : " im Monat"); }
   function paket() { var r = f.querySelector("input[name=paket]:checked"); return r ? r.value : ""; }
   function modell() { return paket() ? "kauf" : ""; }
@@ -239,7 +241,7 @@
   var vertragGeladen = false;
   function vertragLaden() {
     if (vertragGeladen) return; vertragGeladen = true;
-    fetch("/vertrag.html").then(function (r) { return r.text(); }).then(function (t) {
+    fetch(vertragUrl()).then(function (r) { return r.text(); }).then(function (t) {
       var m = t.match(/<main[^>]*class="doc"[^>]*>([\s\S]*?)<\/main>/);
       var box = document.getElementById("vertrag-box");
       box.innerHTML = m ? '<p style="background:#fff3cd;border:1px solid #e0b84b;border-radius:8px;padding:10px 12px;font-size:14px;margin:0 0 12px"><b>Hinweis:</b> Neu abschließen kannst du das Paket <b>' + (woche() ? "Wöchentlich" : "Monatlich") + '</b>.</p>' + m[1].replace(/<img[^>]*>/g, "") : "Vertrag konnte nicht geladen werden. Bitte über den Link öffnen.";
@@ -260,6 +262,8 @@
 
   TF.config().then(function (c) {
     C = c; TF.fill(c);
+    // Rückweg ABO_INTERVALL=monat: Zustimmung und Links zeigen auf die Monatsfassung 2026-12h, die dann auch gespeichert wird
+    if (vertragUrl() !== "/vertrag.html") document.querySelectorAll('a[href="/vertrag.html"]').forEach(function (a) { a.setAttribute("href", vertragUrl()); });
     ansicht();
     if (!c.stripeAktiv) show("Hinweis: Die Zahlung ist auf dieser Umgebung noch nicht eingerichtet (STRIPE_SECRET_KEY fehlt).", "info");
   });
@@ -280,7 +284,7 @@
   if (geschenk) show("Du bist eingeladen: keine Einrichtung, keine Provision – du zahlst nur die Zahlungsgebühren.", "info");
   if (einladung) {
     var zu = document.getElementById("anm-zustimmung");
-    zu.innerHTML = TF.esc(EINLADUNG_ZUSTIMMUNG).replace("den Vertrag", 'den <a href="/vertrag.html" target="_blank">Vertrag</a>').replace("den AVV", 'den <a href="/avv.html" target="_blank">AVV</a>');
+    zu.innerHTML = TF.esc(EINLADUNG_ZUSTIMMUNG).replace("den Vertrag", 'den <a href="' + vertragUrl() + '" target="_blank">Vertrag</a>').replace("den AVV", 'den <a href="/avv.html" target="_blank">AVV</a>');
     TF.api("/api/signup?einladung=" + encodeURIComponent(einladung)).then(function (d) {
       var bis = String(d.bisTag || "").split("-").reverse().join(".");
       var box = document.getElementById("anm-sonder");

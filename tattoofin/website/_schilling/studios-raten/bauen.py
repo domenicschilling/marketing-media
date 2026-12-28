@@ -5,8 +5,14 @@ Aufruf (im Ordner tattoofin/website):  python3 -I _schilling/studios-raten/bauen
 Bausteine wie Geldweg, echter Fall, Preis und Fragen werden aus public/studios.html übernommen,
 damit Zahlen und Wortlaute mit der Live-Seite übereinstimmen (eine Quelle, kein Abschreiben).
 Drei Hero-Entwürfe: ?entwurf=a (Standard, „Stempel“), ?entwurf=b („Echte Zahlseite“), ?entwurf=c („Testwoche“).
+
+STAND 28.12.2026: public/studios-raten.html wird VON HAND gepflegt. Seit Ende November kamen Änderungen direkt in die Seite
+(Bild-Optimierung <picture data-opt>, Testwoche ohne Karte, geschützte Leerzeichen, Doppeltipp-Schutz im Funnel, Klarna-Streitfall
+180 Tage, Wochenpreis). Dieses Skript bildet das nicht alles nach. Darum schreibt es die Live-Seite nur noch mit --ueberschreiben;
+ohne den Schalter landet Entwurf a als Vergleich in entwuerfe/studios-raten-entwurf-a.html. Preis-Texte unten sind auf den
+Wochenpreis (11,50 € pro Woche) gezogen, damit ein Vergleich nicht wieder den alten Monatspreis zeigt.
 """
-import pathlib, re
+import pathlib, re, sys
 
 HIER = pathlib.Path(__file__).resolve().parent
 WEB = HIER.parent.parent
@@ -70,13 +76,13 @@ WA_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path 
            'fill="currentColor"/></svg>')
 START = "/start.html?utm_source=studios-raten&amp;utm_medium=seite&amp;utm_content="
 KNOPF = "7 Tage kostenlos testen"
-ZEILE = "Heute 0&nbsp;€, 4&nbsp;Angaben. Danach 49,90&nbsp;€ im Monat, monatlich&nbsp;kündbar."
+ZEILE = "Heute 0&nbsp;€, 4&nbsp;Angaben. Danach 11,50&nbsp;€ pro Woche inkl. MwSt. (rund 50&nbsp;€ im Monat), wöchentlich&nbsp;kündbar."
 FN = '<p class="raten-fn" data-zaehlt-nicht>*Raten über Klarna, nach deren Bonitätsprüfung. <b>Achtung! Kreditaufnahme kostet Geld.</b></p>'
 B, G, H = "#1f3d5c", "#fbb316", "#fff7e3"
 
 _i = LIVE.index('<div class="preis-schild">')
-SCHILD = LIVE[_i:LIVE.index('<div class="beleg">', _i)].rstrip()  # Preisschild 49,90 € wie live
-assert '49,90' in SCHILD and '41,93' in SCHILD
+SCHILD = LIVE[_i:LIVE.index('<div class="beleg">', _i)].rstrip()  # Preisschild wie live (seit 28.12.2026: 11,50 € pro Woche)
+assert '11,50' in SCHILD and '9,66' in SCHILD and '49,90' not in SCHILD
 # Beispiel 2.000 € (wie Lena, Sleeve, in der App-Demo). Stripe-Preise DE (stripe.com/de/pricing, bestätigt 18.11.2026):
 # Klarna ab 2,99 % + 0,35 € = 60,15 € → „ab ca. 60 €“, bei dir 1.939,85 € → „bis ca. 1.940 €“; Karte ab 1,5 % + 0,25 € = 30,25 € → „ab ca. 30 €“.
 _k = round(2000 * 0.0299 + 0.35, 2); _c = round(2000 * 0.015 + 0.25, 2)
@@ -95,7 +101,7 @@ PREIS = f"""<section class="preis" id="preis" aria-labelledby="preis-titel">
           </tbody>
           <tbody class="bon-dazu">
             <tr><th scope="row">Einrichtung</th><td>0&nbsp;€</td></tr>
-            <tr><th scope="row" colspan="2">Monatlich kündbar</th></tr>
+            <tr><th scope="row" colspan="2">Wöchentlich kündbar</th></tr>
             <tr><th scope="row" colspan="2">Unser Team richtet’s mit dir ein</th></tr>
           </tbody>
         </table>
@@ -494,13 +500,13 @@ FN_HTML = f"""<dialog class="fn" data-funnel aria-labelledby="fn-stand">
         <h2 id="fn-t1" tabindex="-1">Fragen deine Kunden nach&nbsp;Raten?</h2>
         <p class="fn-grund">Zwei kurze Fragen, dann trägst du dein Studio ein.</p>
         {kacheln("raten", "fn-t1", [("oft", "Ja, bei großen Motiven"), ("manchmal", "Ab und zu"), ("selten", "Eher selten"), ("offen", "Weiß ich nicht")])}
-        <p class="fn-fuss">7 Tage kostenlos · danach 49,90&nbsp;€ im Monat inkl. MwSt. · monatlich kündbar</p>
+        <p class="fn-fuss">7 Tage kostenlos · danach 11,50&nbsp;€ pro Woche inkl. MwSt. · wöchentlich kündbar</p>
       </section>
       <section data-funnel-schritt="2" aria-labelledby="fn-t2" hidden>
         <h2 id="fn-t2" tabindex="-1">Wie zahlen deine Kunden heute&nbsp;meistens?</h2>
         <p class="fn-grund">Danach siehst du, was sich für dich ändert.</p>
         {kacheln("zahlung", "fn-t2", [("bar", "Bar"), ("karte", "Mit Karte im Studio"), ("ueberweisung", "Per Überweisung"), ("gemischt", "Ganz unterschiedlich")])}
-        <p class="fn-fuss">7 Tage kostenlos · danach 49,90&nbsp;€ im Monat inkl. MwSt. · monatlich kündbar</p>
+        <p class="fn-fuss">7 Tage kostenlos · danach 11,50&nbsp;€ pro Woche inkl. MwSt. · wöchentlich kündbar</p>
       </section>
       <section data-funnel-schritt="3" aria-labelledby="fn-t3" hidden>
         <h2 id="fn-t3" tabindex="-1">Passt. Jetzt dein&nbsp;Studio.</h2>
@@ -517,7 +523,7 @@ FN_HTML = f"""<dialog class="fn" data-funnel aria-labelledby="fn-stand">
         {feld("telefon", "telefon", "Handynummer (WhatsApp)", "tel", "tel", 'inputmode="tel" enterkeyhint="go"', "Für die Einrichtung.")}
         <p class="fn-pflicht" data-funnel-pflicht>Deine Angaben nutzen wir für dein Konto und die Einrichtung. <a href="/datenschutz.html" target="_blank" rel="noopener">Datenschutz</a></p>
         <button type="submit" class="knopf fn-aktion" data-funnel-aktion>Weiter zu Schritt 5</button>
-        <p class="fn-bedingung">Heute 0&nbsp;€. Nach den 7&nbsp;Tagen 49,90&nbsp;€ im Monat inkl. MwSt., monatlich kündbar. Kündigst du vorher, zahlst du nichts.</p>
+        <p class="fn-bedingung">Heute 0&nbsp;€, keine Karte nötig. Willst du nach den 7&nbsp;Tagen weitermachen, hinterlegst du deine Karte: 11,50&nbsp;€ pro Woche inkl. MwSt., rund 50&nbsp;€ im Monat, wöchentlich abgebucht, wöchentlich kündbar. Ohne Karte endet der Test von selbst.</p>
       </section>
     </div>
   </form>
@@ -755,7 +761,8 @@ BANNER_JS = """<script>/* Consent-Leiste offen: erster Bildschirm schrumpft um i
 new MutationObserver(m).observe(document.body,{attributes:true,attributeFilter:['class'],childList:true});addEventListener('resize',m);m();})();</script>"""
 
 # Gewählt: A (Domenic 18.11.2026). B und C bleiben als Entwürfe in der Projektakte, nicht im Veröffentlichungs-Ordner.
-for ENTWURF, DATEI in (("a", "studios-raten.html"), ("b", "../_schilling/studios-raten/entwuerfe/studios-raten-entwurf-b.html"), ("c", "../_schilling/studios-raten/entwuerfe/studios-raten-entwurf-c.html")):
+LIVE_SCHREIBEN = "--ueberschreiben" in sys.argv   # Live-Seite wird von Hand gepflegt (siehe oben)
+for ENTWURF, DATEI in (("a", "studios-raten.html" if LIVE_SCHREIBEN else "../_schilling/studios-raten/entwuerfe/studios-raten-entwurf-a.html"), ("b", "../_schilling/studios-raten/entwuerfe/studios-raten-entwurf-b.html"), ("c", "../_schilling/studios-raten/entwuerfe/studios-raten-entwurf-c.html")):
   seite = f"""<!doctype html>
 <html lang="de">
 <head>
@@ -763,7 +770,7 @@ for ENTWURF, DATEI in (("a", "studios-raten.html"), ("b", "../_schilling/studios
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
 {KOPF_SKRIPT}
 <title>Ratenzahlung für deine Tattoo-Kunden – 7 Tage kostenlos testen | Tattoofin</title>
-<meta name="description" content="Dein Kunde kann per Klarna zahlen, du bekommst das Geld in einer Summe aufs eigene Stripe-Konto. Keine Provision. 7 Tage kostenlos testen, danach 49,90 € im Monat inkl. MwSt.">
+<meta name="description" content="Dein Kunde kann per Klarna zahlen, du bekommst das Geld in einer Summe aufs eigene Stripe-Konto. Keine Provision. 7 Tage kostenlos testen, danach 11,50 € pro Woche inkl. MwSt. (rund 50 € im Monat, wöchentlich abgebucht).">
 <meta name="robots" content="noindex,follow">
 <meta name="theme-color" content="#f5ead2">
 <link rel="canonical" href="https://tattoofin.de/studios-raten">
@@ -813,7 +820,7 @@ for ENTWURF, DATEI in (("a", "studios-raten.html"), ("b", "../_schilling/studios
     <ol class="streifen">
       <li class="blatt"><span class="blatt-tag">Tag 1</span><p><b>Anmelden, heute 0&nbsp;€.</b> Vier Angaben, dann hinterlegst du deine Karte sicher bei Stripe.</p></li>
       <li class="blatt"><span class="blatt-tag">Einrichtung</span><p><b>Mit unserem Team.</b> Du legst dein Stripe-Konto an, wir machen mit dir eine Testzahlung. Dann schickst du deinen ersten Link.</p></li>
-      <li class="blatt blatt-ab"><span class="blatt-tag">Tag 7</span><p><b>Kündigst du in den 7&nbsp;Tagen, zahlst du nichts.</b> Danach 49,90&nbsp;€ im Monat inkl. MwSt., monatlich kündbar.</p></li>
+      <li class="blatt blatt-ab"><span class="blatt-tag">Tag 7</span><p><b>Ohne Karte endet dein Test von selbst, ohne Kosten.</b> Willst du weitermachen, hinterlegst du vorher deine Karte: 11,50&nbsp;€ pro Woche inkl. MwSt., rund 50&nbsp;€ im Monat, wöchentlich abgebucht, zum Ende jeder Woche kündbar.</p></li>
     </ol>
   </section>
 

@@ -113,7 +113,7 @@ window.Ted = window.TF = (function () {
         knopf("abmelden", "ghost", "Abmelden") +
       "</div>" +
       (d.kuendigung ? '<p class="klein" style="margin:14px 0 0">Gekündigt zum ' + esc(datum(d.kuendigung.zum)) + ".</p>"
-        : beendet ? "" : '<p class="klein" style="margin:14px 0 0"><button type="button" data-sperre="kuendigen" style="background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Tattoofin kündigen</button></p>') +
+        : beendet ? "" : '<p class="klein" style="margin:14px 0 0"><button type="button" data-sperre="kuendigen" data-zeitraum="' + (d.intervall === "woche" ? "woche" : "monat") + '" style="background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit">Tattoofin kündigen</button></p>') +
       '<p class="klein" data-sperre="meldung" role="status" style="margin:10px 0 0"></p></div></div>';
   }
   function sperrKnoepfe(box) {
@@ -127,7 +127,8 @@ window.Ted = window.TF = (function () {
         if (art === "stripe") { w = window.open("", "_blank"); var sd = await api("/api/portal/stripe-dashboard", { body: {} }); if (w) w.location.href = sd.url; else location.href = sd.url; }
         if (art === "abmelden") { await api("/api/logout", { method: "POST" }); location.href = "/login.html"; }
         if (art === "kuendigen") {
-          if (!confirm("Tattoofin wirklich kündigen? Dein Abo endet dann zum Ende des laufenden Monats.")) return;
+          // Wochen-Abo (seit 28.12.2026): zum Ende der laufenden Woche, Bestand: zum Ende des laufenden Monats
+          if (!confirm("Tattoofin wirklich kündigen? Dein Abo endet dann zum Ende " + (b.getAttribute("data-zeitraum") === "woche" ? "der laufenden Woche." : "des laufenden Monats."))) return;
           var k = await api("/api/portal/kuendigung", { body: { grund: "" } });
           meld("Gekündigt" + (k.kuendigung && k.kuendigung.zum ? " zum " + datum(k.kuendigung.zum) : "") + ". Die Bestätigung kommt per E-Mail.");
         }

@@ -211,8 +211,41 @@ const liD = D.cs?.line_items?.[0]?.price_data || {};
 const d = await studio(D.id);
 check(cfgM.aboIntervall === "monat" && Number(liD.unit_amount) === 4193 && liD.recurring?.interval === "month" && !("intervall" in d) && d.monatNetto === 4193 && Boolean(mailsAn("rueckweg@woche.test", /Deine Testwoche läuft bis/)[0]) && /49,90 € im Monat/.test(tx(mailsAn("rueckweg@woche.test", /Deine Testwoche läuft bis/)[0])),
   "Rückweg: Kasse 4193 pro Monat, Datensatz wie früher, Mail 49,90 € im Monat", { cfg: cfgM.aboIntervall, unit: liD.unit_amount, interval: liD.recurring?.interval });
+check(cfgM.vertragVersion === "2026-12h" && cfgM.vertragUrl === "/vertrag-2026-12h.html" && d.vertrag?.version === "2026-12h" && fs.existsSync(path.join(root, "public/vertrag-2026-12h.html")),
+  "Rückweg: Vertragsfassung 2026-12h gespeichert, Zustimmung/Links zeigen auf /vertrag-2026-12h.html", { cfg: cfgM.vertragVersion, url: cfgM.vertragUrl, gespeichert: d.vertrag?.version });
+check(cfg.vertragUrl === "/vertrag.html" && CFG.vertragVersion === "2026-12i", "Woche (Standard): Fassung 2026-12i, Link /vertrag.html", { url: cfg.vertragUrl });
 const startJs = fs.readFileSync(path.join(root, "public/js/start.js"), "utf8");
 check(/C\.aboIntervall === "woche"/.test(startJs) && /Rückweg ABO_INTERVALL=monat/.test(startJs), "Seite /start fällt beim Rückweg auf den Monatspreis aus /api/config zurück (start.js)");
+
+// ---------------------------------------------------------------------------------------------
+teil("9 Kündigung, wenn Stripe nicht antwortet: Ende der laufenden Woche, nicht Monatsende");
+const T0 = new Date("2027-01-13T10:00:00Z");
+const kdW = (felder) => Date.parse(domain.kuendigungsDatum(T0, { paket: "monatlich", intervall: "woche", wocheNetto: 966, ...felder }));
+check(kdW({ testBis: "2027-01-01T10:00:00Z" }) === Date.parse("2027-01-15T10:00:00Z"), "Woche, Abo seit 01.01. (Testende): Ersatz-Ende 15.01. (Ende der laufenden Abo-Woche)", new Date(kdW({ testBis: "2027-01-01T10:00:00Z" })).toISOString());
+check(kdW({ testBis: "2027-01-16T10:00:00Z" }) === Date.parse("2027-01-16T10:00:00Z"), "Woche, Testwoche läuft noch: Ersatz-Ende = Testende");
+check(kdW({}) === T0.getTime() + 7 * 864e5, "Woche, Beginn unbekannt: spätestens heute + 7 Tage");
+check(domain.kuendigungsDatum(T0, { paket: "monatlich", monatNetto: 4193 }).startsWith("2027-01-31"), "Monat (Bestand): Monatsende wie bisher", domain.kuendigungsDatum(T0, { paket: "monatlich", monatNetto: 4193 }));
+const F = await anmelden("woche-kfehler@woche.test", "Woche Kuendigung Fehler");
+let f9 = await studio(F.id);
+await mock(`testende/${f9.stripe.subscriptionId}`); await wait(300);
+const kF0 = await post("/api/portal/karte", {}, F.cookie); if (kF0.data?.url) { await stripeBezahlen(kF0.data.url, "card"); await wait(300); }
+f9 = await studio(F.id);
+const subF = await subVon(f9);
+await mock("kuendigen-fehler?an=1");
+const kF = await post("/api/portal/kuendigung", { grund: "Stripe weg" }, F.cookie); await wait(300);
+await mock("kuendigen-fehler?an=0");
+f9 = await studio(F.id);
+const zumF = Date.parse(f9.kuendigung?.zum || "");
+const adminF = mailsAn("admin@woche.test", /Abo konnte bei Stripe nicht gekündigt werden/).filter((m) => tx(m).includes("Woche Kuendigung Fehler"));
+check(kF.status === 200 && (await subVon(f9)).cancel_at_period_end !== true && Math.abs(zumF - (subF.current_period_end || 0) * 1000) < 60e3 && zumF - Date.now() <= 7 * 864e5 + 60e3 && adminF.length >= 1,
+  "Stripe lehnt Kündigen ab (Simulator): Kündigung zum Periodenende der Woche (≤ 7 Tage), Admin-Warnung", { zum: f9.kuendigung?.zum, periodeEnde: subF.current_period_end ? new Date(subF.current_period_end * 1000).toISOString() : null, adminMails: adminF.length });
+
+// ---------------------------------------------------------------------------------------------
+teil("10 Bestand ohne gespeicherten Monatspreis: Anzeige wie bisher 49 € netto (58,31 €)");
+const { preisAusgabe } = await import("../netlify/functions/_lib/studio-ansicht.mjs");
+const pa = preisAusgabe({ paket: "monatlich" });
+check(pa.preisKurz === "58,31 € im Monat" && /58,31 € im Monat inkl\. MwSt\. \(49,00 € netto\)/.test(pa.preisText) && pa.intervall === "monat", "preisAusgabe ohne monatNetto: 58,31 € im Monat (49,00 € netto), wie Admin und Mails", pa);
+check(preisAusgabe({ paket: "monatlich", monatNetto: 4193 }).preisKurz === "49,90 € im Monat" && preisAusgabe({ paket: "monatlich", intervall: "woche", wocheNetto: 966 }).preisKurz === "11,50 € pro Woche", "preisAusgabe mit Preis: 49,90 € im Monat bzw. 11,50 € pro Woche");
 
 // ---------------------------------------------------------------------------------------------
 console.log(`\n${ok} bestanden, ${fail} fehlgeschlagen`);

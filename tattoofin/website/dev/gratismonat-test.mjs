@@ -192,6 +192,33 @@ await wait(400);
 s3 = await getStudio(s3id);
 check(s3.bezahltAm && mailsAn("frueh@example.com", /Paket Wöchentlich läuft/).length === 1, "Erste Zahlung nach dem Gratismonat → „Paket Wöchentlich läuft“", { bezahltAm: s3.bezahltAm });
 
+console.log("Alte Einladung (Sondervereinbarung v2, „49,90 € im Monat“) bleibt beim Monat");
+const ein4 = await admin("einladen", { art: "gratismonat", email: "v2@example.com", firma: "Alt Eingeladen", senden: false });
+const an4 = await post("/api/signup", { ...basis, email: "v2@example.com", firma: "Alt Eingeladen", einladung: ein4.data.code });
+const s4id = new URL(BASE + an4.data.url).searchParams.get("id");
+let s4 = await getStudio(s4id);
+check(s4.gratismonat.sondervereinbarung === "gratismonat-v3", "Neue Einladung (Wochenpreis aktiv) wird mit Sondervereinbarung v3 angenommen", s4.gratismonat.sondervereinbarung);
+// Wie ein Studio, das die Einladung vor dem Wochenpreis angenommen hat (Text v2: 49,90 € im Monat, monatlich kündbar)
+s4.gratismonat.sondervereinbarung = "gratismonat-v2"; s4.vertrag.sondervereinbarung = { ...(s4.vertrag.sondervereinbarung || {}), version: "gratismonat-v2" };
+await saveStudio(s4);
+const { mails: M4 } = await import("../netlify/functions/_lib/emails.mjs");
+const m4 = M4.gratismonatEndetBald(s4, { weiterUrl: "https://x.test/w" });
+const m4t = m4.html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
+check(/49,90 € im Monat/.test(m4t) && /monatlich kündbar/.test(m4t) && /Weiter für 49,90 € im Monat/.test(m4.html) && !/11,50|pro Woche/.test(m4t), "v2: Erinnerungs-Mail nennt 49,90 € im Monat, monatlich kündbar (wie in der Einladung zugesagt)");
+const p4 = await req("/api/portal", {}, an4.cookie);
+check(p4.data.studio.gratismonat?.preisKurz === "49,90 € im Monat" && p4.data.studio.gratismonat?.intervall === "monat", "v2: Gratis-Karte im Studio-Bereich zeigt 49,90 € im Monat", p4.data.studio.gratismonat);
+const w4 = await post("/api/portal/weiter", {}, an4.cookie);
+const cs4 = Object.values((await mockState()).sessions).at(-1);
+const li4 = cs4.line_items?.[0]?.price_data || {};
+check(w4.status === 200 && Number(li4.unit_amount) === 4193 && li4.recurring?.interval === "month" && cs4.metadata?.intervall === "monat" && !cs4.payment_method_types && [].concat(cs4.excluded_payment_method_types || []).join() === "klarna",
+  "v2: Weiter-Kasse 4193 netto pro Monat, Zahlarten wie bisher (alles außer Klarna)", { unit: li4.unit_amount, interval: li4.recurring?.interval, pmt: cs4.payment_method_types });
+await fetch(w4.data.url, { method: "POST", redirect: "manual", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ pm: "card" }) });
+await wait(400);
+s4 = await getStudio(s4id);
+check(s4.zahlart === "abo" && !("intervall" in s4) && s4.monatNetto === 4193 && s4.vertrag.art === "checkout-weiter" && !s4.vertrag.intervall, "v2 bestellt: Datensatz Monat (monatNetto 4193, kein intervall)", { intervall: s4.intervall, monatNetto: s4.monatNetto });
+const mText4 = (await import("../netlify/functions/_lib/config.mjs")).gratisStudio({ gratismonat: { sondervereinbarung: "gratismonat-v3" } });
+check(mText4.intervall === "woche" && config.gratisStudio({ gratismonat: { sondervereinbarung: "gratismonat-v2" } }).monatNetto === 4193 && config.gratisStudio({}).monatNetto === 4193, "gratisStudio: v3 → Woche, v2/ohne Angabe → Monat 4193");
+
 console.log("Kündigung im Gratismonat");
 const ein2 = await admin("einladen", { art: "gratismonat", email: "kuendiger@example.com", firma: "Kündiger", senden: false });
 const an2 = await post("/api/signup", { ...basis, email: "kuendiger@example.com", firma: "Kündiger", einladung: ein2.data.code });

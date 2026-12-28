@@ -1,6 +1,6 @@
 // Geschäftslogik: Benachrichtigungen, Zahlungslinks, Kündigung, Monatsabrechnung.
 import crypto from "node:crypto";
-import { CFG, plattformgebuehr, aboZahlarten, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt, TESTENDE_GRUND, testendeGesperrt, aboIntervall, aboNetto, aboBrutto, aboPreisText, aboKuendbar, aboZahlungWort, aboPaketName, aboZeitraumWort, neueAboFelder, stripeIntervall } from "./config.mjs";
+import { CFG, plattformgebuehr, gratisStudio, gratisAboFelder, aboZahlarten, netto, provisionSatz, BAUSTEINE_SIMULIERT, paketVon, klarnaPlattformAus, risikofreiDirect, istApple, appleCfg, testKasse, aboGesperrt, endkundeZuText, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, LAUFENDE_STATUS, jetzt, TESTENDE_GRUND, testendeGesperrt, aboIntervall, aboNetto, aboBrutto, aboPreisText, aboKuendbar, aboZahlungWort, aboPaketName, aboZeitraumWort, neueAboFelder, stripeIntervall } from "./config.mjs";
 import { sendMail } from "./mail.mjs";
 import { mails, rahmenB } from "./emails.mjs";
 import { stripe, taxRateId, ensureCustomer, TATTOOFIN_BRANDING } from "./stripe.mjs";
@@ -161,8 +161,17 @@ export async function aboKuendigen(s, kuendigen = true) {
   return sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null;
 }
 
-export function kuendigungsDatum(date = new Date()) {
-  return monatsende(date);
+// Ersatz-Kündigungsdatum, wenn Stripe es nicht liefert. Monat (Bestand): Monatsende wie bisher.
+// Woche (seit 28.12.2026): Ende der laufenden Abo-Woche = Abo-Beginn (Ende der Testwoche bzw. Vertragsschluss) + volle Wochen;
+// ist kein Beginn bekannt, spätestens heute + 7 Tage (nie länger als eine Woche ab heute).
+export function kuendigungsDatum(date = new Date(), s = null) {
+  if (aboIntervall(s) !== "woche") return monatsende(date);
+  const jetztMs = date.getTime(), WOCHE = 7 * 864e5;
+  const beginn = Date.parse(s?.testBis || s?.vertrag?.akzeptiertAm || "");
+  if (!Number.isFinite(beginn)) return new Date(jetztMs + WOCHE).toISOString();
+  if (beginn > jetztMs) return new Date(beginn).toISOString();   // Testwoche läuft noch: endet zum Testende, bezahlt wird nichts
+  const wochen = Math.floor((jetztMs - beginn) / WOCHE) + 1;
+  return new Date(beginn + wochen * WOCHE).toISOString();
 }
 
 export function slugify(name) {
@@ -908,8 +917,8 @@ export async function gratisWeiterCheckout(s) {
   const kunde = await ensureCustomer(s);
   if (s.stripe.customerId !== kunde.id) { s.stripe.customerId = kunde.id; await saveStudio(s); }
   await stripe("POST", `/customers/${s.stripe.customerId}`, { invoice_settings: { footer: `${CFG.firma} · ${CFG.adresse} · USt-IdNr. ${CFG.ustid}` } });
-  // Gratismonat-Studios bestellen beim Weitermachen NEU → aktueller Preis für neue Bestellungen (seit 28.12.2026: Woche)
-  const neu = neueAboFelder();
+  // Preis aus der angenommenen Sondervereinbarung: v3 (ab dem Wochenpreis) → Woche, v2 und älter → Monat (CFG.monatNetto), wie dort zugesagt
+  const neu = gratisStudio(s);
   const preis = aboPreisText(neu, { netto: false });
   const ende = Date.parse(s.gratismonat?.ende || "");
   const start = ende > jetzt().getTime() ? Math.max(ende, jetzt().getTime() + 49 * 3600e3) : 0;
@@ -946,7 +955,8 @@ export async function gratismonatWeiterAbschliessen(s, session) {
   const vorher = s.vertrag || null;
   s.vertragAlt = [...(s.vertragAlt || []), ...(vorher ? [vorher] : [])];
   // Intervall so, wie es im Checkout bestellt wurde (metadata.intervall; ältere Sitzungen ohne Feld = Monat)
-  const abo = session.metadata?.intervall === "woche" ? { intervall: "woche", wocheNetto: CFG.wocheNetto, monatNetto: null } : { monatNetto: CFG.monatNetto };
+  // Ältere Sitzungen ohne Feld = Monat; sonst die Zusage der Sondervereinbarung (v2 Monat, v3 Woche)
+  const abo = session.metadata?.intervall === "woche" && gratisAboFelder(s).intervall === "woche" ? gratisAboFelder(s) : { monatNetto: CFG.monatNetto };
   s.vertrag = {
     version: CFG.vertragVersion, akzeptiertAm: now(), name: vorher?.name || s.inhaber || "", art: "checkout-weiter", vertrag: true, avv: true, unternehmer: true, kmu: true,
     modell: "kauf", paket: "monatlich", preisNetto: null, ...abo, testTage: null, provisionProzent: null, checkoutSessionId: session.id || null,
@@ -1348,14 +1358,21 @@ export async function kuendigungEinreichen(s, { grund = "", garantie: wunschGara
   const garantie = Boolean(wunschGarantie) && hatGarantie(s) && s.stripe?.paymentIntentId &&
     (!s.goLiveAt || Date.now() - new Date(s.goLiveAt).getTime() <= CFG.garantieTage * 864e5);
   // Paket Monatlich: Ende des laufenden Abrechnungsmonats des Abos (Stripe beendet das Abo dann selbst)
-  let zum = garantie ? now() : kuendigungsDatum();
+  let zum = garantie ? now() : kuendigungsDatum(jetzt(), s);
   // Apple-Abo: Vertrag endet mit dem bezahlten Zeitraum (die Zahlungen an Apple beendet das Studio selbst in seinem Apple-Account)
   if (istApple(s)) zum = s.apple?.laeuftBis || kuendigungsDatum();
   // Gratismonat: endet ohnehin automatisch, Kündigung höchstens bis zu dessen Ende (nicht länger)
   else if (!garantie && istGratismonat(s) && s.gratismonat?.ende && Date.parse(s.gratismonat.ende) < Date.parse(zum)) zum = s.gratismonat.ende;
   else if (!garantie && s.paket === "monatlich" && s.stripe?.subscriptionId) {
+    // Wochen-Abo: liefert Stripe kein Datum, gilt das Ende der laufenden Abo-Woche (kuendigungsDatum mit Studio), nicht das Monatsende
     try { zum = (await aboKuendigen(s, true)) || zum; }
-    catch (e) { await notifyAdmin("⚠️ Abo konnte bei Stripe nicht gekündigt werden – bitte im Stripe-Dashboard zum Periodenende kündigen", s, { Abo: s.stripe.subscriptionId, Fehler: e.message }); }
+    catch (e) {
+      // Wochen-Abo: Periodenende der laufenden Woche wenn möglich direkt bei Stripe lesen, sonst bleibt der Ersatz aus kuendigungsDatum
+      if (aboIntervall(s) === "woche") {
+        try { const sub = await stripe("GET", "/subscriptions/" + s.stripe.subscriptionId); if (sub?.current_period_end) zum = new Date(sub.current_period_end * 1000).toISOString(); } catch { /* Ersatzdatum bleibt */ }
+      }
+      await notifyAdmin("⚠️ Abo konnte bei Stripe nicht gekündigt werden – bitte im Stripe-Dashboard zum Periodenende kündigen", s, { Abo: s.stripe.subscriptionId, Fehler: e.message, zum });
+    }
   }
   s.kuendigung = { eingegangenAm: now(), zum, grund: clean(grund, 1000), garantie: Boolean(garantie), vorherStatus: s.status, ...(quelle ? { quelle } : {}) };
   s.status = "gekuendigt";

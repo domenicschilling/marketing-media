@@ -54,7 +54,7 @@
 // Team → 403 nur_inhaber, ältere Sitzung ohne Adresse in einem Studio mit Team-Adressen → 403 neu_einloggen. GET /api/portal liefert „rolle“.
 // Mandantentrennung: Jede Abfrage nutzt ausschließlich das Studio aus dem Session-Cookie bzw. App-Token; Zahlungen werden
 // über zahlung/<studioId>/<id> gelesen, fremde IDs ergeben immer 404.
-import { CFG, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse, aboGesperrt, ZUGANG_GESPERRT_TEXT, testendeGesperrt } from "./_lib/config.mjs";
+import { CFG, aboIntervall, plattformgebuehr, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, testKasse, aboGesperrt, ZUGANG_GESPERRT_TEXT, testendeGesperrt } from "./_lib/config.mjs";
 import { sperreOeffentlich } from "./_lib/abo-sperre.mjs";
 import { json, fail, body, clean, id, now, handler, isEmail, parseBetrag, clientIp, euro } from "./_lib/util.mjs";
 import { saveStudio, zahlungenVon, getZahlung, saveZahlung, abrechnungenVon, getLeistung, store, log } from "./_lib/store.mjs";
@@ -136,7 +136,7 @@ export const ABO_GESPERRT_TITEL = "Dein Abo ist nicht bezahlt";
 export const TESTENDE_GESPERRT_TITEL = "Deine Testwoche ist vorbei";
 const sperrAntwort = (s) => (s._app
   ? { error: ZUGANG_GESPERRT_TEXT, code: "zugang_gesperrt" }
-  : { error: testendeGesperrt(s) ? TESTENDE_GESPERRT_TITEL : ABO_GESPERRT_TITEL, code: "abo_gesperrt", ...(testendeGesperrt(s) ? { monatNetto: s.monatNetto || CFG.monatNetto, ...preisAusgabe(s) } : {}), sperre: sperreOeffentlich(s), firma: s.firma || "", kuendigung: s.kuendigung ? { zum: s.kuendigung.zum || null } : null });
+  : { error: testendeGesperrt(s) ? TESTENDE_GESPERRT_TITEL : ABO_GESPERRT_TITEL, code: "abo_gesperrt", ...(testendeGesperrt(s) ? { monatNetto: s.monatNetto || CFG.monatNetto, ...preisAusgabe(s) } : {}), sperre: sperreOeffentlich(s), intervall: aboIntervall(s), firma: s.firma || "", kuendigung: s.kuendigung ? { zum: s.kuendigung.zum || null } : null });
 
 // ---- Erstattung (Web und App) ----
 export const ERSTATTUNG_GRUENDE = { abgesagt: "Termin abgesagt", falscher_betrag: "Falscher Betrag", doppelt: "Doppelt bezahlt", anderer: "Anderer Grund" };

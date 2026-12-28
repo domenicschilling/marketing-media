@@ -91,7 +91,9 @@ export const CFG = {
   // weitermachen nur mit Zahlungsmittel vor Ablauf, sonst endet der Vertrag ohne Kosten. Archiv /vertrag-2026-12g.html
   // 2026-12i (Entscheidung Domenic 28.12.2026, gilt ab Freischaltung): Paket für neue Verträge 11,50 € pro Woche inkl. USt. (9,66 € netto),
   // wöchentlich im Voraus, Kündigung zum Ende der laufenden Woche. Bestandsverträge mit Monatspreis gelten unverändert. Archiv /vertrag-2026-12h.html
-  vertragVersion: "2026-12i",
+  // Rückweg ABO_INTERVALL=monat: wieder Fassung 2026-12h (Monatspreis), damit Vertrag und Abo zusammenpassen (Link dann /vertrag-2026-12h.html)
+  get vertragVersion() { return this.aboIntervall === "woche" ? "2026-12i" : "2026-12h"; },
+  get vertragUrl() { return this.aboIntervall === "woche" ? "/vertrag.html" : "/vertrag-2026-12h.html"; },
   // Blatt „Deine rechtliche Lage“ und Leistungsbestätigung: Version bei inhaltlichen Änderungen hochzählen (wird mit der Zustimmung gespeichert)
   // rechtVersion bleibt bewusst 2026-12: Mit dem Aufsteller wurde nur ein Beispiel aus der Aufzählung „Das gilt auch für …“ gestrichen
   // (jetzt „alles, was du ausdruckst“), die Klarna-Pflicht selbst ist unverändert. Keine inhaltliche Änderung, keine neue Bestätigung nötig.
@@ -316,13 +318,20 @@ export const stripeIntervall = (intervall) => (intervall === "woche" ? "week" : 
 export const aboZahlarten = (s) => (aboIntervall(s) === "woche" ? { payment_method_types: ["card"] } : { excluded_payment_method_types: ["klarna"] });
 // Pseudo-Studio für Texte zu neuen Bestellungen: aboText(NEU) usw.
 export const neuStudio = () => ({ ...neueAboFelder() });
+// Einladung mit Gratismonat: Weitermachen zu dem Preis, den die angenommene Sondervereinbarung nennt (Prüfung 28.12.2026).
+// gratismonat-v3 (ab dem Wochenpreis) → Woche; v2 und älter (Text „49,90 € im Monat, monatlich kündbar“) → Monat mit CFG.monatNetto.
+export const GRATIS_WOCHE_VERSION = "gratismonat-v3";
+export const gratisAboFelder = (s) => (s?.gratismonat?.sondervereinbarung === GRATIS_WOCHE_VERSION
+  ? { intervall: "woche", wocheNetto: CFG.wocheNetto, monatNetto: null } : { monatNetto: CFG.monatNetto });
+export const gratisStudio = (s) => ({ paket: "monatlich", ...gratisAboFelder(s) });
 // Texte (alle Stellen gleich, Domenic 28.12.2026): groß inkl. MwSt., netto klein dahinter, beim Wochenpreis die ehrliche Monatsrechnung dazu
-export const aboPreisKurz = (s) => `${eurText(bruttoCent(aboNetto(s)))} ${aboIntervall(s) === "woche" ? "pro Woche" : "im Monat"}`;
+export const aboPreisKurz = (s, fallbackMonat) => `${eurText(bruttoCent(aboNetto(s, fallbackMonat)))} ${aboIntervall(s) === "woche" ? "pro Woche" : "im Monat"}`;
 // „rund 50 €“ = Wochenbrutto × 52 / 12, auf ganze Euro gerundet
 export const rundMonatText = (s) => `rund ${Math.round(bruttoCent(aboNetto(s)) * 52 / 12 / 100)} € im Monat, wöchentlich abgebucht`;
-export const aboPreisText = (s, { netto = true, rund = true } = {}) => aboIntervall(s) === "woche"
+// fallbackMonat: Ersatzwert für Monats-Altdatensätze ohne s.monatNetto (Studio-Ansicht/Admin/Mails: CFG.monatNettoAlt = 4900)
+export const aboPreisText = (s, { netto = true, rund = true, fallbackMonat } = {}) => aboIntervall(s) === "woche"
   ? `${aboPreisKurz(s)} inkl. MwSt.${netto ? ` (${eurText(aboNetto(s))} netto)` : ""}${rund ? `, ${rundMonatText(s)}` : ""}`
-  : `${aboPreisKurz(s)} inkl. MwSt.${netto ? ` (${eurText(aboNetto(s))} netto)` : ""}`;
+  : `${aboPreisKurz(s, fallbackMonat)} inkl. MwSt.${netto ? ` (${eurText(aboNetto(s, fallbackMonat))} netto)` : ""}`;
 export const aboKuendbar = (s) => (aboIntervall(s) === "woche" ? "wöchentlich kündbar" : "monatlich kündbar");
 export const aboZahlungWort = (s) => (aboIntervall(s) === "woche" ? "Wochenzahlung" : "Monatszahlung");
 export const aboZeitraumWort = (s) => (aboIntervall(s) === "woche" ? "Woche" : "Monat");
@@ -378,7 +387,7 @@ export function publicConfig() {
     pakete: Object.values(PAKETE).filter((x) => paketNeuWaehlbar(x.id)).map(({ id, name, modell, einmalNetto, monatNetto, provisionProzent, empfohlen }) => ({ id, name, modell, einmalNetto, monatNetto, provisionProzent, empfohlen: Boolean(empfohlen),
       ...(id === "monatlich" && c.aboIntervall === "woche" ? { name: "Wöchentlich", monatNetto: 0, wocheNetto: c.wocheNetto, intervall: "woche" } : id === "monatlich" ? { intervall: "monat" } : {}) })),
     provisionProzent: c.provisionProzent, ustProzent: c.ustProzent, garantieTage: c.garantieTage,
-    setupSupportTage: c.setupSupportTage, vertragVersion: c.vertragVersion,
+    setupSupportTage: c.setupSupportTage, vertragVersion: c.vertragVersion, vertragUrl: c.vertragUrl,
     minBetragCent: c.minBetragCent, maxBetragCent: c.maxBetragCent,
     stripeAktiv: Boolean(SECRETS.stripeKey) || SIMULATION, vorschau: c.vorschau, simulation: BAUSTEINE_SIMULIERT,
     ruecklastGebuehrCent: c.ruecklastGebuehrCent, rechtVersion: c.rechtVersion,
@@ -419,7 +428,8 @@ const tagText = (tag) => { const [j, m, d] = String(tag).split("-"); return `${d
 // Wird bei der Anmeldung angezeigt, mit dem Vertrag gespeichert (s.vertrag.sondervereinbarung) und in der Anmelde-Mail genannt.
 // Bei inhaltlicher Änderung Version hochzählen.
 // gratismonat-v3 (28.12.2026): Weitermachen zum aktuellen Preis für neue Bestellungen (11,50 € pro Woche, wöchentlich kündbar)
-export const SONDERVEREINBARUNG_VERSION = CFG.aboIntervall === "woche" ? "gratismonat-v3" : "gratismonat-v2";
+export const sondervereinbarungVersion = () => (CFG.aboIntervall === "woche" ? GRATIS_WOCHE_VERSION : "gratismonat-v2");
+export const SONDERVEREINBARUNG_VERSION = sondervereinbarungVersion();   // Stand beim Laden (für Prüfungen); gespeichert wird sondervereinbarungVersion()
 // bisTag null = Fassung ohne Datum für die Einladungs-Mail (das Datum steht erst bei der Annahme fest)
 export const sondervereinbarungText = (bisTag) =>
   "Sondervereinbarung zu deiner Einladung (gilt vor § 5 des Vertrags): " +

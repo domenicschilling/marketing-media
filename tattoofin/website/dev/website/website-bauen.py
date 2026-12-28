@@ -295,7 +295,7 @@ seite("/funktionen/app/",
       </ul>''')
       + abschnitt("bekommen", "So bekommst du die App.", '<div class="schritte-bild"><div class="text">'
           '<p>Lade die App im App Store und melde dich mit der E-Mail-Adresse deines Studios an.</p>'
-          '<p>Noch kein Konto? Leg dein Studio direkt in der App an oder hier im Browser: 1 Woche testen, danach [[preis.woche]] [[preis.zusatz]], [[preis.rund]].</p>'
+          '<p>Noch kein Konto? Im Browser: 1 Woche testen, danach [[preis.woche]] [[preis.zusatz]], [[preis.rund]]. In der App geht es auch, dann läuft das Abo über Apple ([[preis.appMonat]]).</p>'
           '<p>[[preis.kuendigungApp]]</p>'
           '<p class="app-store-zeile">' + R.app_store("app-seite") + '</p>'
           '<p>Die App ist im Preis enthalten. Eine eigene Android-App gibt es nicht.</p></div>' + FILM + "</div>")

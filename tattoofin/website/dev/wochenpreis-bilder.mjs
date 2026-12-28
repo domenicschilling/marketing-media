@@ -48,5 +48,16 @@ await bild("05-start.png", "/start.html", null);
 await bild("06-studio-bereich-testwoche.png", "/app.html", "#tw-karte");
 await bild("07-portal-vertrag.png", "/portal.html#vertrag", "#vertrag-info");
 await bild("08-vertrag-paragraf-5.png", "/vertrag.html", "#p5");
+// Nach der Prüfung (28.12.2026): Kündigungs-Frage auf /studios-raten, App-Seite, Vertrag in der App-Ansicht (§ 7 Monat über Apple)
+await p.goto(BASE + "/studios-raten.html", { waitUntil: "networkidle" }); await nein();
+await p.locator("summary", { hasText: "Wie kündige ich?" }).first().click();
+await p.locator("summary", { hasText: "Wie kündige ich?" }).first().evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top - 40));
+await p.waitForTimeout(500); await p.screenshot({ path: path.join(ziel, "09-studios-raten-kuendigen.png") }); console.log("Bild: 09-studios-raten-kuendigen.png");
+await p.goto(BASE + "/funktionen/app/", { waitUntil: "networkidle" }); await nein();
+await p.locator("p", { hasText: "Noch kein Konto?" }).first().evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top - 120));
+await p.waitForTimeout(500); await p.screenshot({ path: path.join(ziel, "10-app-seite-preis.png") }); console.log("Bild: 10-app-seite-preis.png");
+await p.goto(BASE + "/vertrag.html?app=1", { waitUntil: "networkidle" }); await nein();
+await p.locator("h2", { hasText: "§ 7 Laufzeit" }).first().evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top - 20));
+await p.waitForTimeout(500); await p.screenshot({ path: path.join(ziel, "11-vertrag-app-paragraf-7.png") }); console.log("Bild: 11-vertrag-app-paragraf-7.png");
 await browser.close();
 process.exit(0);

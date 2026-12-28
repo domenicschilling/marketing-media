@@ -188,6 +188,8 @@ export function createSim({ load, save, pageBase, webhook }) {
         // Wie Stripe: ein beendetes Abo lässt sich nicht mehr ändern (nur cancellation_details/metadata)
         if (method === "POST" && ["canceled", "incomplete_expired"].includes(sub.status) && p.default_payment_method !== undefined)
           throw new SimFehler(400, "A canceled subscription can only update its cancellation_details and metadata.");
+        // Test-Schalter /mock/kuendigen-fehler?an=1: Stripe lehnt das Kündigen ab (Ersatzdatum der Kündigung prüfen)
+        if (method === "POST" && p.cancel_at_period_end !== undefined && db.sim_kuendigen_fehler) throw new SimFehler(500, "Simulation: Kündigen fehlgeschlagen");
         if (method === "POST" && p.cancel_at_period_end !== undefined) sub.cancel_at_period_end = String(p.cancel_at_period_end) === "true";
         if (method === "POST" && p.default_payment_method !== undefined) sub.default_payment_method = p.default_payment_method || null;
         if (method === "DELETE") { sub.status = "canceled"; sub.canceled_at = Math.floor(Date.now() / 1000); }
@@ -438,6 +440,7 @@ export function createSim({ load, save, pageBase, webhook }) {
       }
       if (art === "webhooks") { db.sim_webhooks_aus = query.get("an") !== "1"; return { ok: true, webhooksAus: db.sim_webhooks_aus }; }
       if (art === "session-fehler") { db.accounts[id].sim_session_fehler = query.get("stufe") || "voll"; return { ok: true }; }
+      if (art === "kuendigen-fehler") { db.sim_kuendigen_fehler = query.get("an") !== "0"; return { ok: true, kuendigenFehler: db.sim_kuendigen_fehler }; }
       if (art === "klarna-verzoegert") { db.sim_klarna_verzoegert = query.get("an") !== "0"; return { ok: true, klarnaVerzoegert: db.sim_klarna_verzoegert }; }
       // Stripe hängt die verzögerten Daten an den Charge und meldet charge.updated
       if (art === "nachtragen") {

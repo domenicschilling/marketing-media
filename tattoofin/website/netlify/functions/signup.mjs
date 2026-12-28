@@ -13,7 +13,7 @@
 // GET  /api/signup?einladung=CODE → Einladung mit Gratismonat prüfen: { gueltig, art, bisTag, sondervereinbarung } (Datum, wenn heute angenommen)
 //      Keine Studio-Daten (Firmendaten trägt das Studio selbst ein, Domenic 03.12.2026). Ungültig/benutzt → 404.
 // Alte Links: ?modell=provision → Risikofrei, ?modell=kauf → Einmalzahlung. Der Aktionscode (RATENJA) ist abgeschaltet.
-import { CFG, PAKETE, PAKET_ALIAS, paketNeuWaehlbar, PAKETE_NEU_TEXT, istApple, HAEKCHEN, ZUSTIMMUNG_KNOPF, ZUSTIMMUNG_KNOPF_EINLADUNG, gratisZeitraum, sondervereinbarungText, SONDERVEREINBARUNG_VERSION, neueAboFelder, neuStudio, stripeIntervall, aboPreisText, aboKuendbar, aboPaketName, aboIntervall, aboZahlarten } from "./_lib/config.mjs";
+import { CFG, PAKETE, PAKET_ALIAS, paketNeuWaehlbar, PAKETE_NEU_TEXT, istApple, HAEKCHEN, ZUSTIMMUNG_KNOPF, ZUSTIMMUNG_KNOPF_EINLADUNG, gratisZeitraum, sondervereinbarungText, sondervereinbarungVersion, SONDERVEREINBARUNG_VERSION, neueAboFelder, neuStudio, stripeIntervall, aboPreisText, aboKuendbar, aboPaketName, aboIntervall, aboZahlarten } from "./_lib/config.mjs";
 import { json, fail, body, clean, id, now, handler, clientIp, brutto, addMonths } from "./_lib/util.mjs";
 import { studioDatenPruefen } from "./_lib/anmeldung-daten.mjs";
 import { getStudio, saveStudio, studioBy, store, log, normEmail, studiosPerEmail, AKTIV } from "./_lib/store.mjs";
@@ -111,7 +111,7 @@ export default handler(async (req, context) => {
   if (einladung && normEmail(einladung.email) !== normEmail(d.email)) return fail(`Diese Einladung gilt für ${einladung.email}. Bitte nutze diese E-Mail-Adresse.`);
   // Gratismonat: Zeitraum ab Annahme (jetzt), Sondervereinbarung mit Datum wird mit dem Vertrag gespeichert
   const gratis = einladung ? gratisZeitraum() : null;
-  const sonder = gratis ? { version: SONDERVEREINBARUNG_VERSION, text: sondervereinbarungText(gratis.bisTag), bisTag: gratis.bisTag } : null;
+  const sonder = gratis ? { version: sondervereinbarungVersion(), text: sondervereinbarungText(gratis.bisTag), bisTag: gratis.bisTag } : null;
   // preisNetto = einmaliger Betrag (Einmalzahlung), monatNetto = Monatsbetrag (Monatlich, alt), seit 28.12.2026 für neue Verträge
   // intervall "woche" + wocheNetto (ABO_INTERVALL=monat → wie bisher nur monatNetto). Die Paket-ID bleibt „monatlich“.
   const preisNetto = geschenk || einladung ? 0 : paketId === "einmal" ? CFG.kaufNetto : null;

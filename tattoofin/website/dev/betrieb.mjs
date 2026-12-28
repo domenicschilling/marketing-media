@@ -980,7 +980,8 @@ await abschnitt("17 Recht (27.10.2026): Klarna-Stichtag 20.11.2026 für Risikofr
   const altVertrag = await holen("/vertrag-2026-10d.html");
   check(/kein Kreditvermittler/.test(altVertrag) && /archiviert/.test(altVertrag), "Alte Vertragsfassung 2026-10d bleibt unverändert als Archiv (nicht rückwirkend ändern)", "");
   const cfgV = (await json("/api/config")).data;
-  check(cfgV.vertragVersion === "2026-12i" && cfgV.rechtVersion === "2026-12", "Versionen hochgezählt: Vertrag 2026-12i (seit 28.12.2026 Wochenpreis für neue Verträge, seit 30.11.2026 Sofort-Sperre bei unbezahltem Abo, seit 15.11.2026 ohne QR-Aufsteller, seit 16.11. Vertragsschluss wie die einfache Anmeldung, Web-Preis 49,90 € inkl. MwSt.) und Rechtsblatt 2026-12", `${cfgV.vertragVersion}/${cfgV.rechtVersion}`);
+  // Dieser Lauf nutzt ABO_INTERVALL=monat (Rückweg): dann gilt für neue Bestellungen die Monatsfassung 2026-12h; die Wochenfassung 2026-12i ist der Standard in config.mjs
+  check(cfgV.vertragVersion === "2026-12h" && /"2026-12i" : "2026-12h"/.test(fs.readFileSync(path.join(root, "netlify/functions/_lib/config.mjs"), "utf8")) && cfgV.rechtVersion === "2026-12", "Versionen hochgezählt: Vertrag 2026-12i (seit 28.12.2026 Wochenpreis für neue Verträge, seit 30.11.2026 Sofort-Sperre bei unbezahltem Abo, seit 15.11.2026 ohne QR-Aufsteller, seit 16.11. Vertragsschluss wie die einfache Anmeldung, Web-Preis 49,90 € inkl. MwSt.) und Rechtsblatt 2026-12", `${cfgV.vertragVersion}/${cfgV.rechtVersion}`);
   const ratenText = raten.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/g, " ").replace(/<[^>]+>/g, " ");
   const kopfDaten = (raten.match(/<title>[\s\S]*?<\/title>/) || [""])[0] + (raten.match(/<meta name="description"[^>]*>/) || [""])[0] + (raten.match(/<script type="application\/ld\+json">[\s\S]*?<\/script>/) || [""])[0];
   check(!/zinsfrei|ohne Schufa|ohne Gebühr|0\s?%|monatlich ab|pro Monat/i.test(ratenText) && !/Raten|Klarna/.test(kopfDaten), "/raten: kein zinsfrei/ohne Schufa/Ratenbeträge; Titel, Meta und Schema ohne Raten/Klarna", "");
@@ -1339,7 +1340,7 @@ await abschnitt("19 Altstudio stellt um: Zustimmung, 29 €, neues eigenes Konto
   // Zweite Mail „Jetzt upgraden“ (Domenic 17.11.2026): Vorschau ohne Versand, Inhalt, Knopf = Login-Link direkt in den Studio-Bereich
   const up = await admin(`studio/${a.id}/umstellung-upgrade`, { body: {} });
   check(up.ok && up.gesendet === false && mailsAn("umstellung@betrieb.test").length === mailsVor && (up.html.match(/>Jetzt upgraden</g) || []).length === 2
-    && /34,51 € im Monat<\/b> inkl\. 19 % USt\. \(29,00 € netto\)/.test(up.html) && /Neue Studios zahlen.*49,90 € im Monat inkl\. USt\./.test(up.html) && !/41,93/.test(up.html) && /iPhone-App/.test(up.html)
+    && /34,51 € im Monat<\/b> inkl\. 19 % USt\. \(29,00 € netto\)/.test(up.html) && /Neue Studios zahlen.*49,90 € im Monat inkl\. MwSt\./.test(up.html) && !/41,93/.test(up.html) && /iPhone-App/.test(up.html)
     && /nur noch mit Karte, Apple Pay und Google Pay, ohne Klarna/.test(up.html) && /Achtung! Kreditaufnahme kostet Geld/.test(up.html) && /Verbraucherkrediten/.test(up.html) && !/paypal|sofort/i.test(up.html)
     && /Dein Bestandskunden-Preis: 34,51 € im Monat inkl\. 19 % USt\. \(29,00 € netto\)/.test(up.text) && /Jetzt upgraden: http/.test(up.text),
     "Upgrade-Mail: nur Vorschau ohne senden:true, Preis netto + brutto, Vergleich neue Studios, ohne Upgrade nur Karte, Pflichtsatz, Knopf 2×, Klartext-Fassung", up.betreff);
@@ -1372,7 +1373,7 @@ await abschnitt("19 Altstudio stellt um: Zustimmung, 29 €, neues eigenes Konto
   const nach = await detail(a.id);
   const sn = nach.studio;
   check(sn.modell === "kauf" && sn.paket === "monatlich" && sn.monatNetto === 2900 && sn.status === "einrichtung" && sn.stripe.accountId === null && sn.stripe.altKonto?.accountId === altKonto && sn.stripe.subscriptionId, "Nach Zahlung: Monatlich 29 €, altes Konto vermerkt, neues Konto fehlt noch", JSON.stringify(sn.stripe.altKonto));
-  check(sn.vertrag.version === "2026-12i" && sn.vertrag.monatNetto === 2900 && sn.vertrag.kmu === true && sn.vertragAlt?.length === 1, "Neuer Vertrag gespeichert (Sonderpreis 29 € bleibt), alter bleibt nachvollziehbar", sn.vertrag.version);
+  check(sn.vertrag.version === "2026-12h" && sn.vertrag.monatNetto === 2900 && sn.vertrag.kmu === true && sn.vertragAlt?.length === 1, "Neuer Vertrag gespeichert (Sonderpreis 29 € bleibt), alter bleibt nachvollziehbar", sn.vertrag.version);
   check(mailsAn("umstellung@betrieb.test").some((m) => /Wechsel ist bestätigt/.test(m.subject)), "Bestätigung per Mail", "");
   const upNach = await admin(`studio/${a.id}/umstellung-upgrade`, { body: {} });
   check(upNach._status === 409, "Nach dem Upgrade: keine Upgrade-Mail mehr möglich", `HTTP ${upNach._status}`);
@@ -1482,7 +1483,7 @@ await abschnitt("20 Preis seit 15.11.2026: 49,90 € inkl. MwSt. (41,93 € nett
   const sd = cs?.subscription_data || {};
   check(sd.trial_period_days === undefined && sd.trial_end === undefined && cs?.trial_period_days === undefined && cs?.trial_end === undefined && !/trial/.test(JSON.stringify(cs || {})), "Keine Gratiszeit auf der Website (kein trial_period_days/trial_end)", JSON.stringify(sd).slice(0, 90));
   const st = (await detail(cs?.client_reference_id)).studio || {};
-  check(st.monatNetto === 4193 && st.vertrag?.monatNetto === 4193 && st.vertrag?.version === "2026-12i", "Studio speichert seinen Preis (4193) und die Vertragsfassung 2026-12i", `${st.monatNetto}/${st.vertrag?.monatNetto}/${st.vertrag?.version}`);
+  check(st.monatNetto === 4193 && st.vertrag?.monatNetto === 4193 && st.vertrag?.version === "2026-12h", "Studio speichert seinen Preis (4193) und die Vertragsfassung 2026-12h (Lauf mit ABO_INTERVALL=monat)", `${st.monatNetto}/${st.vertrag?.monatNetto}/${st.vertrag?.version}`);
   const mo = mailAnMit("monatlich@betrieb.test", /Willkommen/) || {};
   check(/49,90 € im Monat inkl\. MwSt\. \(41,93 € netto\)/.test((mo.html || "") + (mo.text || "")) && !/58,31|49,00 € netto/.test((mo.html || "") + (mo.text || "")), "Willkommens-Mail (neues Studio): 49,90 € im Monat inkl. MwSt. (41,93 € netto)", (mo.subject || "").slice(0, 60));
 
@@ -1504,7 +1505,7 @@ await abschnitt("20 Preis seit 15.11.2026: 49,90 € inkl. MwSt. (41,93 € nett
   const appJs = fs.readFileSync(path.join(root, "public/js/app.js"), "utf8") + fs.readFileSync(path.join(root, "public/js/portal.js"), "utf8");
   check((appJs.match(/s\.monatNetto \|\| 4900/g) || []).length >= 3 && (await import("../netlify/functions/_lib/config.mjs")).CFG.monatNettoAlt === 4900, "Ersatzwert 4900 einheitlich in Mails, Portal und App", "");
   const m2 = M.umstellungAngebot({ ...bestand, modell: "provision" }, { monatNetto: 2900, antwortBis: "2026-11-30", loginUrl: "x" });
-  check(/29,00 € netto im Monat/.test(m2.html) && !/49,90/.test(m2.html), "Sonderpreis 29 € (Altstudio) bleibt in der Mail", "");
+  check(/29,00 € netto im Monat/.test(m2.html) && /Neue Studios zahlen 49,90 € im Monat inkl\. MwSt\./.test(m2.html) && !/41,93/.test(m2.html), "Sonderpreis 29 € (Altstudio) bleibt in der Mail, Vergleich mit dem Preis für neue Studios (hier Monat, Lauf mit ABO_INTERVALL=monat)", "");
   check(JSON.stringify((await mockState()).subscriptions || {}) === subsVor, "Keine Änderung an bestehenden Stripe-Abos", "");
 
   // Verträge: aktuelle Fassung 41,93 € netto (49,90 € inkl. USt.), Archive fest auf 49 €
@@ -1542,7 +1543,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
   delete process.env.TF_JETZT;
   try {
     const cfg = (await json("/api/config")).data;
-    check(cfg.testTage === 7 && cfg.vertragVersion === "2026-12i", "Konfiguration: Testwoche 7 Tage, Vertrag 2026-12i", `${cfg.testTage}/${cfg.vertragVersion}`);
+    check(cfg.testTage === 7 && cfg.vertragVersion === "2026-12h", "Konfiguration: Testwoche 7 Tage, Vertrag 2026-12h (Lauf mit ABO_INTERVALL=monat)", `${cfg.testTage}/${cfg.vertragVersion}`);
 
     // Abschluss mit Testwoche
     const EM = "testwoche@betrieb.test";
@@ -1558,7 +1559,7 @@ await abschnitt("21 Testwoche (Domenic 17.11.2026): 7 Tage testen, Karte hinterl
     { const idem = Object.entries((await mockState()).idem || {}).filter(([k, v]) => k.startsWith("cs-abo-" + a.id) && v?.id === cs.id).map(([k]) => k);
       check(idem.length === 1 && /-t7-ok$/.test(idem[0]), "Kasse: neuer Idempotenz-Schlüssel (…-t7-ok), alte Sitzungen mit Kartenpflicht werden nicht wiederverwendet", idem[0]); }
     const s0 = (await detail(a.id)).studio || {};
-    check(s0.testTage === 7 && s0.vertrag?.testTage === 7 && s0.vertrag?.version === "2026-12i" && s0.quelle?.content === "d2-sieger", "Studio speichert Testwoche (7) im Vertrag 2026-12i und die Herkunft (UTM)", `${s0.testTage}/${s0.vertrag?.version}/${JSON.stringify(s0.quelle)}`);
+    check(s0.testTage === 7 && s0.vertrag?.testTage === 7 && s0.vertrag?.version === "2026-12h" && s0.quelle?.content === "d2-sieger", "Studio speichert Testwoche (7) im Vertrag 2026-12h und die Herkunft (UTM)", `${s0.testTage}/${s0.vertrag?.version}/${JSON.stringify(s0.quelle)}`);
 
     await stripeBezahlen(a.r.data.url, "card");
     await wait(400);
@@ -2257,7 +2258,7 @@ await abschnitt("22 Abo-Sperre (Domenic 30.11.2026): unbezahltes Monatsabo → a
       const fr = (v) => aboSperrFristTage(v === undefined ? {} : { vertrag: { version: v } });
       const altOk = alt.every((v) => fr(v) === 7 && !vertragMindestens(v, "2026-12g")), neuOk = fr("2026-12g") === 0 && vertragMindestens("2026-12g", "2026-12g") && fr("2026-12h") === 0 && vertragMindestens("2026-12h", "2026-12g");
       const randOk = fr(undefined) === 7 && fr("") === 7 && fr("2026-12z") === 7 && aboSperrFristTage(null) === 7 && vertragMindestens("2026-12f", "2026-10b") && !vertragMindestens("2026-12", "2026-12b") && vertragMindestens("2026-12b", "2026-12");
-      const listeOk = VERTRAG_FASSUNGEN.at(-1) === C.vertragVersion && alt.every((v, i) => VERTRAG_FASSUNGEN[i] === v);
+      const listeOk = VERTRAG_FASSUNGEN.at(-1) === "2026-12i" && VERTRAG_FASSUNGEN.includes(C.vertragVersion) && alt.every((v, i) => VERTRAG_FASSUNGEN[i] === v);
       process.env.TF_ABO_SPERRFRIST_TAGE = "7"; const schalter7 = fr("2026-12g");
       process.env.TF_ABO_SPERRFRIST_TAGE = "0"; const schalter0 = fr("2026-12f");
       delete process.env.TF_ABO_SPERRFRIST_TAGE;

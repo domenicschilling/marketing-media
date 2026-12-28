@@ -1,11 +1,12 @@
 // Ausgabe von Studio und Zahlungen an das Studio selbst (Dashboard /api/portal und App /api/app). Ohne interne Werte.
-import { CFG, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, istApple, appleCfg, sandboxKasse, testKasse, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, jetzt, aboIntervall, aboPreisText, aboPreisKurz, aboKuendbar, aboZahlungWort, neuStudio } from "./config.mjs";
+import { CFG, provisionSatz, paketVon, BAUSTEINE_SIMULIERT, istApple, appleCfg, sandboxKasse, testKasse, istGratismonat, gratisAbgelaufen, GRATIS_ERINNERUNG_TAGE, jetzt, aboIntervall, aboPreisText, aboPreisKurz, aboKuendbar, aboZahlungWort, neuStudio, gratisStudio } from "./config.mjs";
 import { anzahlungAus, hatUmstellungsangebot, connectUrl, darfKassieren, studioAdresseDa, anzahlungsbedingungen, eingebettet, klarnaFuer, klarnaDauerhaft, STATUS, hatGarantie, inTestwoche, testLaeuft, testOhneKarte, testEndeOhneKarte } from "./domain.mjs";
 import { gutscheinStatus, gutscheinUrl, gutscheinWertCent, aktuellerWertCent } from "./gutschein.mjs";
 import { appAdminEmail } from "./auth.mjs";
 
 // Preis-Texte je Studio (seit 28.12.2026): Wochen-Studios „11,50 € pro Woche“, Bestand mit seinem Monatspreis. Gleiche Wörter wie in den Mails.
-export const preisAusgabe = (s) => ({ intervall: aboIntervall(s), preisKurz: aboPreisKurz(s), preisText: aboPreisText(s), kuendbarText: aboIntervall(s) === "woche" ? "zum Ende jeder Woche kündbar" : aboKuendbar(s), zahlungWort: aboZahlungWort(s),
+// fb: Monats-Altdatensätze ohne s.monatNetto zeigen wie bisher (und wie Admin/Mails) den alten Monatspreis CFG.monatNettoAlt
+export const preisAusgabe = (s, fb = CFG.monatNettoAlt) => ({ intervall: aboIntervall(s), preisKurz: aboPreisKurz(s, fb), preisText: aboPreisText(s, { fallbackMonat: fb }), kuendbarText: aboIntervall(s) === "woche" ? "zum Ende jeder Woche kündbar" : aboKuendbar(s), zahlungWort: aboZahlungWort(s),
   ...(aboIntervall(s) === "woche" ? { wocheNetto: s.wocheNetto || CFG.wocheNetto } : {}) });
 // Trinkgeld-Einstellung des Studios (Standard an)
 export const trinkgeldAn = (s) => s?.trinkgeld !== false;
@@ -85,5 +86,5 @@ export const oeffentlich = (s) => ({
     : testEndeOhneKarte(s) || testOhneKarte(s) ? { bis: s.testBis, beendetOhneKarte: true, monatNetto: s.monatNetto || CFG.monatNetto, ...preisAusgabe(s) } : null,
   // Einladung mit Gratismonat (03.12.2026): bis wann gratis, schon vorbei? „bald“ = Erinnerungszeit (7 Tage vorher). Preis für den Weiter-Knopf.
   gratismonat: istGratismonat(s) && s.gratismonat ? { bisTag: s.gratismonat.bisTag, ende: s.gratismonat.ende, abgelaufen: gratisAbgelaufen(s),
-    bald: !gratisAbgelaufen(s) && Date.parse(s.gratismonat.ende) - jetzt().getTime() <= GRATIS_ERINNERUNG_TAGE * 864e5, monatNetto: CFG.monatNetto, ...preisAusgabe(neuStudio()) } : null,
+    bald: !gratisAbgelaufen(s) && Date.parse(s.gratismonat.ende) - jetzt().getTime() <= GRATIS_ERINNERUNG_TAGE * 864e5, monatNetto: gratisStudio(s).monatNetto ?? null, ...preisAusgabe(gratisStudio(s)) } : null,
 });

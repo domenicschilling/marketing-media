@@ -1,5 +1,5 @@
 // Alle automatischen E-Mails (an Studios, Endkunden und intern). Jede Funktion liefert { subject, html, text }.
-import { CFG, provisionSatz, paketVon, aboSperrLetzterTag, sondervereinbarungText, aboIntervall, aboPreisText, aboPreisKurz, aboKuendbar, aboZahlungWort, aboPaketName, aboBrutto, neuStudio } from "./config.mjs";
+import { CFG, provisionSatz, paketVon, aboSperrLetzterTag, sondervereinbarungText, aboIntervall, aboPreisText, aboPreisKurz, aboKuendbar, aboZahlungWort, aboPaketName, aboBrutto, neuStudio, gratisStudio } from "./config.mjs";
 import { PFLICHTSATZ_HTML } from "./klarna-texte.mjs";
 // Zyklischer Import (domain.mjs importiert emails.mjs): klarnaDauerhaft wird nur beim Aufruf benutzt, nicht beim Laden
 import { klarnaDauerhaft } from "./domain.mjs";
@@ -17,6 +17,8 @@ const monatPreisText = (nettoCent) => `${euro(brutto(nettoCent))} im Monat inkl.
 // abgebucht“, alle anderen wie bisher mit ihrem Monatspreis (fb = Ersatz für Altdatensätze ohne s.monatNetto). NEU() = Preis für neue Bestellungen.
 const preisText = (s, fb = CFG.monatNetto) => (aboIntervall(s) === "woche" ? aboPreisText(s) : monatPreisText(s?.monatNetto || fb));
 const NEU = () => neuStudio();
+// Gratismonat: Preis aus der angenommenen Sondervereinbarung (v2 = Monat, v3 = Woche)
+const GRATIS = (s) => gratisStudio(s);
 const istWoche = (s) => aboIntervall(s) === "woche";
 // „monatlich kündbar“ bzw. „zum Ende jeder Woche kündbar“
 const kuendbar = (s) => (istWoche(s) ? "zum Ende jeder Woche kündbar" : "monatlich kündbar");
@@ -112,12 +114,12 @@ const hallo = (s) => p(`Hey ${esc(gross(s.inhaber?.trim().split(/\s+/)[0] || s.f
 // Abo über Apple (Anmeldung in der App): nie Web-Preis, nie Link zur Web-Anmeldung, nie „Paket wechseln“ (Apple 3.1.3)
 const istAppAbo = (s) => s?.abrechnung === "apple" || s?.paket === "app";
 // Vertragstext: App-Studios bekommen die App-Fassung (?app=1: ohne Web-Preis und Stripe-Einzug), die sie akzeptiert haben
-const vertragLinks = (s) => { const q = istAppAbo(s) ? "?app=1" : ""; return `<a href="${CFG.siteUrl}/vertrag.html${q}">Vertrag</a> · <a href="${CFG.siteUrl}/avv.html${q}">AVV</a>`; };
+const vertragLinks = (s) => { const q = istAppAbo(s) ? "?app=1" : ""; return `<a href="${CFG.siteUrl}${istAppAbo(s) ? "/vertrag.html" : CFG.vertragUrl}${q}">Vertrag</a> · <a href="${CFG.siteUrl}/avv.html${q}">AVV</a>`; };
 const APPLE_KUENDIGEN = "Wichtig: Dein Abo läuft über Apple. Kündige es zusätzlich in den Einstellungen deines Apple-Accounts unter Abos, sonst bucht Apple weiter ab. Erstattungen beantragst du direkt bei Apple.";
 const modellText = (s) => {
   const p = paketVon(s);
   if (istAppAbo(s)) return "Tattoofin über die App: Abo über deinen Apple-Account zum Preis aus dem App Store. Verkäufer des Abos ist Apple, den Beleg mit ausgewiesener Umsatzsteuer bekommst du von Apple (Kaufhistorie deines Apple-Accounts), von Tattoofin kommt dafür keine eigene Rechnung. Keine Tattoofin-Provision. Die Gebühren für Kundenzahlungen zahlst du direkt an Stripe. Kündigen kannst du in den Einstellungen deines Apple-Accounts.";
-  if (p.id === "gratismonat") return `Einladung mit Gratismonat: kostenlos bis einschließlich ${tagDatum(s.gratismonat?.bisTag)}, endet automatisch, ohne Kündigung (Sondervereinbarung). Weiter nur, wenn du selbst bestellst: Paket ${aboPaketName(NEU())} zu ${preisText(NEU())}. Die Gebühren von Stripe für Kundenzahlungen zahlst du immer selbst, direkt an Stripe.`;
+  if (p.id === "gratismonat") return `Einladung mit Gratismonat: kostenlos bis einschließlich ${tagDatum(s.gratismonat?.bisTag)}, endet automatisch, ohne Kündigung (Sondervereinbarung). Weiter nur, wenn du selbst bestellst: Paket ${aboPaketName(GRATIS(s))} zu ${preisText(GRATIS(s))}. Die Gebühren von Stripe für Kundenzahlungen zahlst du immer selbst, direkt an Stripe.`;
   if (p.id === "geschenk" && s.sonderkondition) return `${s.sonderkondition}: keine Einrichtungsgebühr, keine Grundgebühr, keine Provision. Du zahlst nur die normalen Zahlungsgebühren von Stripe (bzw. Klarna) direkt an Stripe, Tattoofin verdient nichts daran.`;
   if (p.id === "geschenk") return "Geschenk: keine Einrichtungsgebühr, keine Grundgebühr, keine Provision. Du zahlst nur die normalen Gebühren von Stripe (bzw. Klarna) direkt an Stripe, Tattoofin verdient nichts daran.";
   // Seit 15.11.2026 ohne QR-Aufsteller aus Holz (eingestellt): in allen Paketen nur noch der digitale QR-Code
@@ -188,13 +190,13 @@ export const mails = {
 
   // Gratismonat: 7 Tage vor dem Ende (täglicher Job, einmal je Studio). Kopie (Bcc) an den Admin.
   gratismonatEndetBald: (s, { weiterUrl }) => mk(`Dein Gratismonat bei Tattoofin endet am ${tagDatum(s.gratismonat?.bisTag)}`, {
-    preheader: `Danach endet er automatisch. Weitermachen geht zum normalen Preis von ${aboPreisKurz(NEU())}.`,
+    preheader: `Danach endet er automatisch. Weitermachen geht zum normalen Preis von ${aboPreisKurz(GRATIS(s))}.`,
     title: "Dein Gratismonat endet bald",
     body: hallo(s) + p(`dein Gratismonat bei Tattoofin geht bis einschließlich <b>${tagDatum(s.gratismonat?.bisTag)}</b>. Danach endet er automatisch. Du musst nichts kündigen.`) +
-      box(`<b>Du willst weitermachen?</b><br>Dann bestell Tattoofin zum normalen Preis: ${preisText(NEU())}, ${kuendbar(NEU())}. Du hinterlegst deine Karte bei Stripe. Bezahlt wird erst nach dem Gratismonat, ab dem ${tagDanach(s.gratismonat?.bisTag)}. Alles, was du eingerichtet hast, bleibt.`) +
+      box(`<b>Du willst weitermachen?</b><br>Dann bestell Tattoofin zum normalen Preis: ${preisText(GRATIS(s))}, ${kuendbar(GRATIS(s))}. Du hinterlegst deine Karte bei Stripe. Bezahlt wird erst nach dem Gratismonat, ab dem ${tagDanach(s.gratismonat?.bisTag)}. Alles, was du eingerichtet hast, bleibt.`) +
       p(`Wenn du nicht weitermachst, kannst du ab dem ${tagDanach(s.gratismonat?.bisTag)} keine neuen Zahlungen mehr annehmen (${GRATIS_ZU}). ${GRATIS_BLEIBT} gehen weiter.`) +
       gruss(),
-    cta: `Weiter für ${aboPreisKurz(NEU())}`, ctaUrl: weiterUrl,
+    cta: `Weiter für ${aboPreisKurz(GRATIS(s))}`, ctaUrl: weiterUrl,
   }),
 
   // 1) direkt nach dem Online-Abschluss
@@ -605,7 +607,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     title: "Danke, dass du dabei bist",
     body: hallo(s) + p("schön, dass du Tattoofin nutzt. Heute melden wir uns wegen einer Änderung, die dein Studio betrifft, und weil wir dir dafür ein gutes Angebot machen möchten.") +
       p("<b>Was sich ändert:</b> Am 20.11.2026 tritt ein neues Gesetz in Kraft. Ratenzahlung und späteres Bezahlen über Klarna gelten dann als Kredit. In deinem jetzigen Paket läuft das Geld deiner Kunden über unser Konto bei Stripe, und wir bekommen 10 % von jeder Zahlung. Deshalb bieten wir Klarna in diesem Modell ab dem 20.11. nicht mehr an. Karte, Apple Pay und Google Pay laufen weiter.") +
-      p(`<b>Unser Angebot an dich:</b> Du wechselst auf dein eigenes Stripe-Konto. Dann bleibt Klarna möglich, soweit Klarna es freigibt, und das Geld läuft auf dein eigenes Konto. Statt 10 % zahlst du <b>${euro(monatNetto)} netto im Monat</b>. Neue Studios zahlen ${euro(CFG.monatNetto)} netto, du als Bestandskunde bekommst den günstigeren Preis. Dazu kommen die Zahlungsgebühren, die du direkt an Stripe zahlst (je nach Zahlart ca. 1,5–3 %). Du kannst monatlich kündigen.`) +
+      p(`<b>Unser Angebot an dich:</b> Du wechselst auf dein eigenes Stripe-Konto. Dann bleibt Klarna möglich, soweit Klarna es freigibt, und das Geld läuft auf dein eigenes Konto. Statt 10 % zahlst du <b>${euro(monatNetto)} netto im Monat</b>. Neue Studios zahlen ${aboPreisText(NEU(), { netto: false, rund: false })}, du als Bestandskunde bekommst deinen eigenen festen Monatspreis. Dazu kommen die Zahlungsgebühren, die du direkt an Stripe zahlst (je nach Zahlart ca. 1,5–3 %). Du kannst monatlich kündigen.`) +
       p("<b>So geht's:</b> Im Studio-Bereich das Angebot bestätigen, den ersten Monat zahlen und dein neues Stripe-Konto einrichten, das dauert etwa 10 Minuten. Klarna schaltest du danach selbst in deinem Stripe-Konto ein. Stripe prüft das neue Konto meist in 1 bis 3 Werktagen. Bis zur Freigabe kannst du keine neuen Zahlungslinks nutzen, nimm dir dafür also am besten einen ruhigen Tag.") +
       box(`Wenn es für dich passt, entscheide dich bitte bis zum ${antwortBis.split("-").reverse().join(".")}, damit dein neues Konto zum 20.11. fertig ist. Wenn du nicht wechseln möchtest, ist das völlig in Ordnung. Dein Vertrag läuft dann erst einmal ohne Klarna weiter, und wir beenden ihn später mit der vertraglichen Frist, weil wir das alte Modell nicht fortführen. Dazu bekommst du vorher noch eine eigene Nachricht.`) +
       p("<b>Noch ein Hinweis zu deiner Werbung:</b> Wenn du nach dem Wechsel mit Raten wirbst, muss ab dem 20.11. direkt daneben stehen: <b>Achtung! Kreditaufnahme kostet Geld.</b> Das gilt auch für Instagram, Flyer und alles, was du ausdruckst. Wenn du nicht wechselst, nimm die Raten-Werbung bitte bis dahin heraus.") +
@@ -621,7 +623,7 @@ ${shop.anbieter ? `<p style="margin:12px 0 0"><b>Verkäufer:</b> ${esc([shop.anb
     const knopf = `<p style="margin:4px 0 22px"><a href="${esc(loginUrl)}" style="background:${gelb};color:${navy};text-decoration:none;font-weight:700;padding:13px 22px;border-radius:99px;display:inline-block">Jetzt upgraden</a></p>`;
     const grund = p("<b>Warum sich etwas ändert:</b> Am 20.11.2026 tritt ein neues Gesetz zu Verbraucherkrediten in Kraft. Ratenzahlung und späteres Bezahlen über Klarna gelten dann als Kredit. In deinem jetzigen Paket läuft das Geld deiner Kunden über unser Konto bei Stripe, und wir bekommen 10 % von jeder Zahlung. Damit könnten wir ab dann als Vermittler von Krediten gelten, und dafür bräuchten wir eine eigene Erlaubnis. Deshalb führen wir das Modell mit Provision nicht weiter.");
     const preis = [[zugestimmtAm ? "Dein Sonderpreis" : "Dein Bestandskunden-Preis", `<b>${euro(brutto(monatNetto))} im Monat</b> inkl. 19 % USt. (${euro(monatNetto)} netto)`]];
-    if (!zugestimmtAm) preis.push(["Neue Studios zahlen", `${aboPreisKurz(NEU())} inkl. USt.`]);
+    if (!zugestimmtAm) preis.push(["Neue Studios zahlen", aboPreisText(NEU(), { netto: false, rund: false })]);
     preis.push(["Provision", "keine mehr"], ["Dazu", "nur die Gebühren von Stripe je Zahlung, direkt an Stripe"], ["Laufzeit", "monatlich kündbar"]);
     const ohne = box("<b>Ohne Upgrade ab dem 20.11.:</b> Zahlungslinks und Zahlseite laufen erst einmal weiter, aber nur noch mit Karte, Apple Pay und Google Pay, ohne Klarna. Das alte Modell beenden wir später mit der vertraglichen Frist. Dazu bekommst du vorher eine eigene Nachricht.");
     const werbung = p("<b>Wichtig für deine Werbung:</b> Wenn du nach dem Upgrade mit Raten wirbst, muss ab dem 20.11. direkt daneben stehen: <b>Achtung! Kreditaufnahme kostet Geld.</b> Ohne Upgrade nimm die Raten-Werbung bitte bis dahin heraus.");
